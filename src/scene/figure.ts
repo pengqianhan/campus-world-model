@@ -1,9 +1,4 @@
-// A walker's figure: a small made-up person, 1.75 m tall. No real person is drawn. Every walker
-// looks the same: a student in a long-sleeved top, trousers, trainers and a backpack, with nothing
-// meant to mark a sex or a gender. The body is Quaternius's "Animated Human" (CC0), with its idle,
-// walk and run; figureBuild.ts, loaded with it on the first walk, makes it over and builds the
-// hair, the backpack and the umbrella that ride on its bones. This poses it. It faces north with no
-// turn and stands with its feet at its origin.
+// The walker uses a shared wardrobe and a private skeleton and animation mixer.
 import {
   AdditiveAnimationBlendMode,
   AnimationClip,
@@ -32,17 +27,14 @@ import {
   type Material,
   type Object3D,
 } from "three";
-import type { Gear } from "./figureBuild.ts";
+import { defaultAppearance, parseAppearance, type Appearance } from "../shared/appearance.ts";
+import type { BodyAsset, Gear } from "./figureBuild.ts";
 import { DECK, GRIP, Scooter, type Ride } from "./rides.ts";
 import { JUMP_POSES, MOVES, comingIn, mixPose, moveLength, newPose, sampleFlinch, sampleMove, type Move, type MovePose } from "./figureMoves.ts";
 import { JUMP_SPEED, airCycle, airTimeLeft, dutyFactor, footAt, oneFoot, strafeWeights, strideLength, takeoffFoot, type JumpKind } from "../shared/locomotion.ts";
 
 /** Where the eyes are, for the view from the walker. */
 export const EYE_HEIGHT = 1.6;
-/** The arms' joints are drawn this much nearer the spine than the body has them. */
-const SHOULDERS = 0.88;
-/** The hands are drawn this much of the size the body has them. */
-const HANDS = 0.85;
 /**
  * The figure standing at ease (`standing`): bones turned so that the way from each to the next
  * points along a direction in the figure's own frame (x to its right, y up, z behind it).
@@ -196,6 +188,17 @@ export class Figure {
   private build?: typeof import("./figureBuild.ts");
   /** What it wears, from figureBuild.ts. */
   private gear?: Gear;
+  private asset?: BodyAsset;
+  appearance: Appearance = parseAppearance(defaultAppearance);
+  setAppearance(value: unknown): void {
+    this.appearance = parseAppearance(value);
+    if (this.asset && this.body && this.build) {
+      this.build.applyAppearance(this.asset, this.body.mesh, this.appearance);
+      if (this.xray) this.xray.geometry = this.body.mesh.geometry;
+      this.markStencil();
+      this.changed = true;
+    }
+  }
   private umbrella = new Group();
   private ring: Mesh;
   /** The body again, drawn flat only where something stands in front of it: see `xrayMaterial`. */
@@ -302,7 +305,7 @@ export class Figure {
     this.xrayMaterial.customProgramCacheKey = () => "walker-xray";
     this.root.userData.noPick = true;
     this.ring.userData.noPick = true;
-    void this.load();
+    void this.load().catch(() => { this.changed = true; });
   }
 
   /** Whether the body has arrived and is drawn. */
@@ -1044,7 +1047,8 @@ uniform vec4 uTrailCol[${n * 2}];
     this.undress();
     if (this.body) {
       this.body.mixer.stopAllAction();
-      this.root.remove(this.body.root);
+      this.body.mesh.skeleton.dispose();
+      this.body.root.removeFromParent();
     }
     this.scooter?.dispose();
     for (const m of [this.pen, this.trail?.mesh]) {
@@ -1061,38 +1065,21 @@ uniform vec4 uTrailCol[${n * 2}];
     const m = await build.loadBody();
     if (this.disposed) return;
     this.build = build;
-    // A copy of the body with its own skeleton, sharing the geometry.
-    const root = build.clone(m.scene);
-    let mesh: SkinnedMesh | undefined;
-    root.traverse((o) => {
-      o.userData.noPick = true;
-      if ((o as SkinnedMesh).isSkinnedMesh) mesh = o as SkinnedMesh;
-    });
-    if (!mesh) throw new Error("walker.glb has no skinned mesh");
+    this.asset = m;
+    const { root, mesh, bones, mixer } = build.createAvatar(m, this.appearance);
     mesh.castShadow = true;
-    // The bind pose's bounds are not the walk's; the figure is small, so it is never culled.
-    mesh.frustumCulled = false;
-    const mixer = new AnimationMixer(root);
     const action = (name: string) => {
       const clip = m.clips.find((c) => c.name === name);
-      if (!clip) throw new Error(`walker.glb has no ${name} animation`);
+      if (!clip) throw new Error(`student.glb has no ${name} animation`);
       const a = mixer.clipAction(clip);
       a.play();
       return a;
     };
-    const bones = new Map<string, Bone>();
-    root.traverse((o) => {
-      if ((o as Bone).isBone) bones.set(o.name, o as Bone);
-    });
     const bone = (name: string) => {
       const b = bones.get(name);
-      if (!b) throw new Error(`walker.glb has no bone ${name}`);
+      if (!b) throw new Error(`student.glb has no bone ${name}`);
       return b;
     };
-    // Narrower shoulders. The clips only turn bones, so where a joint sits stays as set here.
-    for (const side of ["Left", "Right"]) bone(`${side}Arm`).position.multiplyScalar(SHOULDERS);
-    // Smaller hands; the clips have no scale either.
-    for (const side of ["Left", "Right"]) bone(`${side}Hand`).scale.setScalar(HANDS);
     const body = { root, mesh, mixer, idle: action("idle"), walk: action("walk"), run: action("run"), bone };
     this.seat.add(root);
     const stand = mixer.clipAction(this.standing(body));
@@ -1180,7 +1167,7 @@ uniform vec4 uTrailCol[${n * 2}];
   private undress(): void {
     const g = this.gear;
     if (!g) return;
-    for (const part of [g.head, g.backpack, g.umbrella, g.blot]) part.removeFromParent();
+    for (const part of [g.umbrella, g.blot]) part.removeFromParent();
     this.gear = undefined;
   }
 
@@ -1202,14 +1189,8 @@ uniform vec4 uTrailCol[${n * 2}];
     this.dressing = false;
     this.umbrellaOpen = open;
     this.root.updateMatrixWorld(true);
-    const gear = build.makeGear(this.root, b.mesh, (name) => this.root.worldToLocal(b.bone(name).getWorldPosition(new Vector3())));
+    const gear = build.makeGear();
     this.gear = gear;
-    b.mesh.material = gear.skin;
-    for (const [part, to] of [[gear.head, "Head"], [gear.backpack, "Spine2"]] as const) {
-      this.root.add(part);
-      part.updateMatrixWorld(true);
-      b.bone(to).attach(part);
-    }
     this.root.add(gear.blot);
     // The thigh's length, for a crouch in the game; and the highlighter it holds there.
     this.legLength = local3(this.root, b.bone("RightUpLeg")).distanceTo(local3(this.root, b.bone("RightLeg")));
@@ -1221,20 +1202,24 @@ uniform vec4 uTrailCol[${n * 2}];
     this.umbrella.add(gear.umbrella);
     this.umbrella.visible = this.umbrellaOpen && this.headVisible;
     this.showHead();
+    this.markStencil();
+    // The legs' measures and the clips' steps, last: it runs the clips through.
+    this.measureLegs(b);
+    // Back to the pose it had.
+    this.last = undefined;
+    this.pose(stance.moving, stance.speed, stance.t);
+  }
+
+  private markStencil(): void {
     // Every part of the figure marks where it is seen, so that its x-ray stays off it.
     this.root.traverse((part) => {
-      if (!(part instanceof Mesh) || part === this.ring || part === gear.blot || part === this.xray || part === this.trail?.mesh) return;
+      if (!(part instanceof Mesh) || part === this.ring || part === this.gear?.blot || part === this.xray || part === this.trail?.mesh) return;
       for (const m of [part.material].flat() as Material[]) {
         m.stencilWrite = true;
         m.stencilRef = 1;
         m.stencilZPass = ReplaceStencilOp;
       }
     });
-    // The legs' measures and the clips' steps, last: it runs the clips through.
-    this.measureLegs(b);
-    // Back to the pose it had.
-    this.last = undefined;
-    this.pose(stance.moving, stance.speed, stance.t);
   }
 
   /**

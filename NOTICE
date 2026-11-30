@@ -47,3 +47,10 @@ public/models/walker.glb, the walker's figure, is made from "Animated Human" by 
 domain under CC0 1.0. It is credited here although CC0 asks for no credit.
 
 README.md, "Data sources and licences", gives each source with its terms and how it is used.
+
+art/avatar/student.blend and public/models/student.glb use the CC0 skeleton and motion
+clips from Quaternius's Animated Human. The fictional student mesh derives from the
+project's original character reference and a Tripo Studio generation. The wardrobe and
+skin weights were edited in Blender. See art/avatar/README.md for provenance.
+The student mesh, texture, wardrobe and editable master are by Campus World Model contributors
+and are licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).

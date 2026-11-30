@@ -1,3 +1,4 @@
+import { Wardrobe } from "./Wardrobe.tsx";
 // The walk as a game: the view takes the whole screen, and small panels in its corners say where the
 // walker is and how to steer it. Top left, the site's name and the way out; top right, a walk to a
 // place and a button that hides the panels; bottom left, where it is and, on a touch screen, a thumb
@@ -453,6 +454,7 @@ export function WalkerPanel() {
           </button>
         </div>
         <div class="hud-card hud-menu" id="walker-menu" hidden={!more}>
+          {more && <Wardrobe />}
           <form class="walker-go" onSubmit={go}>
             <label class="sr-only" for="walker-to">
               {t("walker.goTo")}

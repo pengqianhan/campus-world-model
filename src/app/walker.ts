@@ -1,3 +1,4 @@
+import { appearanceKey, parseAppearance, type Appearance } from "../shared/appearance.ts";
 // Walkers on the map: a made-up figure a visitor steers with the keyboard, and that an agent can
 // steer through the page (window.__walker), for example from Claude Code through the local
 // controller in scripts/walker/. It walks, rides a scooter, or flies a drone in its place, all
@@ -72,6 +73,18 @@ export const walkerStatus = signal<
 export const ENTER_REACH = 8;
 
 let scene: CampusScene | undefined;
+
+export function wearAppearance(value: Appearance): boolean {
+  const look = parseAppearance(value);
+  scene?.walkers.figure(MY_WALKER)?.setAppearance(look);
+  try {
+    localStorage.setItem(appearanceKey, JSON.stringify(look));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 let statusTimer = 0;
 
 /** What a walker command answers: plain data, for the page, the CLI and MCP alike. */
@@ -405,7 +418,7 @@ export async function ride(args: { name?: unknown; ride?: unknown; height?: unkn
   };
 }
 
-/** Puts a walker on the map. Every walker looks the same (figure.ts); its name is over its head. */
+/** Puts a walker on the map. Its name appears over its head. */
 export function spawn(args: { name?: unknown; near?: unknown; heading?: unknown }): Reply {
   const s = need();
   walkerOn.value = true;

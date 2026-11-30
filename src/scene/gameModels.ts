@@ -1,6 +1,6 @@
 // Realistic 3D assets for the open-campus game: lofted vehicles & commuter e-scooters, the
 // "Slice Co." wood-fired pizza van, grounded pickups (<= 0.45 m), and articulated ~1.75 m
-// human fallback figures (complementing cloned walker.glb skeletons from figureBuild.ts).
+// human fallback figures (complementing cloned student skeletons from figureBuild.ts).
 import {
   BoxGeometry,
   BufferAttribute,
@@ -33,7 +33,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { HUMAN_PALETTES } from "./figureBuild.ts";
+import { HUMAN_PALETTES, type Appearance } from "../shared/appearance.ts";
 import { VEHICLE_SPECS, type VehicleKind, type VehicleSpec } from "../shared/campusVehicles.ts";
 import type { PropKind } from "../shared/openWorld.ts";
 import { createSlopVehicleActor } from "./slopCars.ts";
@@ -748,10 +748,11 @@ function getSharedLimbGeos() {
   return sharedLimbGeos;
 }
 
-/** Creates an articulated ~1.75 m human facing -z (matching walker.glb orientation) for instant fallback. */
+/** Creates an articulated ~1.75 m human facing -z (facing north at heading zero) for instant fallback. */
 export function createProceduralHuman(
   paletteIdx: number,
   opts: { backpack?: boolean; cap?: boolean; hiVisVest?: boolean; clipboard?: boolean },
+  look?: Appearance,
 ): ProceduralHuman {
   const pal = HUMAN_PALETTES[((Math.floor(paletteIdx) % HUMAN_PALETTES.length) + HUMAN_PALETTES.length) % HUMAN_PALETTES.length]!;
   const geos = getSharedLimbGeos();
@@ -768,11 +769,16 @@ export function createProceduralHuman(
 
   const torso = new Group();
   torso.position.set(0, 0.84, 0);
-  torso.add(mk(geos.torso, cachedMat(pal.top)));
+  const shirt = mk(geos.torso, cachedMat(pal.top));
+  if (look?.topId === "jacket") shirt.scale.set(1.12, 1.04, 1.15);
+  torso.add(shirt);
 
   const head = mk(geos.head, cachedMat(pal.skin));
   head.position.set(0, 0.68, 0);
-  head.add(mk(geos.hair, cachedMat(pal.hair)));
+  const hair = mk(geos.hair, cachedMat(pal.hair));
+  if (look?.hairId === "crop") hair.scale.set(0.95, 0.85, 0.95);
+  else hair.rotation.z = -0.18;
+  head.add(hair);
   if (opts.cap) head.add(mk(geos.cap, sharedTrimMat));
   torso.add(head);
 
