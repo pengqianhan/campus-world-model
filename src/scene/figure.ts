@@ -63,16 +63,16 @@ const THUMB_IN = 0.35;
  * The see-through shape leaves out the body below this, in its own units (about 0.22 m): the
  * shoes. Where the ground is painted over the soles, they would show through it.
  */
-const XRAY_ABOVE = 0.45;
+const XRAY_ABOVE = -0.36;
 /** Metres a walk cycle (two steps) covers at the animation's own pace, and a run cycle. */
 const WALK_CYCLE = 1.4;
-const RUN_CYCLE = 2.4;
+const RUN_CYCLE = 2.8;
 /** Metres a second over which the walk turns into a run. */
 const RUN_FROM = 3.0;
 const RUN_AT = 3.5;
 /** The fastest the legs go, metres a second of stride: a walker sped up past it glides a little. */
 const WALK_CADENCE_MAX = 3.2;
-const RUN_CADENCE_MAX = 7;
+const RUN_CADENCE_MAX = 5.5;
 /** The rider on a scooter: where each leg points, in the seat's frame, one foot before the other on the deck. */
 const RIDE_LEGS: [bone: string, child: string, dir: [number, number, number]][] = [
   ["LeftUpLeg", "LeftLeg", [0.07, -1, -0.12]],
@@ -352,12 +352,10 @@ export class Figure {
     this.changed = true;
   }
 
-  /** Opens or closes the umbrella. */
-  setUmbrella(open: boolean): void {
-    if (open === this.umbrellaOpen) return;
-    this.umbrellaOpen = open;
-    this.umbrella.visible = open && this.headVisible;
-    this.changed = true;
+  /** Opens or closes the umbrella (disabled for the simplified Tripo walker). */
+  setUmbrella(_open: boolean): void {
+    this.umbrellaOpen = false;
+    this.umbrella.visible = false;
   }
 
   /** Hides the head and the hair, for the view through the walker's own eyes. */
@@ -1062,7 +1060,7 @@ uniform vec4 uTrailCol[${n * 2}];
 
   private async load(): Promise<void> {
     const build = await import("./figureBuild.ts");
-    const m = await build.loadBody();
+    const m = await build.loadWalkerBody();
     if (this.disposed) return;
     this.build = build;
     this.asset = m;
@@ -1111,6 +1109,9 @@ uniform vec4 uTrailCol[${n * 2}];
    * whose value has changed.)
    */
   private standing(b: Omit<Body, "stand">): AnimationClip {
+    if (!this.asset?.parts.has("face")) {
+      return new AnimationClip("stand", -1, [], AdditiveAnimationBlendMode);
+    }
     b.idle.time = 0;
     b.idle.setEffectiveWeight(1);
     b.walk.setEffectiveWeight(0);
@@ -1290,11 +1291,23 @@ uniform vec4 uTrailCol[${n * 2}];
 
   /** Raises the right forearm and puts the umbrella's handle in that hand. */
   private holdUmbrella(b: Body): void {
+    const joints = ["RightArm", "RightForeArm", "RightHandThumb1", "RightHandIndex1", "RightHandIndex2", "RightHandIndex3"];
+    this.riding = joints.map(name => [b.bone(name), b.bone(name).quaternion.clone()]);
     this.root.updateMatrixWorld(true);
     aim(b.bone("RightArm"), b.bone("RightForeArm"), this.root, new Vector3(0.3, -0.85, -0.35));
     aim(b.bone("RightForeArm"), b.bone("RightHand"), this.root, new Vector3(0.05, 0.85, -0.45));
-    const hand = this.root.worldToLocal(b.bone("RightHand").getWorldPosition(new Vector3()));
-    this.umbrella.position.copy(hand);
+    const hand = local3(this.root, b.bone("RightHand"));
+    const knuckles = local3(this.root, b.bone("RightHandIndex1"));
+    const forward = knuckles.clone().sub(hand).normalize();
+    const thumb = local3(this.root, b.bone("RightHandThumb1"));
+    const palm = thumb.clone().sub(hand).cross(forward).normalize();
+    const grip = knuckles.clone().lerp(thumb, 0.3).addScaledVector(palm, 0.022);
+    for (const [joint, angle] of [0.8, 1.7, 2.65].entries()) {
+      const dir = forward.clone().multiplyScalar(Math.cos(angle)).addScaledVector(palm, Math.sin(angle));
+      aim(b.bone(`RightHandIndex${joint + 1}`), b.bone(`RightHandIndex${joint + 2}`), this.root, dir);
+    }
+    aim(b.bone("RightHandThumb1"), b.bone("RightHandThumb2"), this.root, grip.clone().sub(thumb));
+    this.umbrella.position.copy(grip);
   }
 }
 

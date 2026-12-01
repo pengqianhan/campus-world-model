@@ -15,7 +15,11 @@ export interface BodyAsset {
   clips: AnimationClip[];
   parts: Map<string, BufferGeometry>;
 }
+/** Switch between the unified Tripo walker ("tripo") and the shared student wardrobe ("student", also used by NPCs). */
+export const WALKER_MODEL: "tripo" | "student" = "tripo";
+
 let body: Promise<BodyAsset> | undefined;
+let walkerBody: Promise<BodyAsset> | undefined;
 export function loadBody(): Promise<BodyAsset> {
   body ??= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/student.glb`).then(gltf => {
     const parts = new Map<string, BufferGeometry>();
@@ -36,10 +40,43 @@ export function loadBody(): Promise<BodyAsset> {
   return body;
 }
 
+export function loadWalkerBody(): Promise<BodyAsset> {
+  if (WALKER_MODEL === "student") return loadBody();
+  walkerBody ??= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/walker-tripo.glb`).then(gltf => {
+    const parts = new Map<string, BufferGeometry>();
+    let first: SkinnedMesh | undefined;
+    gltf.scene.traverse(node => {
+      if (node instanceof SkinnedMesh) {
+        if (!first) {
+          first = node;
+          parts.set("body", node.geometry);
+        } else {
+          node.removeFromParent();
+        }
+      }
+    });
+    if (!first) throw new Error("walker-tripo.glb has no SkinnedMesh");
+    const atlas = (first.material as MeshLambertMaterial).map!;
+    return { scene: gltf.scene, atlas, clips: gltf.animations, parts };
+  }).catch(error => { walkerBody = undefined; throw error; });
+  return walkerBody;
+}
+
 const outfits = new Map<string, BufferGeometry>();
 const materials = new Map<string, MeshLambertMaterial>();
 export interface RoleGear { cap?: boolean; hiVisVest?: boolean; clipboard?: boolean }
 export function applyAppearance(asset: BodyAsset, mesh: SkinnedMesh, look: Appearance, gear?: RoleGear) {
+  if (!asset.parts.has("face")) {
+    const unified = asset.parts.get("body");
+    if (unified) mesh.geometry = unified;
+    let material = materials.get("walker-tripo");
+    if (!material) {
+      material = new MeshLambertMaterial({ map: asset.atlas });
+      materials.set("walker-tripo", material);
+    }
+    mesh.material = material;
+    return;
+  }
   const names = ["face", "hands", "ankles",
     look.hairId, look.topId, look.bottomId, look.shoesId];
   if (look.hairId === "crop") names.push("scalp");
