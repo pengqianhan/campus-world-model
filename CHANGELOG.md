@@ -7,6 +7,10 @@ requests.
 A change to what the site does or shows adds its line here, and the README's
 [What's new](README.md#whats-new) says it in a few words (see [docs/standards.md](docs/standards.md)).
 
+## 2026-11-30
+
+- Walk and Study Quest share a fictional student with a local wardrobe. Game characters use the same clothing choices. (#189)
+
 ## 2026-11-27
 
 ### Changed

@@ -22,7 +22,7 @@ describe("the walker's command line", () => {
     expect(toCommand(parseArgs(["ride", "scooter"]))).toEqual({ name: "ride", args: { name: undefined, ride: "scooter", height: undefined } });
     expect(toCommand(parseArgs(["fly", "--height", "40"]))).toEqual({ name: "ride", args: { name: undefined, ride: "fly", height: 40 } });
     expect(toCommand(parseArgs(["dance"]))).toBeUndefined();
-    // Every walker looks the same: there is nothing to dress it in.
+    // The wardrobe stays local to the visitor.
     expect(toCommand(parseArgs(["outfit", "witch"]))).toBeUndefined();
   });
 

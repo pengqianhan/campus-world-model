@@ -89,7 +89,7 @@ test("a walker stands on the ground by the Clock Tower, walks round the building
   await expect(page.locator('[data-label^="walker:"]')).toHaveCount(0);
 });
 
-test("walkers meet and hear each other; every walker looks the same; the keyboard walks the visitor's walker", async ({ page }) => {
+test("walkers meet and hear each other; the keyboard walks the visitor's walker", async ({ page }) => {
   await open(page, `?${QUERY}`);
   await ready(page);
   // Taking a walk from its button beside the campus's: as in a game, the walk has the screen and
@@ -103,7 +103,7 @@ test("walkers meet and hear each other; every walker looks the same; the keyboar
 
   const kea = (await walker(page, "spawn", { name: "Kea", near: "201" })) as { spawned: Record<string, unknown> };
   expect(kea.spawned.name).toBe("Kea");
-  // Every walker looks the same, and there is nothing to dress one in.
+  // The agent controller exposes no wardrobe command.
   expect(kea.spawned).not.toHaveProperty("outfit");
   expect((await walker(page, "outfit", { outfit: "halloween" })).error).toMatch(/Unknown command "outfit"/);
   await expect(page.locator("#walker-outfit")).toHaveCount(0);

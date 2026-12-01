@@ -12,9 +12,7 @@ the view round; flying, Up and Down are under the right thumb. The panel at the 
 switches between the view from behind it, the view through its eyes and the map (V); there a
 drag looks round, and a click on a building or the ground sends it there; as it goes by hand, the
 view comes back round behind it. "Let it wander" sends it strolling on its own from building to
-building. Every walker looks the
-same: a student with nothing meant to mark a sex or a gender, who opens an umbrella when Open-Meteo
-reports rain.
+building. The default student wears a long-sleeved top and a backpack. Open **Go to → Appearance** to change hair, top, backpack and colours. Each choice appears on the walker and is saved on this device for Walk and Study Quest. The walker opens an umbrella when Open-Meteo reports rain.
 Behind it, the camera stops in front of a wall rather than inside it, and wherever a building or a
 tree hides the walker, its shape shows through in the colour of its ring.
 
@@ -46,11 +44,7 @@ The controller (`scripts/walker/daemon.ts`) runs on your computer only: it serve
 Vite on port 5273 (or uses the dev server already there), takes commands on 127.0.0.1 with a random
 token it keeps in `.walker/`, and sends nothing anywhere else.
 
-The walker is made up and stands for no real person. Its body is Quaternius's
-["Animated Human"](https://opengameart.org/content/animated-human-low-poly), given to the public
-domain (CC0); `scripts/walker/make-figure.ts` turns the download into `public/models/walker.glb`,
-and `src/scene/figureBuild.ts` makes it over when the first walk starts: rounded faces, a stance at
-ease, trainers, hair, a mouth, a backpack and an umbrella.
+The walker is made up and stands for no real person. Its modular mesh uses the skeleton and motion clips from Quaternius’s CC0 Animated Human. The [asset guide](../art/avatar/README.md) describes the editable source and export.
 Doors are not mapped, so a walk to a building ends beside its nearest wall, going in steps onto the
 floor at street level, and a walk inside keeps to corridors where it can and takes the nearest
 stairs or lift between floors. What one walker says to another is its own words: agents are told

@@ -143,6 +143,7 @@ The three latest days are below; everything, with its pull request, is in the
 <details>
 <summary><strong>Latest changes</strong></summary>
 
+- **2026-11-30:** Choose a hairstyle, top, colours and backpack in Walk. Study Quest uses the same locally saved student.
 - **2026-11-27:** Study Quest is now an open-campus sandbox game (`?walk=1&view=follow&game=1`): procedural
   campus traffic and drivable cars, buses and e-scooters, a summonable flying Exo-Suit, a Campus Phone with
   made-up story jobs and side hustles, street props, Campus Security wanted stars and a minimap radar with
@@ -150,9 +151,6 @@ The three latest days are below; everything, with its pull request, is in the
 - **2026-11-22:** the home page is a collection of 3D campus worlds from around the world: this site's eight
   New Zealand maps and 16 independent worlds of other universities, listed by country beside a globe with a
   pin for each, a tour of them and a page for each world made by others.
-- **2026-11-20:** the home page has a card, under the Tsinghua World Model's, for two other campus worlds:
-  ZJU-LAPUTA on Zhejiang University's Zijingang campus and the Westlake Campus Game on Westlake University's Yungu
-  campus, each linking to its source code.
 
 </details>
 
@@ -179,7 +177,8 @@ The three latest days are below; everything, with its pull request, is in the
 | [LINZ 8 m Digital Elevation Model](https://data.linz.govt.nz/layer/51768-nz-8m-digital-elevation-model-2012/) | The height of the ground | [CC BY 3.0 NZ](https://creativecommons.org/licenses/by/3.0/nz/) |
 | [Auckland LiDAR point cloud (2024)](https://doi.org/10.5069/G9HH6H8T) and LINZ aerial photographs | The sizes of landmarks and measured buildings | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Open-Meteo](https://open-meteo.com/) | Current weather, fetched by the visitor's browser | [CC BY 4.0](https://open-meteo.com/en/licence) |
-| ["Animated Human" by Quaternius](https://opengameart.org/content/animated-human-low-poly) | The walker's body | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [Fictional student by Campus World Model contributors](art/avatar/README.md) | Character mesh, texture, wardrobe and Blender master | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| ["Animated Human" by Quaternius](https://opengameart.org/content/animated-human-low-poly) | The walker's skeleton and locomotion clips | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
 The full table, with each school's part, the photographs used as references only and what is left
 out, is in [docs/data-sources.md](docs/data-sources.md).

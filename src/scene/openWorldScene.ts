@@ -1,4 +1,5 @@
-// Realistic open-world scene layer: pooled cloned walker.glb human NPCs (<= 14 within 110 m),
+import { npcAppearance } from "../shared/appearance.ts";
+// Open-world scene layer with pooled wardrobe NPCs and a procedural lite crowd,
 // lofted multi-part traffic/player vehicles & e-scooters, the "Slice Co." wood-fired pizza van,
 // compact campus stands, and grounded pickups (<= 0.45 m) with subtle low ground rings.
 // All dynamic InstancedMeshes use gameBuffers.ts (everyFrame/sendInstances/disposeInstances),
@@ -20,17 +21,16 @@ import {
   Quaternion,
   RingGeometry,
   Vector3,
+  type SkinnedMesh,
   type AnimationAction,
-  type AnimationClip,
   type Bone,
   type BufferGeometry,
   type Material,
   type Object3D,
-  type SkinnedMesh,
 } from "three";
 import { disposeInstances, everyFrame, sendInstances } from "./gameBuffers.ts";
 import { yawOf } from "./gameFx.ts";
-import { clone, loadBody, makeHumanNpcGear, type HumanNpcGear } from "./figureBuild.ts";
+import { createAvatar, loadBody, makeBlot, type BodyAsset } from "./figureBuild.ts";
 import {
   PICKUP_COLORS,
   VEHICLE_PAINTS,
@@ -142,16 +142,14 @@ const _e = new Euler(0, 0, 0, "YXZ");
 const _c = new Color();
 
 interface SkinnedNpc {
-  root: Group;
+  root: Object3D;
   mixer: AnimationMixer;
   idle: AnimationAction;
   walk: AnimationAction;
   run: AnimationAction;
+  mesh: SkinnedMesh;
   rightArm?: Bone;
-  gear: HumanNpcGear;
   baseRightArmQ?: Quaternion;
-  paletteIdx: number;
-  roleKey: string;
 }
 
 interface HumanSlot {
@@ -204,7 +202,7 @@ function propsForRole(role: HumanRole, style: number): { paletteIdx: number; bac
 /** Open-world 3D scene layer for human NPCs, vehicles, Slice Co. pizza van, stands, and grounded pickups. */
 export class OpenWorldScene {
   readonly group = new Group();
-  private bodyAsset?: { scene: Object3D; clips: AnimationClip[] };
+  private bodyAsset?: BodyAsset;
   private bodyLoading = false;
 
   private humanSlots = new Map<number, HumanSlot>();
@@ -313,34 +311,15 @@ export class OpenWorldScene {
         this.bodyAsset = asset;
       })
       .catch(() => {
-        // Headless or test environment without walker.glb: procedural fallback handles rendering.
+        // Headless or test environment without student.glb: procedural fallback handles rendering.
       });
   }
 
   private buildSkinnedNpc(role: HumanRole, style: number): SkinnedNpc | undefined {
     if (!this.bodyAsset) return undefined;
     const cfg = propsForRole(role, style);
-    const root = clone(this.bodyAsset.scene) as Group;
-    let mesh: SkinnedMesh | undefined;
-    const bones = new Map<string, Bone>();
-    root.traverse((o) => {
-      o.userData.noPick = true;
-      if ((o as SkinnedMesh).isSkinnedMesh) {
-        mesh = o as SkinnedMesh;
-        mesh.castShadow = false;
-        mesh.receiveShadow = false;
-        mesh.frustumCulled = false;
-      }
-      if ((o as Bone).isBone) bones.set(o.name, o as Bone);
-    });
-    if (!mesh) return undefined;
-
-    for (const side of ["Left", "Right"]) {
-      bones.get(`${side}Arm`)?.position.multiplyScalar(0.88);
-      bones.get(`${side}Hand`)?.scale.setScalar(0.85);
-    }
-
-    const mixer = new AnimationMixer(root);
+    const look = npcAppearance(style, cfg.paletteIdx, cfg.backpack);
+    const { root, mesh, bones, mixer } = createAvatar(this.bodyAsset, look, cfg);
     const clip = (name: string) => {
       const c = this.bodyAsset!.clips.find((x) => x.name === name) ?? this.bodyAsset!.clips[0]!;
       const a = mixer.clipAction(c);
@@ -356,33 +335,7 @@ export class OpenWorldScene {
     mixer.update(0);
     root.updateMatrixWorld(true);
 
-    const gear = makeHumanNpcGear(
-      root,
-      mesh,
-      (name) => root.worldToLocal(bones.get(name)!.getWorldPosition(new Vector3())),
-      cfg.paletteIdx,
-      cfg,
-    );
-    mesh.material = gear.skin;
-    const attachToBone = (part: Mesh | undefined, boneName: string) => {
-      if (!part) return;
-      root.add(part);
-      part.updateMatrixWorld(true);
-      bones.get(boneName)?.attach(part);
-    };
-    attachToBone(gear.hair, "Head");
-    attachToBone(gear.cap, "Head");
-    attachToBone(gear.backpack, "Spine2");
-    attachToBone(gear.hiVisVest, "Spine2");
-    if (gear.clipboard) {
-      const hand = bones.get("RightHand");
-      if (hand) {
-        gear.clipboard.position.set(0.02, 0.08, -0.02);
-        gear.clipboard.rotation.set(Math.PI / 2, 0, 0.25);
-        hand.add(gear.clipboard);
-      }
-    }
-    root.add(gear.blot);
+    root.add(makeBlot());
     const rightArm = bones.get("RightArm");
     return {
       root,
@@ -391,10 +344,8 @@ export class OpenWorldScene {
       walk,
       run,
       rightArm,
-      gear,
+      mesh,
       baseRightArmQ: rightArm?.quaternion.clone(),
-      paletteIdx: cfg.paletteIdx,
-      roleKey: `${role}:${cfg.cap}:${cfg.hiVisVest}:${cfg.clipboard}:${cfg.backpack}`,
     };
   }
 
@@ -489,24 +440,25 @@ export class OpenWorldScene {
     let nInd = 0;
     for (const { h, d2 } of near) {
       const cfg = propsForRole(h.role, h.style);
-      const roleKey = `${h.role}:${cfg.cap}:${cfg.hiVisVest}:${cfg.clipboard}:${cfg.backpack}`;
+      const roleKey = `${h.role}:${h.style}:${cfg.cap}:${cfg.hiVisVest}:${cfg.clipboard}:${cfg.backpack}`;
       let slot = this.humanSlots.get(h.id);
       if (!slot || slot.roleKey !== roleKey || slot.paletteIdx !== cfg.paletteIdx) {
         if (slot) {
           slot.root.removeFromParent();
           slot.skinned?.mixer.stopAllAction();
+          slot.skinned?.mesh.skeleton.dispose();
           this.humanSlots.delete(h.id);
         }
         const root = new Group();
         root.userData.noPick = true;
         this.group.add(root);
         const skinned = this.lite ? undefined : this.buildSkinnedNpc(h.role, h.style);
-        const proc = skinned ? undefined : createProceduralHuman(cfg.paletteIdx, cfg);
+        const proc = skinned ? undefined : createProceduralHuman(cfg.paletteIdx, cfg, npcAppearance(h.style, cfg.paletteIdx, cfg.backpack));
         root.add(skinned ? skinned.root : proc!.root);
         slot = { id: h.id, root, skinned, proc, paletteIdx: cfg.paletteIdx, roleKey, attackT: 0, downBlend: 0, staggerBlend: 0, lastSeen: f };
         this.humanSlots.set(h.id, slot);
       } else if (!this.lite && !slot.skinned && this.bodyAsset) {
-        // Upgrade from procedural fallback once walker.glb arrives.
+        // Upgrade from procedural fallback once student.glb arrives.
         const skinned = this.buildSkinnedNpc(h.role, h.style);
         if (skinned) {
           slot.proc?.root.removeFromParent();
@@ -519,7 +471,7 @@ export class OpenWorldScene {
 
       const gy = groundAt(h.at[0], h.at[1]);
       slot.root.position.set(h.at[0], gy, -h.at[1]);
-      // Both walker.glb and procedural fallback face -z at heading 0.
+      // Both student.glb and procedural fallback face -z at heading 0.
       slot.root.rotation.set(0, (-h.heading * Math.PI) / 180, 0);
 
       const attacking = h.state === "attack" || h.state === "tell";
@@ -581,6 +533,7 @@ export class OpenWorldScene {
       if (slot.lastSeen !== f) {
         slot.root.removeFromParent();
         slot.skinned?.mixer.stopAllAction();
+        slot.skinned?.mesh.skeleton.dispose();
         this.humanSlots.delete(id);
       }
     }
@@ -774,6 +727,7 @@ export class OpenWorldScene {
     for (const slot of this.humanSlots.values()) {
       slot.root.removeFromParent();
       slot.skinned?.mixer.stopAllAction();
+      slot.skinned?.mesh.skeleton.dispose();
     }
     this.humanSlots.clear();
     for (const slot of this.vehicleSlots.values()) {

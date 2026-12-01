@@ -1,3 +1,4 @@
+import { localAppearance } from "../shared/appearance.ts";
 // The walkers on the map: made-up figures that a visitor steers with the keyboard, or that an
 // agent steers through the page (src/app/walker.ts). Each walks on the ground, round buildings,
 // along the ways planned by the walking map, and can say things that other walkers near it hear.
@@ -222,6 +223,7 @@ class Walker {
     this.heading = heading;
     this.yaw = heading;
     this.figure = new Figure(ring);
+    if (name === "Walker") this.figure.setAppearance(localAppearance());
     this.nameLabel = { id: `walker:${name}`, x: 0, y: 0, z: 0, text: name, priority: 9e6, className: "lbl-walker" };
     this.sayLabel = { id: `say:${name}`, x: 0, y: 0, z: 0, text: "", priority: 1e7, className: "lbl-say" };
   }
