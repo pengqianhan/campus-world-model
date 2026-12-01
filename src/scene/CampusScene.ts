@@ -52,6 +52,8 @@ import { WALL_HEIGHT, buildInterior, disposeGroup, inset } from "./interior.ts";
 import { LabelLayer, type LabelSpec } from "./labels.ts";
 import type { GameWorld } from "./game.ts";
 import { GROUND_PAINT, WalkerWorld } from "./walkers.ts";
+import { VenueAvatars } from "./venueAvatars.ts";
+import { bindVenueScene, sendPose } from "../app/venue.ts";
 import { WalkMap } from "../shared/walkmap.ts";
 import { RoofMap, type RoofGrid, type RoofShape } from "../shared/roofmap.ts";
 import { roofGrid } from "./roofgrid.ts";
@@ -507,6 +509,8 @@ export class CampusScene {
 
   /** The walkers on the map (walkers.ts). */
   readonly walkers: WalkerWorld;
+  /** Remote Campus Venue participants (venueAvatars.ts). */
+  readonly venueAvatars: VenueAvatars;
   /**
    * Study Quest's world, played with a walker (game.ts): made up, and off until the visitor starts
    * it. Its code comes in a chunk of its own and it is made the first time a game is asked for
@@ -542,6 +546,7 @@ export class CampusScene {
   /** The walkers' labelsVersion the labels were last built for; a new world starts at 0, with none. */
   private walkerLabelsVersion = 0;
   private gameLabelsVersion = 0;
+  private venueLabelsVersion = 0;
   /** A click in a walker view: on a University building, or on the ground at a point. */
   onWalkPick?: (pick: { building?: string; at?: [number, number] }) => void;
   /** A click with the mouse in a walker view while the game is on. */
@@ -654,6 +659,13 @@ export class CampusScene {
       },
     });
     this.scene.add(this.walkers.group);
+    this.venueAvatars = new VenueAvatars({
+      groundAt: (x, y) => this.groundAt(x, y),
+      rain: () => this.weather?.wet ?? 0,
+      ringColour: () => this.palette.accent,
+    });
+    this.scene.add(this.venueAvatars.group);
+    bindVenueScene(this);
     this.gameOverlayParent = labelRoot.parentElement ?? undefined;
 
     // The buildings drawn in detail from code, and the measured massings, each made the first time
@@ -934,6 +946,7 @@ export class CampusScene {
     this.contextRoofs = undefined;
     // A walker steered by hand keeps a grid of the ground round it: rebuild it with the surroundings.
     this.walkers.refresh();
+    this.venueAvatars.refresh();
     this.game?.refresh();
     this.contextGroup.clear();
     this.contextMaterials = [];
@@ -1707,6 +1720,7 @@ export class CampusScene {
     if (this.campus) this.setCampus(this.campus);
     if (this.lastContext) this.setContext(this.lastContext);
     this.walkers.refresh();
+    this.venueAvatars.refresh();
     this.game?.refresh();
     if (this.selection.building) {
       this.rebuildDetail();
@@ -2082,6 +2096,7 @@ export class CampusScene {
     const player = this.game?.on ? `walker:${this.game.player}` : undefined;
     for (const l of this.walkers.labels()) if (l.id !== player) specs.push(l);
     if (this.game) specs.push(...this.game.labels());
+    specs.push(...this.venueAvatars.labels());
     this.labels.set(specs);
     this.needsLabels = true;
     this.needsRender = true;
@@ -3054,6 +3069,13 @@ export class CampusScene {
       this.needsRender = true;
       this.needsLabels = true;
     }
+    if ((this.venueAvatars.size || this.venueAvatars.hasDirty()) && this.venueAvatars.step(dt, now)) {
+      this.needsRender = true;
+      this.needsLabels = true;
+    }
+    // Sync local walker position/heading to Campus Venue in both Walk mode and Study Quest (throttled in venue.ts).
+    const localPose = this.walkers.pose(this.viewWalker ?? "Walker") ?? this.walkers.pose("Walker");
+    if (localPose) sendPose(localPose.at, (localPose.heading * Math.PI) / 180);
     // Also when the last walker has just gone: its name and words come off the map with it.
     // The game after the walkers: it reads where its walker now stands.
     if (this.game?.on) this.game.mapView = this.view === "map";
@@ -3062,9 +3084,14 @@ export class CampusScene {
       this.needsLabels = true;
     }
     const gameLabels = this.game?.labelsVersion ?? 0;
-    if (this.walkers.labelsVersion !== this.walkerLabelsVersion || gameLabels !== this.gameLabelsVersion) {
+    if (
+      this.walkers.labelsVersion !== this.walkerLabelsVersion ||
+      gameLabels !== this.gameLabelsVersion ||
+      this.venueAvatars.labelsVersion !== this.venueLabelsVersion
+    ) {
       this.walkerLabelsVersion = this.walkers.labelsVersion;
       this.gameLabelsVersion = gameLabels;
+      this.venueLabelsVersion = this.venueAvatars.labelsVersion;
       this.rebuildLabels();
     }
     if (this.view === "map") this.controls.update();
@@ -3140,7 +3167,7 @@ export class CampusScene {
     const only = (keep: (o: Object3D) => boolean) => this.scene.children.forEach((c, k) => (c.visible = shown[k]! && (keep(c) || (c as DirectionalLight).isLight === true)));
     this.renderer.autoClear = false;
     this.renderer.clearDepth();
-    only((c) => c === this.detailGroup || c === this.pinGroup || c === this.walkers.group);
+    only((c) => c === this.detailGroup || c === this.pinGroup || c === this.walkers.group || c === this.venueAvatars.group);
     this.renderer.render(this.scene, camera);
     only((c) => c === this.ground || this.terrainMeshes.includes(c as Mesh));
     this.groundVeil.color.setHex(this.palette.ground);
@@ -3569,6 +3596,8 @@ export class CampusScene {
 
   dispose(): void {
     this.disposed = true;
+    bindVenueScene(undefined);
+    this.venueAvatars.clear();
     this.game?.dispose();
     this.walkers.clear();
     cancelAnimationFrame(this.raf);

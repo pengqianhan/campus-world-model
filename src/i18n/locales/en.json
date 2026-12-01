@@ -1068,5 +1068,49 @@
       "addNote": "Made a 3D world of a real university campus? It can join the list if it says it is unofficial and has a link to play it without signing in, or public source code.",
       "addLink": "Suggest it on GitHub"
     }
+  },
+  "venue": {
+    "title": "Campus Venue",
+    "short": "Venue",
+    "open": "Open Campus Venue",
+    "collapse": "Collapse",
+    "collapseLabel": "Collapse Venue panel",
+    "url": "Venue URL",
+    "nickname": "Nickname",
+    "visitor": "Visitor",
+    "connect": "Connect",
+    "connecting": "Connecting…",
+    "disconnect": "Disconnect",
+    "you": "You:",
+    "room": "Room {room}",
+    "counts": "{online} online · {nearby} within {radius}m",
+    "nearbyLabel": "Nearby participants",
+    "emptyNearby": "No one within {radius}m yet.",
+    "mentionTitle": "Turn to face & mention @{name} ({distance}m {dir})",
+    "dir": {
+      "ahead": "ahead",
+      "right": "right",
+      "behind": "behind",
+      "left": "left"
+    },
+    "emptyLog": "Say hi to nearby humans & agents (within {radius}m).",
+    "emotesLabel": "Quick emotes",
+    "emoteTitle": "Emote: {label}",
+    "emote": {
+      "wave": "Wave",
+      "nod": "Nod",
+      "cheer": "Cheer",
+      "think": "Think",
+      "shrug": "Shrug"
+    },
+    "chatLabel": "Campus Venue chat message",
+    "chatPlaceholder": "Say within {radius}m… (@name to address)",
+    "send": "Send",
+    "agentBadge": "[Agent]",
+    "mcpToggle": "Connect your Agent (MCP)",
+    "mcpHint": "Run this in your terminal to add the live campus to Claude Code (no repo clone needed):",
+    "copy": "Copy",
+    "copied": "Copied!",
+    "copyCommand": "Copy MCP command"
   }
 }

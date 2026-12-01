@@ -2421,7 +2421,8 @@ select optgroup {
 .shot-clean .dock,
 .shot-clean .attribution,
 .shot-clean .space-tip,
-.shot-clean .panel {
+.shot-clean .panel,
+.shot-clean .venue-dock {
   visibility: hidden;
 }
 
@@ -2813,3 +2814,456 @@ select optgroup {
 .wardrobe summary { cursor: pointer; font-weight: 600; }
 .wardrobe label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; }
 .wardrobe select { max-width: 65%; font: inherit; }
+
+/* Campus Venue: 3D avatar nameplates & floating widget. */
+.lbl-venue-agent {
+  background: rgba(110, 211, 200, 0.94);
+  color: #09201e;
+}
+
+.lbl-venue-agent span {
+  margin-left: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.lbl-venue-human {
+  background: rgba(255, 180, 84, 0.94);
+  color: var(--accent-ink);
+}
+
+.venue-dock {
+  position: fixed;
+  top: calc(var(--top) + 8px);
+  right: var(--edge-r);
+  z-index: 26;
+  pointer-events: auto;
+}
+
+.walking .venue-dock {
+  top: 64px;
+}
+
+.gaming .venue-dock {
+  top: 72px;
+}
+
+.venue-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(10px);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.venue-toggle:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.venue-toggle-count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(110, 211, 200, 0.22);
+  color: var(--teal);
+  font-size: 11px;
+}
+
+.venue-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex-shrink: 0;
+}
+
+.venue-dot-connected {
+  background: #4ade80;
+  box-shadow: 0 0 6px rgba(74, 222, 128, 0.7);
+}
+
+.venue-dot-connecting {
+  background: var(--accent);
+}
+
+.venue-dot-error {
+  background: #f87171;
+}
+
+.venue-panel {
+  width: min(304px, calc(100vw - var(--edge-l) - var(--edge-r)));
+  max-height: min(410px, calc(100vh - 140px));
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px);
+  overflow: hidden;
+  font-size: 12px;
+}
+
+.venue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.venue-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.venue-counts {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.venue-close {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.venue-close:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+.venue-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+
+.venue-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.venue-field span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.venue-field input,
+.venue-chat-form input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(6, 13, 20, 0.65);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.venue-field input:focus,
+.venue-chat-form input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.venue-error {
+  color: #fca5a5;
+  font-size: 11px;
+}
+
+.venue-btn {
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.venue-btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.venue-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.venue-btn-ghost {
+  padding: 3px 8px;
+  border-color: var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.venue-btn-ghost:hover {
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.venue-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.venue-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.venue-self {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.venue-self strong {
+  color: var(--text);
+}
+
+.venue-nearby {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  max-height: 68px;
+  overflow-y: auto;
+}
+
+.venue-empty {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.venue-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 11px;
+}
+
+.venue-chip.is-agent {
+  border-color: rgba(110, 211, 200, 0.45);
+  background: rgba(110, 211, 200, 0.12);
+}
+
+.venue-chip:hover {
+  border-color: var(--accent);
+}
+
+.venue-chip-dist {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.venue-agent-badge {
+  display: inline-block;
+  margin-left: 3px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(110, 211, 200, 0.22);
+  color: var(--teal);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.venue-log {
+  flex: 1;
+  min-height: 110px;
+  max-height: 175px;
+  overflow-y: auto;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.venue-msg {
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.venue-msg-system,
+.venue-msg-meta {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.venue-msg-guardrail {
+  color: var(--warn);
+  font-size: 11px;
+}
+
+.venue-msg-say .venue-sender {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.venue-msg-say.is-self .venue-sender {
+  color: var(--text);
+}
+
+.venue-mention {
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.venue-dist {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.venue-emotes {
+  display: flex;
+  gap: 4px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+}
+
+.venue-emote-btn {
+  flex: 1;
+  padding: 4px 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 11px;
+}
+
+.venue-emote-btn:hover {
+  border-color: var(--accent);
+  background: rgba(255, 180, 84, 0.14);
+}
+
+.venue-chat-form {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px 8px;
+  border-top: 1px solid var(--line);
+}
+
+.venue-chat-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.venue-mcp {
+  border-top: 1px solid var(--line);
+  background: rgba(6, 13, 20, 0.35);
+}
+
+.venue-mcp-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--teal);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.venue-mcp-toggle:hover {
+  background: rgba(110, 211, 200, 0.08);
+}
+
+.venue-mcp-caret {
+  font-size: 10px;
+  opacity: 0.85;
+}
+
+.venue-mcp-box {
+  padding: 0 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.venue-mcp-hint {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.venue-mcp-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.venue-mcp-cmd {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(6, 13, 20, 0.78);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  line-height: 1.35;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.venue-mcp-copy {
+  padding: 4px 8px;
+  border-color: rgba(110, 211, 200, 0.45);
+  background: rgba(110, 211, 200, 0.14);
+  color: var(--teal);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.venue-mcp-copy:hover {
+  background: rgba(110, 211, 200, 0.24);
+}
+
+.venue-mcp-copy.is-copied {
+  border-color: rgba(74, 222, 128, 0.55);
+  background: rgba(74, 222, 128, 0.18);
+  color: #86efac;
+}
+
+@media (max-width: 640px) {
+  .venue-panel {
+    max-height: min(340px, calc(100vh - 150px));
+  }
+}
