@@ -29,9 +29,13 @@ jobs:
       - run: npm test
       # The University of Auckland, into dist/: the GitHub Pages copy, as before the list of schools.
       - run: npm run build
+        env:
+          VITE_VENUE_URL: ${{ vars.VITE_VENUE_URL }}
       # Every other school on .github/schools.json, each into dist-<id>/ (vite.config.ts), never into
       # dist/. school-list.ts stops the job on a bad list or a bad id.
       - name: Build each other school on the list
+        env:
+          VITE_VENUE_URL: ${{ vars.VITE_VENUE_URL }}
         run: |
           others=$(node scripts/school-list.ts .github/schools.json --others)
           for id in $others; do
@@ -215,6 +219,7 @@ jobs:
       - name: Build each school on the list for its path and lay out the site root
         env:
           LIST: .github/schools.json
+          VITE_VENUE_URL: ${{ vars.VITE_VENUE_URL }}
         run: |
           schools=$(node scripts/school-list.ts "$LIST")
           mkdir site
@@ -290,6 +295,7 @@ jobs:
         id: layout
         env:
           LIST: ${{ runner.temp }}/main-schools.json
+          VITE_VENUE_URL: ${{ vars.VITE_VENUE_URL }}
         run: |
           schools=$(node scripts/school-list.ts "$LIST")
           mkdir site
