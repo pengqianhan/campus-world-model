@@ -2837,8 +2837,12 @@ select optgroup {
   position: fixed;
   top: calc(var(--top) + 8px);
   right: var(--edge-r);
-  z-index: 26;
+  z-index: 18;
   pointer-events: auto;
+}
+
+.venue-dock.is-open {
+  z-index: 26;
 }
 
 .walking .venue-dock {
