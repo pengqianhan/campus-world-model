@@ -65,6 +65,49 @@ function relativeDirection(selfAt: Pt, selfHeadingRad: number, targetAt: Pt): Re
   return "behind";
 }
 
+function isLoopbackHost(hostname: string): boolean {
+  const h = hostname.toLowerCase();
+  return h === "localhost" || h === "127.0.0.1" || h === "[::1]" || h === "::1";
+}
+
+function isLoopbackUrl(raw: string): boolean {
+  try {
+    return isLoopbackHost(new URL(raw).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Picks the initial Venue URL for the UI. If the build has a public `VITE_VENUE_URL`
+ * and the page is not served from localhost, ignore a stale loopback URL left over
+ * in `localStorage` from earlier failed or local clicks.
+ */
+export function resolveInitialVenueUrl(
+  stored: string | null,
+  envUrl: string | undefined,
+  pageHostname: string,
+): string {
+  const cleanEnv = envUrl?.trim().replace(/\/+$/, "");
+  const fallback = cleanEnv || "http://localhost:8787";
+  const cleanStored = stored?.trim().replace(/\/+$/, "");
+  if (!cleanStored) return fallback;
+  if (cleanEnv && !isLoopbackHost(pageHostname) && isLoopbackUrl(cleanStored)) {
+    return cleanEnv;
+  }
+  return cleanStored;
+}
+
+function readInitialVenueUrl(): string {
+  try {
+    const stored = localStorage.getItem(URL_STORAGE_KEY);
+    const host = typeof window !== "undefined" ? window.location.hostname : "";
+    return resolveInitialVenueUrl(stored, ENV_VENUE_URL, host);
+  } catch {
+    return DEFAULT_VENUE_URL;
+  }
+}
+
 function readStorage(key: string, fallback: string): string {
   try {
     return localStorage.getItem(key) ?? fallback;
@@ -86,7 +129,7 @@ export const venueError = signal<string | null>(null);
 export const venueSelf = signal<Participant | null>(null);
 export const venueParticipants = signal<Participant[]>([]);
 export const venueMessages = signal<VenueChatMessage[]>([]);
-export const venueUrl = signal<string>(readStorage(URL_STORAGE_KEY, DEFAULT_VENUE_URL));
+export const venueUrl = signal<string>(readInitialVenueUrl());
 export const venueName = signal<string>(readStorage(NAME_STORAGE_KEY, ""));
 export const venueSchool = signal<string>(school.id);
 export const venueRoom = signal<string>("main");
