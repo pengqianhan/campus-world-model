@@ -9,6 +9,7 @@ import { SceneHost } from "./SceneHost.tsx";
 import { SearchPanel } from "./SearchPanel.tsx";
 import { TimePanel, notTeachingReason, previewTeachingDay } from "./TimePanel.tsx";
 import { TopBar, statusLine } from "./TopBar.tsx";
+import { VenuePanel } from "./VenuePanel.tsx";
 import { WalkerPanel } from "./WalkerPanel.tsx";
 import { MY_WALKER, setView, startLook, startWalkerKeys, startWalking, stopWalking, walkerOn, walkerView } from "../app/walker.ts";
 import { gameMenu, gameOn, gamePlaying, setMenu, togglePause } from "../app/gameState.ts";
@@ -247,6 +248,7 @@ export function App() {
       {panel.value === "search" && !walkerOn.value && <SearchPanel />}
       {panel.value === "time" && !walkerOn.value && <TimePanel />}
       <WalkerPanel />
+      <VenuePanel />
       <Attribution />
     </div>
   );

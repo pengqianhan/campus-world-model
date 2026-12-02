@@ -1,0 +1,12 @@
+name = "uoa-campus-venue"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[durable_objects]
+bindings = [
+  { name = "VENUE_ROOM", class_name = "VenueRoomDO" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["VenueRoomDO"]

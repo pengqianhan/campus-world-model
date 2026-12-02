@@ -40,3 +40,6 @@ GOAL.md
 
 # The walker's controller: its port and token, its log, and pictures of the view. Local only.
 .walker/
+
+# Local client-side memory for Campus Venue MCP agents.
+.venue-memory/
