@@ -72,12 +72,14 @@ function until(page: Page, expr: string, timeout = 90_000) {
   );
 }
 
-test("plain ?walk=1&view=follow without game=1 does not auto-start Study Quest", async ({ page }) => {
+test("plain ?walk=1&view=follow drops straight into Study Quest without a title screen", async ({ page }) => {
   await open(page, `?walk=1&view=follow&${QUERY}`);
   await expect(page.locator("#walker-panel")).toBeVisible();
-  await expect(page.locator("#walker-game")).toHaveAttribute("title", /made up/);
-  await expect(page.locator("#game-panel")).toHaveCount(0);
-  expect(await page.evaluate(() => (window.__scene as unknown as GameScene).game)).toBeUndefined();
+  await expect(page.locator("#game-panel")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("#game-title")).toHaveCount(0);
+  await expect(page.locator("#walker-game")).toHaveCount(0);
+  await expect(page.locator(".hud-rides")).toHaveCount(0);
+  expect(await readGame(page)).toBeDefined();
 });
 
 test("?walk=1&view=follow&game=1 drops straight into open-campus GTA play: drive vehicle, use phone, brawl rivals, eat pizza, trigger wanted stars, and exit cleanly", async ({ page }) => {
@@ -217,10 +219,12 @@ test("?walk=1&view=follow&game=1 drops straight into open-campus GTA play: drive
   await until(page, `g.wanted >= 2`);
   await expect(page.locator("#game-heat .g-star.is-on")).toHaveCount(2);
 
-  // Exit cleanly back to walker, then back to map.
+  // Exit cleanly straight back to the 3D campus map.
   await page.keyboard.press("p");
   await expect(page.locator("#game-menu")).toBeVisible();
   await page.locator("#game-quit").click();
   await expect(page.locator("#game-panel")).toHaveCount(0);
+  await expect(page.locator("#walker-panel")).toHaveCount(0);
+  await expect(page.locator(".topbar")).toBeVisible();
   expect(await readGame(page)).toBeUndefined();
 });

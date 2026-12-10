@@ -1306,8 +1306,12 @@ export class CampusVehiclesState {
     events: VehicleStepEvents,
   ): void {
     const surfaceAltAt = (p: Pt): number => {
+      if (host.roofTopAboveGround) {
+        const roof = host.roofTopAboveGround(p);
+        return roof !== undefined ? roof : 0;
+      }
       if (!host.ground || host.ground(p)) return 0;
-      return host.roofTopAboveGround?.(p) ?? Infinity;
+      return Infinity;
     };
 
     const ascend = clamp(ctrl.ascend ?? (ctrl.handbrake ? 1 : 0), 0, 1);
@@ -1374,11 +1378,19 @@ export class CampusVehiclesState {
     v.vz = fy * fwd + ry * lat;
     v.speed = fwd;
 
-    // 3. Roof-aware 3D collision: fly over roofs once altitude clears roofTopAboveGround
+    // 3. Roof-aware 3D collision: airborne flight only collides with actual building roofs taller
+    //    than the current altitude — never with 2D walk-grid gaps (trees, parks, building collars,
+    //    or the edge of the local walk field).
     const canOccupy = (p: Pt): boolean => {
+      if (host.roofTopAboveGround) {
+        const roof = host.roofTopAboveGround(p);
+        if (roof !== undefined) return v.altitude >= roof - 0.12;
+        if (v.flying || v.altitude > 0.5) return true;
+        if (!host.ground || host.ground(p)) return true;
+        return !host.ground(v.at);
+      }
       if (!host.ground || host.ground(p)) return true;
-      const surf = surfaceAltAt(p);
-      return Number.isFinite(surf) && v.altitude >= surf - 0.12;
+      return false;
     };
     const next: Pt = [v.at[0] + v.vx * dt, v.at[1] + v.vz * dt];
     if (canOccupy(next)) {

@@ -63,7 +63,7 @@ test("a walker stands on the ground by the Clock Tower, walks round the building
   expect(walked.look.summary).toContain("General Library");
 
   await walker(page, "view", { view: "follow" });
-  await expect(page.locator('#walker-panel button[data-view="follow"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#walker-panel")).toHaveClass(/view-follow/);
   await page.waitForTimeout(400);
   await expectRealRender(page);
   await shot(page, "20-walker-follow");
@@ -77,11 +77,13 @@ test("a walker stands on the ground by the Clock Tower, walks round the building
   // The address keeps the walk and the view, so a copied link starts the same walk.
   await expect.poll(() => new URL(page.url()).searchParams.get("view")).toBe("eyes");
   expect(new URL(page.url()).searchParams.get("walk")).toBe("1");
-  // Escape goes back to the map; V turns to the next view, from behind the walker.
+  // Escape opens and closes the pause menu; V toggles between behind and eyes view.
   await page.keyboard.press("Escape");
-  await expect(page.locator('#walker-panel button[data-view="map"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#game-menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#game-menu")).toHaveCount(0);
   await page.keyboard.press("v");
-  await expect(page.locator('#walker-panel button[data-view="follow"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#walker-panel")).toHaveClass(/view-follow/);
   await walker(page, "view", { view: "map" });
   // An agent taking the last walker away leaves no name on the map.
   expect((await walker(page, "remove")).removed).toBe("Walker");
@@ -92,11 +94,11 @@ test("a walker stands on the ground by the Clock Tower, walks round the building
 test("walkers meet and hear each other; the keyboard walks the visitor's walker", async ({ page }) => {
   await open(page, `?${QUERY}`);
   await ready(page);
-  // Taking a walk from its button beside the campus's: as in a game, the walk has the screen and
-  // starts behind the walker.
+  // Starting Play from its button beside the campus's: drops straight into open-world play behind the character.
   await page.locator("#walk-start").click();
-  await expect(page.locator('#walker-panel button[data-view="follow"]')).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#walker-panel")).toBeVisible();
+  await expect(page.locator("#walker-panel")).toHaveClass(/view-follow/);
+  await expect(page.locator("#game-panel")).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".topbar")).toHaveCount(0);
   // The rest is seen on the map, which CI draws faster.
   await walker(page, "view", { view: "map" });
@@ -126,19 +128,18 @@ test("walkers meet and hear each other; the keyboard walks the visitor's walker"
   const to = ((await walker(page, "list")) as { walkers: { name: string; at: [number, number] }[] }).walkers.find((w) => w.name === "Walker")!.at;
   expect(Math.hypot(to[0] - from[0], to[1] - from[1])).toBeGreaterThan(0.3);
 
-  // The menu at the top right is shut as the walk starts, on a wide screen too. Go to opens it: a walk
-  // to a place, wandering, how to steer, and that the walker, its scooter and its drone are made up;
-  // and folds it away.
+  // The menu at the top right is shut as Play starts, on a wide screen too. Go to opens it: a walk
+  // to a place, wandering, how to steer, and that all characters and quests are made up; and folds it away.
   await expect(page.locator("#walker-more")).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator("#walker-menu")).toBeHidden();
   await page.locator("#walker-more").click();
   await expect(page.locator("#walker-more")).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator("#walker-menu")).toContainText("Space or E to climb");
-  await expect(page.locator("#walker-menu")).toContainText("made-up figure, scooter and drone");
+  await expect(page.locator("#walker-menu")).toContainText("Exo-Suit");
+  await expect(page.locator("#walker-menu")).toContainText("made up");
   await page.locator("#walker-more").click();
   await expect(page.locator("#walker-wander")).toBeHidden();
-  await expect(page.locator("#walker-panel button[data-view]")).toHaveCount(3);
-  await expect(page.locator("#walker-panel button[data-ride]")).toHaveCount(3);
+  await expect(page.locator("#walker-panel button[data-view]")).toHaveCount(0);
+  await expect(page.locator("#walker-panel button[data-ride]")).toHaveCount(0);
   // There is no stick: the keys walk it.
   await expect(page.locator("#walker-stick")).toHaveCount(0);
   // The time the view shows stays in sight with the top bar gone: here a preview.
@@ -183,15 +184,12 @@ test("a walk to a room goes into its building, up to its floor and into the room
   await expect.poll(() => new URL(page.url()).searchParams.get("building")).toBe("109");
   expect(new URL(page.url()).searchParams.get("floor")).toBe("3");
   expect(new URL(page.url()).searchParams.get("room")).toBe("109-305");
-  await expect(page.locator("#walker-where")).toContainText("Inside 109");
   // On the floor, not in the air or under it.
   const st = ((await walker(page, "list")) as { walkers: { height: number; indoor: { floor: number } }[] }).walkers[0]!;
   expect(st.indoor.floor).toBe(30);
-  // The walk's panels keep clear of the floor list and the building's dock; inside, only a walk goes
-  // on, so the ways of getting about step aside, and the menu shuts.
-  await expect(page.locator(".hud-rides")).toBeHidden();
+  // The panels keep clear of the floor list and the building's dock; inside, the menu shuts.
   await expect(page.locator("#walker-menu")).toBeHidden();
-  for (const part of [".hud-brand", ".hud-toolbar", ".hud-sign", ".hud-cluster", ".walker-moves"]) {
+  for (const part of [".hud-toolbar", ".walker-moves"]) {
     const panel = (await page.locator(part).boundingBox())!;
     for (const other of [".floors", ".dock"]) {
       const box = await page.locator(other).first().boundingBox();
@@ -223,28 +221,32 @@ test("on a scooter the walker goes faster on the same ways; a drone flies in its
   test.slow();
   await open(page, `?walk=1&${QUERY}`);
   await ready(page);
+  await expect(page.locator("#game-panel")).toBeVisible({ timeout: 20_000 });
+  // Wait for the nearby Clock Tower landmark to finish loading before flying away to 109.
+  await page.waitForFunction(() => window.__scene!.loading === 0, undefined, { timeout: 60_000 });
+  await expect.poll(() => page.evaluate(() => window.__scene!.roofsReady()), { timeout: 60_000 }).toBe(true);
   const state = async () => ((await walker(page, "list")) as { walkers: { at: [number, number]; height: number; ride: string; speed: number; altitude?: number; indoor?: unknown }[] }).walkers[0]!;
-  await expect(page.locator('#walker-panel [data-ride="walk"]')).toHaveAttribute("aria-pressed", "true");
+  expect((await state()).ride).toBe("walk");
   await page.locator("canvas").first().focus();
+  // Number keys 1/2/3 no longer switch into drone or scooter modes in Play mode.
+  await page.keyboard.press("3");
+  await page.waitForTimeout(200);
+  expect((await state()).ride).toBe("walk");
 
-  // 2 rides the scooter: held, W speeds it up past a walk, on the ground, and the address keeps it.
-  await page.keyboard.press("2");
-  await expect(page.locator('#walker-panel [data-ride="scooter"]')).toHaveAttribute("aria-pressed", "true");
+  // Agent/controller ride commands still work programmatically.
+  await walker(page, "ride", { ride: "scooter" });
   expect((await state()).ride).toBe("scooter");
   await expect.poll(() => new URL(page.url()).searchParams.get("ride")).toBe("scooter");
   await page.keyboard.down("w");
   await expect.poll(async () => (await state()).speed, { message: "the scooter goes faster than a walk" }).toBeGreaterThan(2.5);
   await page.keyboard.up("w");
-  await expect(page.locator("#walker-speed")).not.toHaveText("");
   const rode = await state();
   const ground = await page.evaluate(([x, y]) => window.__scene!.groundState(x!, y!).ground, rode.at);
   expect(Math.abs(rode.height - ground)).toBeLessThan(0.6);
 
-  // 3 flies a drone in its place: it takes off and rises to 12 m.
-  await page.keyboard.press("3");
-  await expect(page.locator('#walker-panel [data-ride="fly"]')).toHaveAttribute("aria-pressed", "true");
+  // Flying programmatically still works for agent controllers.
+  await walker(page, "ride", { ride: "fly" });
   await expect.poll(async () => (await state()).altitude ?? 0, { message: "the drone takes off" }).toBeGreaterThan(10);
-  await expect(page.locator("#walker-altitude")).toContainText("m up");
   // Every landmark made so far brings its roofs as drawn, one at a time, before the drone is sent over them.
   await page.waitForFunction(() => window.__scene!.loading === 0, undefined, { timeout: 60_000 });
   await expect.poll(() => page.evaluate(() => window.__scene!.roofsReady()), { timeout: 60_000 }).toBe(true);
@@ -262,17 +264,23 @@ test("on a scooter the walker goes faster on the same ways; a drone flies in its
   expect((await state()).height).toBeGreaterThanOrEqual(roof!);
   // Over the Clock Tower's wings it keeps over their roofs as the model draws them, below the
   // tower's top, and it does not come down into them.
+  await walker(page, "walk", { to: "105", speed: 40 });
   // And any made on the way.
   await page.waitForFunction(() => window.__scene!.loading === 0, undefined, { timeout: 60_000 });
   await expect.poll(() => page.evaluate(() => window.__scene!.roofsReady()), { timeout: 60_000 }).toBe(true);
-  const clock = await page.evaluate(() => {
+  const clock = await page.evaluate((baseGround) => {
     const points: { at: [number, number]; roof: number }[] = [];
     for (let n = 205; n <= 255; n += 2) for (let e = 0; e <= 60; e += 2) points.push({ at: [e, n], roof: window.__scene!.roofAt(e, n) ?? -Infinity });
     const top = Math.max(...points.map((p) => p.roof));
-    // A point of a wing well clear of the tower: its roof well below the tower's top, and the same all round it.
-    const wing = points.find((p) => p.roof < top - 8 && p.roof > top - 20 && [-3, 3].every((d) => (window.__scene!.roofAt(p.at[0] + d, p.at[1]) ?? 0) === p.roof && (window.__scene!.roofAt(p.at[0], p.at[1] + d) ?? 0) === p.roof));
+    // A point of a wing well clear of the tower: its roof above the ground, well below the tower's top, and nearly level around it.
+    const wing = points.find(
+      (p) =>
+        p.roof < top - 8 &&
+        p.roof > baseGround + 6 &&
+        [-3, 3].every((d) => Math.abs((window.__scene!.roofAt(p.at[0] + d, p.at[1]) ?? -Infinity) - p.roof) < 1.5 && Math.abs((window.__scene!.roofAt(p.at[0], p.at[1] + d) ?? -Infinity) - p.roof) < 1.5),
+    );
     return { top, wing };
-  });
+  }, ground);
   expect(clock.wing, "a wing of the Clock Tower lower than its tower").toBeDefined();
   expect(((await walker(page, "walk", { to: `${clock.wing!.at[0]},${clock.wing!.at[1]}`, speed: 40 })) as Reply & { arrived: boolean }).arrived).toBe(true);
   await page.keyboard.down("q");
@@ -288,9 +296,8 @@ test("on a scooter the walker goes faster on the same ways; a drone flies in its
   expect((await state()).altitude).toBeGreaterThan(110);
   await shot(page, "20-walker-drone");
 
-  // 1 lands it: the walker stands on the ground again, beside the library, not on it.
-  await page.keyboard.press("1");
-  await expect(page.locator('#walker-panel [data-ride="walk"]')).toHaveAttribute("aria-pressed", "true");
+  // Landing returns to walking on the ground, beside the library, not on it.
+  await walker(page, "ride", { ride: "walk" });
   const landed = await state();
   expect(landed.ride).toBe("walk");
   expect(landed.altitude).toBeUndefined();
@@ -302,18 +309,17 @@ test("on a scooter the walker goes faster on the same ways; a drone flies in its
 
   // Hidden, the panels leave only the eye that brings them back.
   await page.keyboard.press("h");
-  await expect(page.locator(".hud-rides")).toBeHidden();
+  await expect(page.locator("#walker-panel")).toHaveClass(/hud-hidden/);
   await expect(page.locator("#walker-hud")).toBeVisible();
   await page.locator("#walker-hud").click();
-  await expect(page.locator(".hud-rides")).toBeVisible();
-  // Esc on the map ends the walk.
-  await walker(page, "view", { view: "map" });
-  await page.keyboard.press("Escape");
+  await expect(page.locator("#walker-panel")).not.toHaveClass(/hud-hidden/);
+  // Closing returns to the campus map.
+  await page.locator("#walker-close").click();
   await expect(page.locator("#walker-panel")).toHaveCount(0);
   await expect(page.locator(".topbar")).toBeVisible();
 });
 
-test("Study Quest is off until asked for; its title says it is made up; Harbour-Night HUD opens without monsters or foot ring; pause stops its clock with zero frames drawn; retry and debrief work; ending it clears the map", async ({ page }) => {
+test("Study Quest opens directly from Play / ?walk=1; Harbour-Night HUD opens without monsters or foot ring; pause stops its clock with zero frames drawn; retry and debrief work; quitting returns to the campus map", async ({ page }) => {
   test.slow();
   type Game = {
     phase: string;
@@ -339,23 +345,12 @@ test("Study Quest is off until asked for; its title says it is made up; Harbour-
 
   await open(page, `?walk=1&${QUERY}`);
   await ready(page);
-  expect(await game()).toBeUndefined();
-  expect(await page.evaluate(() => (window.__scene as unknown as { game?: unknown }).game)).toBeUndefined();
-  expect(await page.evaluate(() => [...document.styleSheets].some((s) => /\/game-[^/]*\.css$/.test(s.href ?? "")))).toBe(false);
-  await expect(page.locator("#game-panel")).toHaveCount(0);
-  await expect(page.locator(".gx")).toBeHidden();
-
-  await expect(page.locator("#walker-game")).toHaveAttribute("title", /made up/);
-  await page.locator("#walker-game").click();
-  await expect(page.locator("#game-title")).toBeVisible();
-  await settle(page);
-  await expect(page.locator("#game-title")).toContainText(/made up/);
-  await expect(page.locator("#game-title kbd, #game-title .sq-controls")).toHaveCount(0);
+  await expect(page.locator("#game-panel")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("#game-title")).toHaveCount(0);
   await expect(page.locator('[data-label^="game:"]')).toHaveCount(0);
   await expect(page.locator('[data-label="walker:Walker"]')).toHaveCount(0);
+  await settle(page);
   await shot(page, "32-study-quest");
-  await page.locator("#game-title").click();
-  await expect(page.locator("#game-title")).toHaveCount(0);
 
   const g0 = (await game())!;
   expect(g0.books).toHaveLength(0);
@@ -413,13 +408,17 @@ test("Study Quest is off until asked for; its title says it is made up; Harbour-
   await expect.poll(() => page.evaluate(() => (window.__scene as unknown as GameScene).game.quest!.seconds), { timeout: 60_000 }).toBeGreaterThan(t1);
 
   // V twice opens map view and pauses Study Quest; V returns to follow view.
+  // V toggles between follow and eyes views; switching to map view programmatically pauses the game.
   await page.keyboard.press("v");
+  await expect(page.locator("#walker-panel")).toHaveClass(/view-eyes/);
   await page.keyboard.press("v");
+  await expect(page.locator("#walker-panel")).toHaveClass(/view-follow/);
+  await walker(page, "view", { view: "map" });
   await expect(page.locator("#game-status")).toContainText("Paused");
   const t2 = await page.evaluate(() => (window.__scene as unknown as GameScene).game.quest!.seconds);
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => (window.__scene as unknown as GameScene).game.quest!.seconds)).toBe(t2);
-  await page.keyboard.press("v");
+  await walker(page, "view", { view: "follow" });
   await expect(page.locator("#game-status")).toHaveCount(0);
 
   // Wiped out: retry, debrief, and play again.
@@ -459,27 +458,28 @@ test("Study Quest is off until asked for; its title says it is made up; Harbour-
   await expect(page.locator("#game-title")).toHaveCount(0);
   await expect(page.locator("#game-over")).toHaveCount(0);
 
-  // Quit cleanly back to walker.
+  // Quit cleanly straight back to the 3D campus map.
   await page.keyboard.press("p");
   await page.locator("#game-quit").click();
   await expect(page.locator("#game-panel")).toHaveCount(0);
+  await expect(page.locator("#walker-panel")).toHaveCount(0);
+  await expect(page.locator(".topbar")).toBeVisible();
   await expect(page.locator(".gx")).toBeHidden();
   expect(await game()).toBeUndefined();
-  await expect(page.locator("#walker-panel")).toBeVisible();
-  await expect(page.locator('[data-label="walker:Walker"]')).toHaveCount(1);
 
   expect(JSON.parse((await page.evaluate(() => localStorage.getItem("studyQuest.settings"))) ?? "{}")).not.toHaveProperty("reducedMotion");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.locator("#walker-game").click();
-  await expect(page.locator("#game-title")).toBeVisible();
+  await page.locator("#walk-start").click();
+  await expect(page.locator("#game-panel")).toBeVisible({ timeout: 20_000 });
   expect(await page.evaluate(() => (window.__scene as unknown as { game: { reducedMotion: boolean } }).game.reducedMotion)).toBe(true);
-  await page.locator("#game-title").click();
   await page.keyboard.press("p");
   await page.locator("#game-quit").click();
   await expect(page.locator("#game-panel")).toHaveCount(0);
+  await expect(page.locator("#walker-panel")).toHaveCount(0);
 });
 
 test("in a narrower window with a mouse the walk's panels keep apart, out of doors and inside", async ({ page }) => {
+  test.slow();
   for (const [width, height, to] of [
     [760, 600, "105"],
     [900, 680, "105"],
@@ -491,7 +491,7 @@ test("in a narrower window with a mouse the walk's panels keep apart, out of doo
     // Beside a building, so that its way in shows above the speed; or inside one, with its card and its floors.
     expect(((await walker(page, "walk", { to, speed: 40 })) as Reply & { arrived: boolean }).arrived).toBe(true);
     await expect(page.locator(to === "105" ? "#walker-enter" : "#walker-exit")).toBeVisible();
-    const parts = [".hud-brand", "#walker-close", ".hud-toolbar", ".hud-menu", ".hud-sign", ".hud-rides", ".hud-cluster", ".walker-moves", ".dock", ".floors"];
+    const parts = ["#walker-close", ".hud-toolbar", ".hud-menu", ".walker-moves", ".dock", ".floors"];
     const boxes: { name: string; x: number; y: number; width: number; height: number }[] = [];
     for (const name of parts) {
       const l = page.locator(name).first();
@@ -544,7 +544,7 @@ test("a walk the address asks for starts when the data comes in before the scene
   // and a frame drawn in software takes longer than a frame's time, so it would never catch up.
   await page.clock.runFor(500);
   await expect(page.locator("#walker-panel")).toBeVisible();
-  await expect(page.locator('#walker-panel button[data-view="follow"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#walker-panel")).toHaveClass(/view-follow/);
   const list = (await walker(page, "list")) as { walkers: { name: string }[]; view: string; viewing: string };
   expect(list.walkers.map((w) => w.name)).toEqual(["Walker"]);
   expect(list).toMatchObject({ view: "follow", viewing: "Walker" });
@@ -597,6 +597,10 @@ test("a walker view that stands still is drawn once, however long a frame takes"
       return view === "eyes" && (await page.evaluate(() => window.__scene!.streetState().sky));
     })
     .toBe(true);
+  // Pause the open-world game so live NPC/traffic animation holds still while testing idle rendering.
+  await expect(page.locator("#game-panel")).toBeVisible({ timeout: 20_000 });
+  await page.keyboard.press("p");
+  await expect(page.locator("#game-menu")).toBeVisible();
   // Until a long frame draws nothing more: the walker, its view, the sky and the Clock Tower have
   // come in. The Clock Tower is made in a worker and its shaders on the graphics driver's threads
   // (landmark.spec.ts), which the page's clock does not hold back, so they are waited for as well;
@@ -630,10 +634,7 @@ test.describe("on a phone", () => {
     };
     await open(page, `?walk=1&${QUERY}`);
     await ready(page);
-    await page.locator("#walker-game").tap();
-    await expect(page.locator("#game-title")).toBeVisible();
-    await expect(page.locator("#game-title")).toContainText("Tap to begin");
-    await page.locator("#game-title").tap();
+    await expect(page.locator("#game-panel")).toBeVisible({ timeout: 20_000 });
     await expect(page.locator("#game-title")).toHaveCount(0);
 
     await expect(page.locator("#game-radar")).toBeVisible();

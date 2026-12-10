@@ -1701,27 +1701,33 @@ select optgroup {
 
 /* ---- The walk: the view takes the screen, with a game's panels in its corners ------------------- */
 
-/* Beside the campus's button and as tall, in the accent: the way into a walk. */
+/* Prominent primary call-to-action beside the campus button: the way into Play mode. */
 .walk-start {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   height: 40px;
-  padding: 0 13px 0 10px;
-  border: 1px solid rgba(255, 180, 84, 0.5);
+  padding: 0 18px 0 14px;
+  border: 1px solid #ffd494;
   border-radius: 10px;
-  background: var(--panel);
-  backdrop-filter: blur(10px);
-  box-shadow: var(--shadow);
-  color: var(--accent);
-  font-weight: 700;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  background: linear-gradient(135deg, #ffc36d 0%, var(--accent) 55%, #f09526 100%);
+  box-shadow: 0 6px 20px -4px rgba(255, 180, 84, 0.55), 0 0 0 1px rgba(255, 180, 84, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  color: #101920;
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
 }
 
 .walk-start:hover {
-  border-color: var(--accent);
-  background: rgba(24, 40, 53, 0.96);
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 26px -4px rgba(255, 180, 84, 0.72), 0 0 0 1px rgba(255, 212, 148, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.walk-start:active {
+  transform: translateY(0);
 }
 
 /* Quiet glass in the corners, the accent for whatever is chosen, so that the campus stays the picture. */
@@ -2231,6 +2237,21 @@ select optgroup {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
+}
+
+.hud-moves {
+  right: var(--hud-r);
+  bottom: calc(var(--hud-b) + var(--hud-lift-r, 0px) + 126px);
+  align-items: flex-end;
+}
+
+.hud.hud-indoor:not(.touch) .hud-moves {
+  right: calc(var(--hud-r) + 100px);
+  bottom: var(--hud-b);
+}
+
+.hud.touch .hud-moves {
+  bottom: calc(var(--hud-b) + var(--hud-lift-r, 0px) + 188px);
 }
 
 .hud .walker-moves button {
@@ -2850,7 +2871,8 @@ select optgroup {
 }
 
 .gaming .venue-dock {
-  top: 72px;
+  top: 148px;
+  z-index: 26;
 }
 
 .venue-toggle {

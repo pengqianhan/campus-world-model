@@ -9,9 +9,9 @@ import { Wardrobe } from "./Wardrobe.tsx";
 import { signal } from "@preact/signals";
 import { Component } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { gameMenu, gameOn, gameOver, gameView, loadGame, stopGame } from "../app/gameState.ts";
+import { gameMenu, gameOn, gameOver, gameView, loadGame } from "../app/gameState.ts";
 import { formatDate, t } from "../app/i18n.ts";
-import { data, selBuilding, selCampus, shown, timeMode } from "../app/state.ts";
+import { data, selBuilding, shown, timeMode } from "../app/state.ts";
 import { formatMinutes } from "../shared/time.ts";
 import {
   ENTER_REACH,
@@ -25,20 +25,15 @@ import {
   stickByHand,
   stickSteers,
   stopWalking,
-  urlAutoGame,
-  walkerGauge,
   walkerOn,
   walkerRide,
   walkerStatus,
   walkerView,
   wanderingNow,
 } from "../app/walker.ts";
-import { RIDES, type Ride } from "../scene/rides.ts";
-import { DRONE_CEILING } from "../scene/walkers.ts";
-import { Icon, campusName } from "./common.tsx";
+import { type Ride } from "../scene/rides.ts";
+import { Icon } from "./common.tsx";
 import { isLite } from "./SceneHost.tsx";
-
-const VIEWS = ["follow", "eyes", "map"] as const;
 
 /** Study Quest's panel (GameHud.tsx), loaded with the game the first time it is started. */
 const gameHud = signal<typeof import("./GameHud.tsx") | undefined>(undefined);
@@ -67,7 +62,7 @@ async function launchGame(touch: boolean, title: boolean): Promise<boolean> {
  * The game's panel, drawn again only when the screen's kind changes: it follows the game by itself,
  * ten times a second, and is not drawn again with each refresh of the walk's own panels.
  */
-class GameHudSlot extends Component<{ touch: boolean; failed: () => void }> {
+class GameHudSlot extends Component<{ touch: boolean; failed: () => void; exit: () => void }> {
   shouldComponentUpdate(next: { touch: boolean }): boolean {
     return next.touch !== this.props.touch;
   }
@@ -77,14 +72,11 @@ class GameHudSlot extends Component<{ touch: boolean; failed: () => void }> {
   };
   render() {
     const Hud = gameHud.value?.GameHud;
-    return Hud ? <Hud touch={this.props.touch} again={this.again} /> : null;
+    return Hud ? <Hud touch={this.props.touch} again={this.again} exit={this.props.exit} /> : null;
   }
 }
-const RIDE_ICON: Record<Ride, string> = { walk: "walkLine", scooter: "scooter", fly: "drone" };
 /** The keys the panels name, as a keyboard has them. */
-const KEY = { view: "V", hud: "H" } as const;
-/** Kilometres an hour at which the speed's bar is full, for each way of getting about. */
-const GAUGE_TOP: Record<Ride, number> = { walk: 15, scooter: 25, fly: 60 };
+const KEY = { hud: "H" } as const;
 
 /** How far the stick must be pushed, as a share of its reach, before it does anything. */
 const DEAD_ZONE = 0.18;
@@ -192,40 +184,6 @@ function Stick({ onSteer }: { onSteer: () => void }) {
   );
 }
 
-/** A button held to climb or come down, flying: for as long as the finger or the mouse is on it. */
-function Hold({ id, climb, icon, label }: { id: string; climb: number; icon: string; label: string }) {
-  const [held, setHeld] = useState(false);
-  const stop = () => {
-    setHeld(false);
-    steerHand({ climb: 0 });
-  };
-  useEffect(() => () => steerHand({ climb: 0 }), []);
-  return (
-    <button
-      type="button"
-      id={id}
-      class={`hud-hold ${held ? "held" : ""}`}
-      aria-label={label}
-      title={label}
-      onPointerDown={(e) => {
-        try {
-          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-        } catch {
-          // Held all the same, while it stays on the button.
-        }
-        setHeld(true);
-        steerHand({ climb });
-      }}
-      onPointerUp={stop}
-      onPointerCancel={stop}
-      onLostPointerCapture={stop}
-    >
-      <Icon name={icon} size={22} />
-      <span>{label}</span>
-    </button>
-  );
-}
-
 /**
  * Pixels at the foot of the screen that the open building's dock covers, which the thumb controls
  * stand above; and whether it reaches across to the right-hand thumb too.
@@ -265,17 +223,15 @@ export function WalkerPanel() {
   const dock = useDock(walkerOn.value);
   const on = walkerOn.value;
   useEffect(() => {
-    if (on) setMore(false);
-  }, [on]);
-  // `?game=1` auto-launches Study Quest directly into open-campus play once the walk is on.
-  const autoGame = urlAutoGame.value;
-  useEffect(() => {
-    if (!on || !autoGame) return;
-    urlAutoGame.value = false;
+    if (!on) return;
+    setMore(false);
+    setMessage(undefined);
     if (walkerRide.peek() === "fly") rideAs("walk");
     if (walkerView.peek() === "map") setView({ view: "follow", name: MY_WALKER });
-    void launchGame(touch, false).then((ok) => ok || setMessage(t("game.notReady")));
-  }, [on, autoGame, touch]);
+    if (!gameOn.peek()) {
+      void launchGame(touch, false).then((ok) => ok || setMessage(t("game.notReady")));
+    }
+  }, [on, touch]);
   // Going into a building shuts the menu: the building's floors and card take that part of the screen.
   const inside = !!walkerStatus.value?.indoor;
   useEffect(() => {
@@ -287,9 +243,7 @@ export function WalkerPanel() {
     if (hand.forward || hand.turn || hand.climb) steerHand({});
   }, [rideNow]);
   if (!walkerOn.value) return null;
-  const d = data.value;
   const status = walkerStatus.value;
-  const gauge = walkerGauge.value;
   const view = walkerView.value;
   const ride = walkerRide.value;
   const hidden = hudHidden.value;
@@ -301,16 +255,6 @@ export function WalkerPanel() {
   // A full menu over the game (the pause menu, the study record, the debrief) has the screen: the
   // stick and the game's buttons are not shown through it.
   const gameMenuUp = playing && (gameMenu.value !== "none" || gameOver.value);
-
-  // The game is played on the ground and seen from the walker: starting it lands the drone, and
-  // leaves the map view for the view behind the walker.
-  const play = () => {
-    setMore(false);
-    setMessage(undefined);
-    if (ride === "fly") rideAs("walk");
-    if (view === "map") setView({ view: "follow", name: MY_WALKER });
-    void launchGame(touch, true).then((ok) => ok || setMessage(t("game.notReady")));
-  };
 
   const act = async (command: string, args: Record<string, unknown>) => {
     const r = await run(command, { name: MY_WALKER, ...args });
@@ -348,17 +292,7 @@ export function WalkerPanel() {
     </button>
   ) : undefined;
 
-  const where = indoor
-    ? t("walker.inside", { place: status!.indoor!, floor: status!.floor ?? "" })
-    : status?.walking
-      ? t(ride === "fly" ? "walker.flying" : ride === "scooter" ? "walker.riding" : "walker.walking")
-      : status?.near
-        ? // Flying over a building, the drone is over it, not near it.
-          t(ride === "fly" && status.nearMetres === 0 ? "walker.over" : "walker.near", { place: status.near })
-        : t("walker.standing");
-  const kmh = Math.round((gauge?.speed ?? 0) * 3.6);
-  // The time the view shows: now, or a preview of another time, as the top bar's chip says. On a
-  // wide screen in the toolbar; on a touch screen with the speed, where the top row has no room.
+  // The time the view shows: now, or a preview of another time, as the top bar's chip says.
   const label = `${preview ? t("time.preview") : t("time.now")} ${formatDate(clock.date)} ${formatMinutes(clock.minutes)}`;
   const time = (
     <span class={`hud-time ${preview ? "preview" : ""}`} id="walker-time" role="img" aria-label={label} title={label}>
@@ -367,7 +301,7 @@ export function WalkerPanel() {
       <span class="hud-time-clock">{formatMinutes(clock.minutes)}</span>
     </span>
   );
-  // Over the open building's card: the sign, and on a touch screen the stick, and the right thumb's buttons where it reaches across.
+  // Over the open building's card: the building controls, and on a touch screen the stick.
   const lift = dock.lift ? { "--hud-lift": `${dock.lift + 8}px`, ...(dock.wide ? { "--hud-lift-r": `${dock.lift + 8}px` } : {}) } : undefined;
 
   return (
@@ -378,17 +312,6 @@ export function WalkerPanel() {
       style={lift}
     >
       <header class="hud-corner hud-tl">
-        <div class="hud-card hud-brand">
-          <span class="hud-badge" aria-hidden="true">
-            <Icon name={RIDE_ICON[ride]} size={18} />
-          </span>
-          <span class="hud-names">
-            <span class="hud-title">{t("app.title")}</span>
-            <span class="hud-sub">
-              {d ? campusName(d, selCampus.value) : ""} · {t("app.tagline")}
-            </span>
-          </span>
-        </div>
         <button type="button" class="hud-card hud-btn" id="walker-close" aria-label={t("walker.closeHint")} title={t("walker.closeHint")} onClick={stopWalking}>
           <Icon name="close" size={16} />
           <span class="hud-label">{t("walker.close")}</span>
@@ -421,24 +344,6 @@ export function WalkerPanel() {
             <span class="hud-label">{t("walker.goTo")}</span>
             <Icon name="chevronDown" size={14} />
           </button>
-          {/* On a phone the top row has no room for it: there the game's button stands under the speed. */}
-          {!touch && (
-            <>
-              <span class="hud-divider" aria-hidden="true" />
-              <button
-                type="button"
-                class={`hud-tool hud-game-tool ${playing ? "on" : ""}`}
-                id="walker-game"
-                aria-pressed={playing}
-                aria-label={t(playing ? "game.stopHint" : "game.startHint")}
-                title={t(playing ? "game.stopHint" : "game.startHint")}
-                onClick={() => (playing ? stopGame() : play())}
-              >
-                <Icon name="book" size={16} />
-                <span class="hud-label">{t(playing ? "game.stop" : "game.start")}</span>
-              </button>
-            </>
-          )}
           <span class="hud-divider" aria-hidden="true" />
           <button
             type="button"
@@ -477,11 +382,11 @@ export function WalkerPanel() {
             {wandering ? t("walker.wanderStop") : t("walker.wander")}
           </button>
           <p class="walker-keys">{touch ? t("walker.keysTouch") : t("walker.keys")}</p>
-          <p class="walker-note">{t("walker.note", { ceiling: DRONE_CEILING })}</p>
+          <p class="walker-note">{t("walker.note")}</p>
         </div>
       </div>
 
-      {playing && <GameHudSlot touch={touch} failed={() => setMessage(t("game.notReady"))} />}
+      {playing && <GameHudSlot touch={touch} failed={() => setMessage(t("game.notReady"))} exit={stopWalking} />}
       {touch && playing && !gameMenuUp && (
         <div class="sq-touch-bar" role="group" aria-label={t("game.skills")}>
           <button
@@ -530,9 +435,6 @@ export function WalkerPanel() {
       )}
 
       <div class="hud-corner hud-bl">
-        <p class="hud-sign" id="walker-where" aria-live="polite">
-          {where}
-        </p>
         {message && (
           <p class="hud-card hud-message" id="walker-message" role="status">
             {message}
@@ -541,94 +443,13 @@ export function WalkerPanel() {
         {touch && !gameMenuUp && <Stick onSteer={() => setMessage(undefined)} />}
       </div>
 
-      <footer class="hud-corner hud-bc">
-        {!touch && <p class="hud-hint">{t(`walker.hint.${ride}`)}</p>}
-        <div class="hud-card hud-rides" role="group" aria-label={t("walker.ride.label")}>
-          {RIDES.map((r, i) => (
-            <button
-              type="button"
-              class={r === ride ? "on" : ""}
-              aria-pressed={r === ride}
-              data-ride={r}
-              title={t(`walker.ride.${r}Hint`)}
-              onClick={() => {
-                setMessage(undefined);
-                rideAs(r);
-              }}
-            >
-              <Icon name={RIDE_ICON[r]} size={20} />
-              <span class="hud-label">{t(`walker.ride.${r}`)}</span>
-              {!touch && <kbd>{i + 1}</kbd>}
-            </button>
-          ))}
-        </div>
-      </footer>
-
-      {touch && (moves || ride === "fly") && (
-        <div class="hud-corner hud-thumb-r">
-          {moves && (
-            <div class="walker-moves" role="group" aria-label={t("walker.moves")}>
-              {moves}
-            </div>
-          )}
-          {ride === "fly" && (
-            <div class="hud-holds">
-              <Hold id="walker-climb" climb={PACE.fly.climb} icon="chevronUp" label={t("walker.climb")} />
-              <Hold id="walker-descend" climb={-PACE.fly.climb} icon="chevronDown" label={t("walker.descend")} />
-            </div>
-          )}
-        </div>
-      )}
-
-      <div class="hud-corner hud-br">
-        {!touch && moves && (
+      {moves && !gameMenuUp && (
+        <div class="hud-corner hud-moves">
           <div class="walker-moves" role="group" aria-label={t("walker.moves")}>
             {moves}
           </div>
-        )}
-        <section class="hud-card hud-cluster" aria-label={t("walker.gauge")}>
-          <div class="hud-gauge">
-            <div class="hud-gauge-top">
-              <span class="hud-gauge-name">{t(`walker.ride.${ride}Name`)}</span>
-              {touch && time}
-              {ride === "fly" && (
-                <span class="hud-alt" id="walker-altitude">
-                  {t("walker.altitude", { metres: Math.round(gauge?.altitude ?? 0) })}
-                </span>
-              )}
-            </div>
-            <div class="hud-speed">
-              <span id="walker-speed">{kmh}</span>
-              <span class="hud-unit">{t("walker.kmh")}</span>
-            </div>
-            <div class="hud-meter" aria-hidden="true">
-              <span style={{ width: `${Math.min(100, (kmh / GAUGE_TOP[ride]) * 100)}%` }} />
-            </div>
-          </div>
-          <div class="hud-views walker-views" role="group" aria-label={t("walker.view.label")}>
-            <Icon name="camera" size={16} />
-            {VIEWS.map((v) => (
-              <button type="button" class={v === view ? "on" : ""} aria-pressed={v === view} data-view={v} onClick={() => setView({ view: v, name: MY_WALKER })}>
-                {t(`walker.view.${v}`)}
-              </button>
-            ))}
-            {!touch && <kbd>{KEY.view}</kbd>}
-          </div>
-        </section>
-        {touch && (
-          <button
-            type="button"
-            class={`hud-card hud-btn hud-game-pill ${playing ? "on" : ""}`}
-            id="walker-game"
-            aria-pressed={playing}
-            title={t(playing ? "game.stopHint" : "game.startHint")}
-            onClick={() => (playing ? stopGame() : play())}
-          >
-            <Icon name="book" size={16} />
-            <span>{t(playing ? "game.stop" : "game.start")}</span>
-          </button>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }

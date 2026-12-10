@@ -186,12 +186,10 @@ export function App() {
       const target = e.target as HTMLElement | null;
       const typing = !!target && (target.tagName === "INPUT" || target.tagName === "SELECT" || target.tagName === "TEXTAREA");
       if (e.key === "Escape") {
-        // In a walk Esc goes back to the map, and on the map ends the walk; in the walk's field it is
-        // left to the field.
+        // In Play mode Esc pauses the game (or closes a menu over it); while the game chunk is
+        // still loading, Esc returns straight to the campus map.
         if (walkerOn.value) {
           if (typing) return;
-          // In a game Esc pauses it, and shuts a menu over it; over its debrief it does nothing, so
-          // that the debrief is not left standing over the map.
           if (gameOn.value) {
             if (gamePlaying.value) {
               if (gameMenu.value !== "none") setMenu("none");
@@ -199,8 +197,7 @@ export function App() {
             }
             return;
           }
-          if (walkerView.value !== "map") setView({ view: "map", name: MY_WALKER });
-          else stopWalking();
+          stopWalking();
         } else if (panel.value !== "none") panel.value = "none";
         else if (stripOpen.value) stripOpen.value = false;
         else if (selRoom.value) {

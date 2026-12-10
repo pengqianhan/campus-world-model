@@ -100,14 +100,13 @@ const LIFT_WALK = 0.1;
 const LIFT_RUN = 0.2;
 const BOB = 0.025;
 /**
- * The lean into a turn and into speeding up or slowing (steered by the stick): radians at most, the
- * share of the lean that would hold it up that it takes, and the spring that sways it there and
- * settles it (radians a second, and its damping: under 1 it overshoots a little and settles).
+ * Subtle forward torso pitch when accelerating on foot (radians at most), critically damped so the
+ * body never wobbles or banks sideways like a vehicle when turning left or right.
  */
-const WALK_LEAN = 0.16;
-const WALK_LEAN_SHARE = 0.55;
-const LEAN_SPRING = 13;
-const LEAN_DAMP = 0.45;
+const WALK_LEAN = 0.04;
+const WALK_LEAN_SHARE = 0.2;
+const LEAN_SPRING = 12;
+const LEAN_DAMP = 1.0;
 /**
  * The guard, locked on: the highlighter held up before the right shoulder, the left hand forward,
  * the right shoulder a little back; laid over the walk's arms by GUARD_SHARE.
@@ -724,31 +723,27 @@ export class Figure {
   }
 
   /**
-   * Steered by the stick: leans into a turn and into speeding up, back as it slows, on a spring that
-   * overshoots a little and settles. Otherwise it comes upright.
+   * Keeps the walking figure upright on its feet (no sideways banking when turning left or right),
+   * with only a subtle, critically-damped forward lean when accelerating into a run.
    */
   private leaning(b: Body, dt: number): void {
     const g = this.gait;
-    const sp = Math.hypot(g.x, g.z);
     let ahead = 0;
-    let right = 0;
-    if (g.lean) {
-      ahead = Math.max(-WALK_LEAN, Math.min(WALK_LEAN, WALK_LEAN_SHARE * Math.atan(g.az / 9.81)));
-      right = Math.max(-WALK_LEAN, Math.min(WALK_LEAN, WALK_LEAN_SHARE * Math.atan((g.ax + sp * ((g.turn * Math.PI) / 180)) / 9.81)));
+    if (g.lean && g.az > 0) {
+      ahead = Math.min(WALK_LEAN, WALK_LEAN_SHARE * Math.atan(g.az / 9.81));
     }
     const s = this.sway;
     for (let left = Math.min(dt, 0.2); left > 1e-6; left -= 0.02) {
       const h = Math.min(0.02, left);
       s.vx += (LEAN_SPRING * LEAN_SPRING * (ahead - s.x) - 2 * LEAN_DAMP * LEAN_SPRING * s.vx) * h;
       s.x += s.vx * h;
-      s.vz += (LEAN_SPRING * LEAN_SPRING * (right - s.z) - 2 * LEAN_DAMP * LEAN_SPRING * s.vz) * h;
+      s.vz += (LEAN_SPRING * LEAN_SPRING * (0 - s.z) - 2 * LEAN_DAMP * LEAN_SPRING * s.vz) * h;
       s.z += s.vz * h;
     }
     // Come upright, it is upright: a sway dwindling for ever would draw a frame each time.
-    if (Math.abs(ahead) + Math.abs(right) < 1e-4 && Math.abs(s.x) + Math.abs(s.z) + Math.abs(s.vx) + Math.abs(s.vz) < 1e-3) s.x = s.z = s.vx = s.vz = 0;
-    // Over its feet: ahead is a turn about its x, to its right one about its z.
+    if (Math.abs(ahead) < 1e-4 && Math.abs(s.x) + Math.abs(s.z) + Math.abs(s.vx) + Math.abs(s.vz) < 1e-3) s.x = s.z = s.vx = s.vz = 0;
     this.seat.rotation.x = -s.x;
-    this.seat.rotation.z = -s.z;
+    this.seat.rotation.z = 0;
     if (s.x || s.z) this.changed = true;
     void b;
   }

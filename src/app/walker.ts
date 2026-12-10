@@ -816,9 +816,7 @@ export function bindWalkerScene(s: CampusScene | undefined): void {
 let syncStop: (() => void) | undefined;
 
 /** The walk the address asks for, until the scene and the data are both in to start it. */
-const urlWalk = signal<{ walk: string; view?: "follow" | "eyes"; ride?: Ride; game?: boolean } | undefined>(undefined);
-/** Set when `?game=1` was in the URL so WalkerPanel launches Study Quest once the walk starts. */
-export const urlAutoGame = signal(false);
+const urlWalk = signal<{ walk: string; view: "follow" | "eyes"; ride?: Ride } | undefined>(undefined);
 
 /** Starts the walk the address asks for, once, when the scene and the data are both in. */
 function startUrlWalk(): void {
@@ -828,10 +826,9 @@ function startUrlWalk(): void {
     const reply = startWalking({ near: asked.walk && asked.walk !== "1" ? asked.walk : undefined });
     const ride = asked.ride && asked.ride !== "walk" ? asked.ride : undefined;
     if (ride) void run("ride", { name: MY_WALKER, ride });
-    // A link to the campus's start opens behind the walker on foot as Take a walk does, with the start's look.
+    // A link to the campus's start opens behind the walker on foot as Play does, with the start's look.
     const lookAt = asked.view === "follow" && !ride ? startLook(reply) : {};
-    if (asked.view) setView({ view: asked.view, name: MY_WALKER, ...lookAt });
-    if (asked.game) urlAutoGame.value = true;
+    setView({ view: asked.view, name: MY_WALKER, ...lookAt });
   } catch (e) {
     console.error("walker", e);
   }
@@ -839,9 +836,8 @@ function startUrlWalk(): void {
 }
 
 /**
- * Starts walking when the address asks: `walk=1` (or `walk=<building or place>` to start there),
- * `view=follow|eyes`, `ride=scooter|fly`, `game=1`. Then keeps those in the address, so a copied
- * link starts the same walk.
+ * Starts Play mode when the address asks: `walk=1` (or `walk=<building or place>` to start there),
+ * `game=1`, `view=follow|eyes`. Legacy `ride=fly` is ignored. Keeps the link in the address bar.
  */
 export function startWalkerFromUrl(): void {
   const q = new URLSearchParams(location.search);
@@ -856,9 +852,8 @@ export function startWalkerFromUrl(): void {
   if (walkParam !== null || wantsGame) {
     urlWalk.value = {
       walk: walkParam ?? "1",
-      view: v === "follow" || v === "eyes" ? v : wantsGame ? "follow" : undefined,
-      ride: r && RIDES.includes(r) ? r : undefined,
-      game: wantsGame,
+      view: v === "eyes" ? "eyes" : "follow",
+      ride: r === "scooter" ? "scooter" : undefined,
     };
   }
   startUrlWalk();
@@ -870,12 +865,10 @@ export function startWalkerFromUrl(): void {
       extras.walk = asked.walk;
       if (asked.view) extras.view = asked.view;
       if (asked.ride) extras.ride = asked.ride;
-      if (asked.game) extras.game = "1";
     } else if (walkerOn.value) {
       extras.walk = "1";
       if (walkerView.value !== "map") extras.view = walkerView.value;
-      if (walkerRide.value !== "walk") extras.ride = walkerRide.value;
-      if (gameOn.value) extras.game = "1";
+      if (walkerRide.value === "scooter") extras.ride = "scooter";
     }
     const cur = urlExtras.peek();
     if (JSON.stringify(cur) !== JSON.stringify(extras)) urlExtras.value = extras;
@@ -940,10 +933,9 @@ export function rideAs(want: Ride): void {
   void run("ride", { name: MY_WALKER, ride: want });
 }
 
-/** The visitor's view, the next in turn: from behind, through the eyes, the map. */
+/** Toggles the visitor's camera view between behind the character and first-person eyes. */
 export function nextView(): void {
-  const order: WalkerView[] = ["follow", "eyes", "map"];
-  setView({ view: order[(order.indexOf(walkerView.value) + 1) % order.length], name: MY_WALKER });
+  setView({ view: walkerView.value === "eyes" ? "follow" : "eyes", name: MY_WALKER });
 }
 
 /**
@@ -994,11 +986,6 @@ export function startWalkerKeys(): () => void {
   const down = (e: KeyboardEvent) => {
     const k = e.key.toLowerCase();
     if (!walkerOn.value || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!e.repeat && (k === "1" || k === "2" || k === "3")) {
-      if (gameOn.peek() && !gameHolds()) return;
-      rideAs(RIDES[Number(k) - 1]!);
-      return;
-    }
     if (!e.repeat && k === "v") {
       nextView();
       return;
