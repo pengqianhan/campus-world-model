@@ -143,7 +143,7 @@ The three latest days are below; everything, with its pull request, is in the
 <details>
 <summary><strong>Latest changes</strong></summary>
 
-- **2026-12-10:** **Take a walk** and **Game** are now one **Play** mode: click **Play** on the campus map to enter open-campus play immediately, drive vehicles or fly the Exo-Suit without invisible air-walls, walk and turn upright without sideways banking, step into buildings, and chat in **Venue**.
+- **2026-12-10:** **Take a walk** and **Game** are now one **Play** mode: click **Play** on the campus map to enter open-campus play immediately, drive vehicles or fly the Exo-Suit without invisible air-walls, walk and turn upright without sideways banking, step into buildings, and chat in **Venue** (#193).
 - **2026-11-30:** Choose a hairstyle, top, colours and backpack in Walk. Study Quest uses the same locally saved student.
 - **2026-11-27:** Study Quest is now an open-campus sandbox game (`?walk=1&view=follow&game=1`): procedural
   campus traffic and drivable cars, buses and e-scooters, a summonable flying Exo-Suit, a Campus Phone with

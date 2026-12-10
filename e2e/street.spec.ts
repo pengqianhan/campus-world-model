@@ -55,9 +55,10 @@ test("through a walker's eyes the street has a sky, a light and a haze of its ow
   await expectRealRender(page);
   await shot(page, "21-street-trees");
 
-  // Escape goes back to the map: the look is gone, and the map by day has no haze, as before.
-  await page.keyboard.press("Escape");
-  await expect(page.locator('#walker-panel button[data-view="map"]')).toHaveAttribute("aria-pressed", "true");
+  // Closing Play goes back to the campus map: the street look is gone, and the map by day has no haze, as before.
+  await page.locator("#walker-close").click();
+  await expect(page.locator("#walker-panel")).toHaveCount(0);
+  await expect(page.locator(".topbar")).toBeVisible();
   expect(await street(page)).toMatchObject({ active: false, tier: "off", passes: [], exposure: 1, ground: { surfaces: 0, water: false }, trees: { street: 0, cards: 0 } });
   expect((await page.evaluate(() => window.__scene!.lightState())).fog).toBe(false);
   await expectRealRender(page);
@@ -86,9 +87,10 @@ test("from a walker's height every building has storeys, windows and walls drawn
   await expectRealRender(page);
   await shot(page, "21-street-facade");
 
-  // Back on the map every building has the map's materials again, and the map's trees are back.
-  await page.keyboard.press("Escape");
-  await expect(page.locator('#walker-panel button[data-view="map"]')).toHaveAttribute("aria-pressed", "true");
+  // Back on the campus map every building has the map's materials again, and the map's trees are back.
+  await page.locator("#walker-close").click();
+  await expect(page.locator("#walker-panel")).toHaveCount(0);
+  await expect(page.locator(".topbar")).toBeVisible();
   const off = await street(page);
   expect(off.facades).toEqual({ university: 0, city: 0 });
   expect(off.trees).toEqual({ street: 0, cards: 0 });
