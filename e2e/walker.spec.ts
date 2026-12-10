@@ -222,9 +222,8 @@ test("on a scooter the walker goes faster on the same ways; a drone flies in its
   await open(page, `?walk=1&${QUERY}`);
   await ready(page);
   await expect(page.locator("#game-panel")).toBeVisible({ timeout: 20_000 });
-  // Wait for the nearby Clock Tower landmark to finish loading before flying away to 109.
-  await page.waitForFunction(() => window.__scene!.loading === 0, undefined, { timeout: 60_000 });
-  await expect.poll(() => page.evaluate(() => window.__scene!.roofsReady()), { timeout: 60_000 }).toBe(true);
+  // Switch to map view so CI's software renderer runs the programmatic scooter/drone flights quickly.
+  await walker(page, "view", { view: "map" });
   const state = async () => ((await walker(page, "list")) as { walkers: { at: [number, number]; height: number; ride: string; speed: number; altitude?: number; indoor?: unknown }[] }).walkers[0]!;
   expect((await state()).ride).toBe("walk");
   await page.locator("canvas").first().focus();
