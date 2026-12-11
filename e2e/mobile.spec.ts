@@ -164,36 +164,25 @@ test("phone: a walk is steered with two thumbs, as in a game: a stick walks and 
   await open(page, "?light=day&time=preview&date=2026-03-20&t=15:00");
   await page.locator("#walk-start").click();
   await page.waitForFunction(() => window.__walker?.ready(), undefined, { timeout: 30_000 });
-  // The walk has the screen, as in a game: the top bar steps aside for its panels in the corners.
+  // Play mode has the screen: the top bar steps aside for its HUD panels.
   const panel = page.locator("#walker-panel");
   await expect(panel).toHaveClass(/touch/);
+  await expect(panel).toHaveClass(/view-follow/);
+  await expect(page.locator("#game-panel")).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".topbar")).toHaveCount(0);
-  // It starts from behind the walker.
-  await expect(panel.locator('button[data-view="follow"]')).toHaveAttribute("aria-pressed", "true");
-  // How it gets about, across the foot of the screen; the speed and the view under the top right.
-  const rides = (await page.locator(".hud-rides").boundingBox())!;
-  expect(rides.x).toBeGreaterThanOrEqual(0);
-  expect(rides.x + rides.width).toBeLessThanOrEqual(390);
-  expect(rides.y + rides.height).toBeGreaterThan(844 - 70);
+  await expect(page.locator(".hud-rides")).toHaveCount(0);
   const toolbar = (await page.locator(".hud-toolbar").boundingBox())!;
-  const cluster = (await page.locator(".hud-cluster").boundingBox())!;
-  expect(cluster.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height);
-  expect(cluster.y + cluster.height).toBeLessThan(844 * 0.3);
-  // The top row: the site's name and Stop on the left stay clear of the toolbar on the right.
-  for (const left of [".hud-brand", "#walker-close"]) {
-    const b = (await page.locator(left).boundingBox())!;
-    expect(b.x + b.width, `${left} and the toolbar`).toBeLessThanOrEqual(toolbar.x);
-  }
-  // The time the view shows goes with the speed, here a preview.
-  await expect(page.locator(".hud-cluster #walker-time")).toHaveClass(/preview/);
+  // The top row: Map/Exit on the left stays clear of the toolbar on the right.
+  const closeBox = (await page.locator("#walker-close").boundingBox())!;
+  expect(closeBox.x + closeBox.width, "#walker-close and the toolbar").toBeLessThanOrEqual(toolbar.x);
   await expect(page.locator("#walker-to")).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await shot(page, "20-walker-phone-bar");
-  // The stick in the bottom left corner, for the left thumb, above the ways of getting about.
+  // The stick in the bottom left corner, for the left thumb.
   const stick = (await page.locator("#walker-stick").boundingBox())!;
   expect(stick.x).toBeLessThan(24);
   expect(stick.y).toBeGreaterThan(844 * 0.6);
-  expect(stick.y + stick.height).toBeLessThanOrEqual(rides.y);
+  expect(stick.y + stick.height).toBeLessThanOrEqual(844);
 
   // Two thumbs at once: the left pushes the stick forward while the right drags the view round.
   // Each step waits for what it does, not for a time: on CI's software renderer a frame of the
@@ -242,22 +231,19 @@ test("phone: a walk is steered with two thumbs, as in a game: a stick walks and 
   await page.locator("#walker-more").tap();
   await expect(page.locator("#walker-to")).toBeHidden();
 
-  // Beside a building, the way in is under the right thumb.
+  // Beside a building, the way in is visible on the right.
   expect(((await page.evaluate(() => window.__walker!.run("walk", { to: "109", speed: 40 }))) as { arrived: boolean }).arrived).toBe(true);
   const enter = page.locator("#walker-enter");
   await expect(enter).toBeVisible();
   const e = (await enter.boundingBox())!;
   expect(e.x + e.width).toBeGreaterThan(390 - 30);
-  expect(e.y).toBeGreaterThan(844 * 0.6);
-  expect(e.y + e.height).toBeLessThanOrEqual(rides.y);
+  expect(e.y + e.height).toBeLessThanOrEqual(844);
   await enter.tap();
   await expect.poll(() => params(page).get("building")).toBe("109");
   await settle(page);
-  // Inside, the floor strip stays in sight below the top row and above the speed and the view, and
-  // the thumbs' controls stand above the building's card.
+  // Inside, the floor strip stays in sight below the top row, and the thumbs' controls stand above the building's card.
   const floors = (await page.locator(".floors").boundingBox())!;
   expect(floors.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height);
-  expect((await page.locator(".hud-cluster").boundingBox())!.y).toBeGreaterThanOrEqual(floors.y + floors.height);
   const dock = (await page.locator("#building-bar").boundingBox())!;
   const lifted = (await page.locator("#walker-stick").boundingBox())!;
   expect(lifted.y + lifted.height).toBeLessThanOrEqual(dock.y);
@@ -282,21 +268,15 @@ test("phone on its side: the map keeps the screen, and a walk puts the stick und
   await page.waitForFunction(() => window.__walker?.ready(), undefined, { timeout: 30_000 });
   const panel = page.locator("#walker-panel");
   await expect(panel).toHaveClass(/touch/);
-  // The stick under the left thumb, clear of the sign above it and of the ways of getting about at
-  // the foot; the speed and the view clear of the top row.
+  await expect(page.locator("#game-panel")).toBeVisible({ timeout: 20_000 });
+  // The stick under the left thumb, clear of the top row.
   const stick = (await page.locator("#walker-stick").boundingBox())!;
-  const boxes = {
-    sign: (await page.locator(".hud-sign").boundingBox())!,
-    rides: (await page.locator(".hud-rides").boundingBox())!,
-    cluster: (await page.locator(".hud-cluster").boundingBox())!,
-    toolbar: (await page.locator(".hud-toolbar").boundingBox())!,
-    brand: (await page.locator(".hud-brand").boundingBox())!,
-  };
+  const toolbar = (await page.locator(".hud-toolbar").boundingBox())!;
+  const closeBox = (await page.locator("#walker-close").boundingBox())!;
   const apart = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
     a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
-  for (const [name, b] of Object.entries(boxes)) expect(apart(stick, b), `the stick and ${name}`).toBe(true);
-  expect(apart(boxes.cluster, boxes.toolbar), "the speed and the top row").toBe(true);
-  expect(apart(boxes.rides, boxes.cluster), "the ways of getting about and the speed").toBe(true);
+  expect(apart(stick, toolbar), "the stick and toolbar").toBe(true);
+  expect(apart(stick, closeBox), "the stick and close").toBe(true);
   await shot(page, "20-walker-phone-landscape");
   expect(stick.x).toBeLessThan(30);
   expect(stick.y + stick.height).toBeLessThanOrEqual(390);
@@ -315,30 +295,14 @@ test("phone on its side: the map keeps the screen, and a walk puts the stick und
   await expectRealRender(page);
 });
 
-test("phone: flying, Up is held under the right thumb to climb, and Walk lands the drone", async ({ page }) => {
-  // On the map, which CI draws faster: the buttons are the same in every view.
+test("phone: legacy ?ride=fly is ignored and starts on foot in Play mode", async ({ page }) => {
   await open(page, "?walk=1&ride=fly&light=day&time=preview&date=2026-03-20&t=15:00");
   await page.waitForFunction(() => window.__walker?.ready(), undefined, { timeout: 30_000 });
+  await expect(page.locator("#game-panel")).toBeVisible({ timeout: 20_000 });
   const state = async () => ((await page.evaluate(() => window.__walker!.run("list"))) as { walkers: { ride: string; altitude?: number }[] }).walkers[0]!;
-  await expect.poll(async () => (await state()).altitude ?? 0, { message: "the drone takes off" }).toBeGreaterThan(10);
-  // Up and Down under the right thumb, above the ways of getting about.
-  const up = (await page.locator("#walker-climb").boundingBox())!;
-  const rides = (await page.locator(".hud-rides").boundingBox())!;
-  await expect(page.locator("#walker-descend")).toBeVisible();
-  expect(up.x + up.width).toBeGreaterThan(390 / 2);
-  expect(up.y + up.height).toBeLessThanOrEqual(rides.y);
-  // Held, Up climbs; let go, it stops.
-  await expect.poll(async () => (await state()).altitude ?? 0).toBeLessThan(13);
-  const before = (await state()).altitude!;
-  const touch = await fingers(page);
-  await touch.down(1, up.x + up.width / 2, up.y + up.height / 2);
-  await expect.poll(async () => (await state()).altitude ?? 0, { message: "held, Up climbs" }).toBeGreaterThan(before + 3);
-  await touch.lift();
-  await shot(page, "20-walker-phone-drone");
-  // Walk lands it, and the buttons go.
-  await page.locator('#walker-panel [data-ride="walk"]').tap();
-  await expect.poll(async () => (await state()).ride).toBe("walk");
+  expect((await state()).ride).toBe("walk");
   await expect(page.locator("#walker-climb")).toHaveCount(0);
+  await expect(page.locator(".hud-rides")).toHaveCount(0);
 });
 
 test("phone on its side: in the passage under the Clock Tower East Wing's link, the view from behind still sees the walker", async ({ page }) => {

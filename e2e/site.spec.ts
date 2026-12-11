@@ -399,7 +399,7 @@ test("the campus panel starts shut, as a small button with the campus's name and
   // The walk is a button of its own beside it, on the same line and as tall, not inside the panel.
   const walk = page.locator("#walk-start");
   await expect(walk).toBeVisible();
-  await expect(walk).toContainText("Take a walk");
+  await expect(walk).toContainText("Play");
   const wbox = (await walk.boundingBox())!;
   expect(wbox.x).toBeGreaterThanOrEqual(box.x + box.width);
   expect(wbox.x - (box.x + box.width)).toBeLessThan(20);

@@ -23,7 +23,6 @@ import {
   retryGame,
   setGameSettings,
   setMenu,
-  stopGame,
 } from "../app/game.ts";
 import { sfx } from "../app/gameAudio.ts";
 import { t } from "../app/i18n.ts";
@@ -766,7 +765,7 @@ function trapTab(e: KeyboardEvent): void {
   }
 }
 
-function PauseMenu({ touch }: { touch: boolean }) {
+function PauseMenu({ touch, exit }: { touch: boolean; exit: () => void }) {
   const s = gameSettings.value;
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => first.current?.focus(), []);
@@ -796,7 +795,7 @@ function PauseMenu({ touch }: { touch: boolean }) {
           <button type="button" class="sq-b" aria-pressed={s.reducedMotion} id="game-motion" onClick={() => setGameSettings({ reducedMotion: !s.reducedMotion })}>
             {t("game.menu.motion")} <em>{t(s.reducedMotion ? "game.menu.on" : "game.menu.off")}</em>
           </button>
-          <button type="button" class="sq-b" id="game-quit" onClick={stopGame}>
+          <button type="button" class="sq-b" id="game-quit" onClick={exit}>
             {t("game.stop")}
           </button>
         </div>
@@ -884,7 +883,7 @@ function Sheet({ v }: { v: GameView }) {
   );
 }
 
-function BurntOut({ v, show }: { v: GameView; show: () => void }) {
+function BurntOut({ v, show, exit }: { v: GameView; show: () => void; exit: () => void }) {
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => first.current?.focus(), []);
   const r = v.retry;
@@ -901,7 +900,7 @@ function BurntOut({ v, show }: { v: GameView; show: () => void }) {
           <button type="button" class="sq-b" id="game-debrief" onClick={show}>
             {t("game.over.eyebrow")}
           </button>
-          <button type="button" class="sq-b" id="game-end" onClick={stopGame}>
+          <button type="button" class="sq-b" id="game-end" onClick={exit}>
             {t("game.stop")}
           </button>
         </div>
@@ -911,7 +910,7 @@ function BurntOut({ v, show }: { v: GameView; show: () => void }) {
   );
 }
 
-function Debrief({ v, again }: { v: GameView; again: () => void }) {
+function Debrief({ v, again, exit }: { v: GameView; again: () => void; exit: () => void }) {
   const d = v.debrief!;
   const best = gameBest.value;
   const first = useRef<HTMLButtonElement>(null);
@@ -953,7 +952,7 @@ function Debrief({ v, again }: { v: GameView; again: () => void }) {
           <button type="button" class="sq-b primary" ref={first} id="game-again" onClick={again}>
             {t("game.again")}
           </button>
-          <button type="button" class="sq-b" id="game-end" onClick={stopGame}>
+          <button type="button" class="sq-b" id="game-end" onClick={exit}>
             {t("game.stop")}
           </button>
         </div>
@@ -964,7 +963,7 @@ function Debrief({ v, again }: { v: GameView; again: () => void }) {
 }
 
 /** Study Quest's Harbour-Night GTA HUD panel. */
-export function GameHud({ touch, again }: { touch: boolean; again: () => void }) {
+export function GameHud({ touch, again, exit }: { touch: boolean; again: () => void; exit: () => void }) {
   const v = gameView.value as GameViewWithGta | undefined;
   const [full, setFull] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
@@ -1058,9 +1057,9 @@ export function GameHud({ touch, again }: { touch: boolean; again: () => void })
       {!over && <CardBanner gta={gta} />}
       {phoneOpen && isPlaying && <PhoneDrawer gta={gta} onClose={() => setPhoneOpen(false)} />}
       {titleOpen && !over && <Title touch={touch} />}
-      {menu === "pause" && !over && <PauseMenu touch={touch} />}
+      {menu === "pause" && !over && <PauseMenu touch={touch} exit={exit} />}
       {menu === "sheet" && !over && <Sheet v={v} />}
-      {over && v.debrief && (v.debrief.victory || full ? <Debrief v={v} again={again} /> : <BurntOut v={v} show={() => setFull(true)} />)}
+      {over && v.debrief && (v.debrief.victory || full ? <Debrief v={v} again={again} exit={exit} /> : <BurntOut v={v} show={() => setFull(true)} exit={exit} />)}
     </div>
   );
 }

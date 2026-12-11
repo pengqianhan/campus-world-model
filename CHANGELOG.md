@@ -7,6 +7,10 @@ requests.
 A change to what the site does or shows adds its line here, and the README's
 [What's new](README.md#whats-new) says it in a few words (see [docs/standards.md](docs/standards.md)).
 
+## 2026-12-10
+
+- Merge **Take a walk** and **Game** into a single **Play** entry: clicking **Play** (or opening `?walk=1` / `?game=1`) drops straight into open-campus play without a title screen, removes the separate drone/ride bar in favour of in-world vehicles and the flying Exo-Suit, keeps building entry/floor controls and the Venue dock clear of game HUD panels, toggles only behind/eyes views on `V`, exits straight back to the 3D campus map, fixes invisible air-walls during Exo-Suit flight over 2D walk-grid gaps, and removes unnatural sideways body tilt when turning on foot (#193).
+
 ## 2026-11-30
 
 - Walk and Study Quest share a fictional student with a local wardrobe. Game characters use the same clothing choices. (#189)

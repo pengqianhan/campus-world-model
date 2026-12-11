@@ -830,4 +830,36 @@ describe("vehicle surface quality & solid collisions", () => {
     actor.update(-0.4, 8.5, false, false, 1.2, { altitude: 24, flying: true, thrust: 0.95, speed: 36, pitch: 1.05, roll: 0.42, attackT: 0.5 });
     actor.dispose();
   });
+
+  it("flying Exo-Suit ignores 2D walk-grid gaps (building collars, trees, outer field) and only collides with taller roofs", () => {
+    const inLowBuilding = (p: Pt) => Math.abs(p[0]) <= 10 && p[1] >= 20 && p[1] <= 35;
+    const inCollar = (p: Pt) => Math.abs(p[0]) <= 13 && p[1] >= 17 && p[1] <= 38;
+    const inTallTower = (p: Pt) => Math.abs(p[0]) <= 10 && p[1] >= 75 && p[1] <= 90;
+    const beyondWalkField = (p: Pt) => p[1] > 45;
+    const host: QuestHost = {
+      ...rowHost(seeded(23)),
+      // Realistic walk grid: blocked in the 3 m collar around buildings and outside the local field
+      ground: (p) => !inCollar(p) && !beyondWalkField(p),
+      free: (p) => !inCollar(p) && !beyondWalkField(p),
+      roofTopAboveGround: (p) => (inTallTower(p) ? 40 : inLowBuilding(p) ? 12 : undefined),
+    };
+    const g = new StudyQuest(host, HERE, 0, LESSONS);
+    g.grace = 0;
+    expect(g.phoneAction({ type: "callMecha" })).toBe(true);
+    const suit = g.vehicles.vehicles.find((v) => v.kind === "mecha")!;
+    suit.at = [0, 10];
+    suit.heading = 0;
+    g.step(0.05, at(suit.at));
+    expect(g.toggleVehicle()).toBe(true);
+
+    // Climb to ~25 m (above the 12 m building, below the 40 m tower)
+    run(g, 1.5, suit.at, 0, { throttle: 0, brake: 0, steer: 0, handbrake: true, ascend: 1, descend: 0, boost: true });
+    expect(suit.altitude).toBeGreaterThan(20);
+    expect(suit.altitude).toBeLessThan(35);
+
+    // Fly straight north across the unwalkable 3 m collar, the 12 m building, and beyond the walk field (y > 45)
+    run(g, 2.2, suit.at, 0, { throttle: 1, brake: 0, steer: 0, handbrake: false, ascend: 0, descend: 0, boost: false });
+    expect(suit.at[1]).toBeGreaterThan(55);
+    expect(suit.at[1]).toBeLessThan(76);
+  });
 });
