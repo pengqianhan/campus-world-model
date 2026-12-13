@@ -1,11 +1,16 @@
 // The bar across the top: site name (click to return to the campus), the language menu once there are two, the
 // source code, Search, and the time chip. About is at the site's root since 2026-11-10 (the maintainer); the
 // attribution links there.
-import { formatDate, lang, languages, pick, setLang, t } from "../app/i18n.ts";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { gameOn } from "../app/gameState.ts";
+import { formatDate, pick, t } from "../app/i18n.ts";
 import { REPO } from "../app/links.ts";
+import { sidebarOpen, socialEntities } from "../app/social.ts";
 import { data, goHome, panel, selBuilding, shown, status, timeMode, type PanelId } from "../app/state.ts";
+import { MY_WALKER, hudHidden, setView, startLook, startWalking, stopWalking, walkerMenuOpen, walkerOn } from "../app/walker.ts";
 import { formatMinutes } from "../shared/time.ts";
 import { Icon, IconButton, noCalendar } from "./common.tsx";
+import { useCompactSocialBar } from "./SocialSidebar.tsx";
 import { weather } from "./weather.ts";
 
 export function toggle(id: PanelId): void {
@@ -39,6 +44,35 @@ export function TopBar() {
   const s = status.value;
   const preview = timeMode.value === "preview";
   const wx = weather.value;
+  const compactSocial = useCompactSocialBar();
+  const socialCount = socialEntities.value.length;
+  const desktopWalkBar = !compactSocial && walkerOn.value && !gameOn.value && !!data.value;
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreWrapRef = useRef<HTMLDivElement>(null);
+  const goToOpen = walkerMenuOpen.value;
+
+  useEffect(() => {
+    if (!desktopWalkBar || goToOpen) setMoreOpen(false);
+  }, [desktopWalkBar, goToOpen]);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!moreWrapRef.current?.contains(e.target as Node)) setMoreOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setMoreOpen(false);
+      }
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [moreOpen]);
   return (
     <header class="topbar">
       <button type="button" class="brand" onClick={() => goHome()} title={t("nav.home")} aria-label={`${t("app.title")} — ${t("nav.home")}`}>
@@ -55,22 +89,67 @@ export function TopBar() {
         </button>
       )}
       <div class="topbar-spacer" />
-      {languages.length > 1 && (
-        <select class="btn lang" aria-label={t("nav.language")} title={t("nav.language")} value={lang.value} onChange={(e) => setLang((e.target as HTMLSelectElement).value)}>
-          {languages.map((l) => (
-            <option value={l.code}>{l.name}</option>
-          ))}
-        </select>
+      {data.value && (
+        <div class="view-switch" id="view-mode-toggle" role="group" aria-label={t("nav.switchViewHint")} title={t("nav.switchViewHint")}>
+          <button
+            type="button"
+            id="view-mode-map"
+            class={`view-switch-btn${!walkerOn.value ? " is-active" : ""}`}
+            aria-pressed={!walkerOn.value}
+            onClick={() => {
+              if (walkerOn.value) stopWalking();
+            }}
+          >
+            <Icon name="map" size={15} />
+            <span class="view-switch-label">{t("nav.mapMode")}</span>
+          </button>
+          <button
+            type="button"
+            id="view-mode-walk"
+            class={`view-switch-btn${walkerOn.value ? " is-active" : ""}`}
+            aria-pressed={walkerOn.value}
+            onClick={() => {
+              if (!walkerOn.value) {
+                panel.value = "none";
+                const reply = startWalking();
+                setView({ view: "follow", name: MY_WALKER, ...startLook(reply) });
+              }
+            }}
+          >
+            <Icon name="walkLine" size={15} />
+            <span class="view-switch-label">{t("nav.walkMode")}</span>
+          </button>
+        </div>
       )}
-      <a class="btn square" id="repo-link" href={REPO} target="_blank" rel="noopener noreferrer" aria-label={t("about.repo")} title={t("about.repo")}>
-        <Icon name="github" />
-      </a>
+      {desktopWalkBar ? (
+        <button
+          type="button"
+          class="btn hud-toolbar topbar-goto-btn"
+          id="walker-more"
+          aria-expanded={goToOpen}
+          aria-controls="walker-menu"
+          aria-label={t("walker.more")}
+          title={t("walker.more")}
+          onClick={() => {
+            setMoreOpen(false);
+            walkerMenuOpen.value = !goToOpen;
+          }}
+        >
+          <Icon name="pin" size={15} />
+          <span class="btn-text">{t("walker.goTo")}</span>
+          <Icon name="chevronDown" size={14} />
+        </button>
+      ) : (
+        <a class="btn square" id="repo-link" href={REPO} target="_blank" rel="noopener noreferrer" aria-label={t("about.repo")} title={t("about.repo")}>
+          <Icon name="github" />
+        </a>
+      )}
       <IconButton
         id="search-button"
         icon="search"
         label={t("nav.search")}
         text={t("nav.search")}
-        class="primary hide-text-xs"
+        class="topbar-search hide-text-xs"
         pressed={panel.value === "search"}
         onClick={() => toggle("search")}
       />
@@ -92,6 +171,72 @@ export function TopBar() {
           </span>
         )}
       </button>
+      {!compactSocial && data.value && !selBuilding.value && (
+        <button
+          type="button"
+          id="social-toggle"
+          class={`btn topbar-social-btn${sidebarOpen.value ? " is-open" : ""}`}
+          aria-expanded={sidebarOpen.value}
+          aria-controls="social-sidebar"
+          aria-label={t(sidebarOpen.value ? "social.close" : "social.open")}
+          onClick={() => (sidebarOpen.value = !sidebarOpen.value)}
+        >
+          <Icon name="users" size={15} />
+          <span>{t("social.title")}</span>
+          <span class="social-toggle-count">{socialCount}</span>
+        </button>
+      )}
+      {desktopWalkBar && (
+        <div class="topbar-more-wrap" ref={moreWrapRef}>
+          <button
+            type="button"
+            id="topbar-more"
+            class={`btn square topbar-more-btn${moreOpen ? " is-open" : ""}`}
+            aria-expanded={moreOpen}
+            aria-haspopup="menu"
+            aria-controls="topbar-more-menu"
+            aria-label={t("nav.more")}
+            title={t("nav.more")}
+            onClick={() => {
+              const next = !moreOpen;
+              if (next) walkerMenuOpen.value = false;
+              setMoreOpen(next);
+            }}
+          >
+            <Icon name="more" size={18} />
+          </button>
+          {moreOpen && (
+            <div id="topbar-more-menu" class="topbar-more-menu" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                id="topbar-more-hud"
+                class="topbar-more-item"
+                onClick={() => {
+                  hudHidden.value = !hudHidden.value;
+                  setMoreOpen(false);
+                }}
+              >
+                <Icon name={hudHidden.value ? "eyeOff" : "eye"} size={16} />
+                <span>{t(hudHidden.value ? "walker.hud.show" : "walker.hud.hide")}</span>
+                <kbd class="topbar-more-kbd">H</kbd>
+              </button>
+              <a
+                role="menuitem"
+                id="repo-link"
+                class="topbar-more-item"
+                href={REPO}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setMoreOpen(false)}
+              >
+                <Icon name="github" size={16} />
+                <span>{t("about.repo")}</span>
+              </a>
+            </div>
+          )}
+        </div>
+      )}
     </header>
   );
 }

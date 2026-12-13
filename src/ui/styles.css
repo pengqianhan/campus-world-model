@@ -5,13 +5,19 @@
   --panel: rgba(16, 28, 38, 0.9);
   --panel-solid: #14222e;
   --line: rgba(255, 255, 255, 0.1);
+  --glass-bg: rgba(15, 24, 34, 0.78);
+  --glass-bg-hover: rgba(24, 38, 52, 0.88);
+  --glass-line: rgba(255, 255, 255, 0.14);
+  --glass-line-hover: rgba(255, 255, 255, 0.24);
+  --glass-shadow: 0 8px 24px rgba(3, 8, 14, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --glass-blur: blur(20px) saturate(165%);
   --text: #eef3f6;
   --muted: #a3b3bf;
   --accent: #ffb454;
   --accent-ink: #1a1206;
   --teal: #6ed3c8;
   --warn: #ffd591;
-  --radius: 12px;
+  --radius: 14px;
   --shadow: 0 10px 34px rgba(5, 12, 18, 0.34), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
   --gap: 12px;
   /* The gap, or more where the page runs under a phone's notch, rounded corners or home bar. */
@@ -35,6 +41,12 @@ body,
   margin: 0;
 }
 
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
 body {
   overflow: hidden;
   background: #dfe8ec;
@@ -43,6 +55,25 @@ body {
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
+}
+
+button,
+[role="button"],
+.btn,
+.brand,
+.chip {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }
 
 button,
@@ -362,15 +393,21 @@ a {
   align-items: center;
   gap: 7px;
   height: 40px;
-  padding: 0 13px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel);
-  backdrop-filter: blur(10px);
-  box-shadow: var(--shadow);
+  padding: 0 14px;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow);
   font-weight: 600;
   white-space: nowrap;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), border-color 150ms cubic-bezier(0.23, 1, 0.32, 1), color 150ms ease, transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.btn:active:not(:disabled),
+.brand:active {
+  transform: scale(0.97);
 }
 
 a.btn {
@@ -386,12 +423,21 @@ a.btn {
 }
 
 .btn:hover {
-  border-color: rgba(255, 255, 255, 0.28);
-  background: rgba(24, 40, 53, 0.96);
+  border-color: var(--glass-line-hover);
+  background: var(--glass-bg-hover);
 }
 
 .btn[aria-pressed="true"] {
-  border-color: var(--accent);
+  border-color: rgba(255, 180, 84, 0.48);
+  background: linear-gradient(rgba(255, 180, 84, 0.16), rgba(255, 180, 84, 0.16)), rgba(15, 24, 34, 0.86);
+}
+
+.topbar-search .icon {
+  color: var(--accent);
+}
+
+.topbar-search[aria-pressed="true"] {
+  color: var(--accent);
 }
 
 .btn.primary {
@@ -468,46 +514,69 @@ a.btn {
   gap: 9px;
   white-space: nowrap;
   height: 40px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel);
-  backdrop-filter: blur(10px);
-  box-shadow: var(--shadow);
+  padding: 0 16px;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow);
   line-height: 38px;
+  transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), border-color 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.brand:hover {
+  border-color: var(--glass-line-hover);
+  background: var(--glass-bg-hover);
 }
 
 .brand-name {
-  font: 600 19px/38px var(--font-display);
+  font: 600 18.5px/38px var(--font-display);
   letter-spacing: 0.01em;
 }
 
 .brand-tag {
   color: var(--accent);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
 }
 
 .chip {
-  gap: 8px;
+  gap: 7px;
   font-variant-numeric: tabular-nums;
 }
 
 .chip-mode {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgba(110, 211, 200, 0.16);
-  color: var(--teal);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  background: none;
+  color: var(--muted);
   font-size: 10.5px;
-  letter-spacing: 0.07em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
+.chip-mode::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--teal);
+  box-shadow: 0 0 0 2px rgba(110, 211, 200, 0.18);
+  content: "";
+}
+
 .chip.preview .chip-mode {
-  background: rgba(255, 180, 84, 0.18);
   color: var(--accent);
+}
+
+.chip.preview .chip-mode::before {
+  background: var(--accent);
+  box-shadow: 0 0 0 2px rgba(255, 180, 84, 0.22);
 }
 
 .chip-date,
@@ -878,9 +947,21 @@ select optgroup {
   bottom: var(--edge-b);
   left: var(--edge-l);
   display: flex;
+  flex-wrap: wrap-reverse;
   align-items: center;
   gap: 8px;
   max-width: calc(100vw - var(--edge-l) - var(--edge-r));
+  pointer-events: none;
+}
+
+.campus-dock > * {
+  pointer-events: auto;
+}
+
+@media (min-width: 721px) {
+  .campus-dock {
+    max-width: min(388px, calc(100vw - var(--edge-l) - var(--edge-r)));
+  }
 }
 
 /* In the row, the campus's name gives way first, to its ellipsis. */
@@ -899,19 +980,24 @@ select optgroup {
   gap: 7px;
   max-width: calc(100vw - var(--edge-l) - var(--edge-r));
   height: 40px;
-  padding: 0 10px 0 11px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel);
-  backdrop-filter: blur(10px);
-  box-shadow: var(--shadow);
+  padding: 0 11px 0 12px;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow);
   font-weight: 600;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), border-color 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .status-toggle:hover {
-  border-color: rgba(255, 255, 255, 0.28);
-  background: rgba(24, 40, 53, 0.96);
+  border-color: var(--glass-line-hover);
+  background: var(--glass-bg-hover);
+}
+
+.status-toggle:active {
+  transform: scale(0.97);
 }
 
 .status-toggle .icon:first-child {
@@ -1459,10 +1545,15 @@ select optgroup {
 
 /* ---- Narrow screens ----------------------------------------------------------------------- */
 
-@media (max-width: 900px) {
-  .hide-text-sm .btn-text {
+@media (max-width: 1520px) {
+  .chip-date,
+  .chip-week {
     display: none;
   }
+}
+
+@media (max-width: 900px) {
+  .hide-text-sm .btn-text,
   .chip-week,
   .chip-weather {
     display: none;
@@ -1480,7 +1571,7 @@ select optgroup {
   }
 
   .brand {
-    padding: 0 10px;
+    padding: 0 12px;
     gap: 6px;
   }
 
@@ -1498,7 +1589,12 @@ select optgroup {
   }
 
   .btn {
-    padding: 0 10px;
+    padding: 0 11px;
+  }
+
+  .topbar .btn {
+    min-width: 36px;
+    justify-content: center;
   }
 
   .hide-text-xs .btn-text,
@@ -1541,6 +1637,10 @@ select optgroup {
   /* Above the attribution, which runs along the foot of the screen. */
   .campus-dock {
     bottom: 34px;
+  }
+
+  .walking:not(.gaming) .campus-dock {
+    bottom: var(--edge-b);
   }
 
   .status-toggle,

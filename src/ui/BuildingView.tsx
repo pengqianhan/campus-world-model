@@ -7,6 +7,7 @@ import {
   busyRooms,
   data,
   floorName,
+  goHome,
   marker,
   openFloor,
   openRoom,
@@ -17,6 +18,7 @@ import {
   shown,
   timeMode,
 } from "../app/state.ts";
+import { MY_WALKER, setView, startWalking } from "../app/walker.ts";
 import { landmarkOf, measuredOf } from "../app/landmarks.ts";
 import { photoOf } from "../app/photos.ts";
 import { groundLevel } from "../shared/massing.ts";
@@ -281,12 +283,29 @@ export function BuildingView() {
                       : heightFrom(d, b)}
               </small>
             )}
-            {b.osm && (
+              {b.osm && (
               <small id="building-source">
                 <a href={`https://www.openstreetmap.org/${b.osm}`} target="_blank" rel="noopener noreferrer">
                   {t(b.nameSource === "campus-map" ? "building.fromOsmCampusMap" : b.ref ? "building.fromOsm" : "building.fromOsmName")}
                 </a>
               </small>
+            )}
+            {!b.offMap && (
+              <div class="building-walk-row">
+                <button
+                  type="button"
+                  id="building-walk-btn"
+                  class="soc-btn soc-btn-sm soc-btn-teal"
+                  onClick={() => {
+                    const id = b.id;
+                    goHome();
+                    startWalking({ near: id });
+                    setView({ view: "follow", name: MY_WALKER });
+                  }}
+                >
+                  {t("walker.walkToDoor")}
+                </button>
+              </div>
             )}
           </div>
           {rooms.length > 0 ? (

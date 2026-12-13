@@ -161,8 +161,7 @@ test("phone: a walk is steered with two thumbs, as in a game: a stick walks and 
   // Some twenty touches and taps in a walker view, which CI draws in software at a frame a second
   // or less: about three minutes there, the whole of the usual time, so it gets three times that.
   test.slow();
-  await open(page, "?light=day&time=preview&date=2026-03-20&t=15:00");
-  await page.locator("#walk-start").click();
+  await open(page, "?walk=1&game=1&light=day&time=preview&date=2026-03-20&t=15:00");
   await page.waitForFunction(() => window.__walker?.ready(), undefined, { timeout: 30_000 });
   // Play mode has the screen: the top bar steps aside for its HUD panels.
   const panel = page.locator("#walker-panel");
@@ -264,7 +263,7 @@ test("phone on its side: the map keeps the screen, and a walk puts the stick und
   expect(toggle.y + toggle.height).toBeGreaterThan(390 - 30);
   await shot(page, "06-mobile-landscape");
 
-  await page.locator("#walk-start").click();
+  await open(page, "?walk=1&game=1&light=day&time=preview&date=2026-03-20&t=15:00");
   await page.waitForFunction(() => window.__walker?.ready(), undefined, { timeout: 30_000 });
   const panel = page.locator("#walker-panel");
   await expect(panel).toHaveClass(/touch/);
@@ -295,10 +294,11 @@ test("phone on its side: the map keeps the screen, and a walk puts the stick und
   await expectRealRender(page);
 });
 
-test("phone: legacy ?ride=fly is ignored and starts on foot in Play mode", async ({ page }) => {
+test("phone: legacy ?ride=fly is ignored and starts on foot in Social Walk mode", async ({ page }) => {
   await open(page, "?walk=1&ride=fly&light=day&time=preview&date=2026-03-20&t=15:00");
   await page.waitForFunction(() => window.__walker?.ready(), undefined, { timeout: 30_000 });
-  await expect(page.locator("#game-panel")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("#game-panel")).toHaveCount(0);
+  await expect(page.locator("#walker-stick")).toHaveCount(0);
   const state = async () => ((await page.evaluate(() => window.__walker!.run("list"))) as { walkers: { ride: string; altitude?: number }[] }).walkers[0]!;
   expect((await state()).ride).toBe("walk");
   await expect(page.locator("#walker-climb")).toHaveCount(0);
@@ -308,7 +308,7 @@ test("phone: legacy ?ride=fly is ignored and starts on foot in Play mode", async
 test("phone on its side: in the passage under the Clock Tower East Wing's link, the view from behind still sees the walker", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await open(page, "?light=day&time=preview&date=2026-03-20&t=15:00");
-  await page.locator("#walk-start").click();
+  await page.locator("#view-mode-walk").click();
   await page.waitForFunction(() => window.__walker?.ready(), undefined, { timeout: 30_000 });
   // OpenStreetMap's footway through the passage under 119's link, where the campus map has no ground
   // storey: the walk map lets a walker through, so the landmark must too. The default start faces it.

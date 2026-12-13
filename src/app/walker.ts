@@ -56,6 +56,8 @@ export const walkerView = signal<WalkerView>("map");
 export const walkerRide = signal<Ride>("walk");
 /** Whether the walk's panels are hidden, for a clean view; the button that brings them back stays. */
 export const hudHidden = signal(false);
+/** Whether the Street Walk Go-to popover (#walker-menu) is open. */
+export const walkerMenuOpen = signal(false);
 /** What the speed and height read, refreshed ten times a second while walking. */
 export const walkerGauge = signal<{ ride: Ride; speed: number; altitude?: number; heading: number } | undefined>(undefined);
 
@@ -69,6 +71,12 @@ export const PACE = {
 export const walkerStatus = signal<
   { near?: string; nearId?: string; nearMetres?: number; walking: boolean; indoor?: string; floor?: string } | undefined
 >(undefined);
+/** Opt-in legacy Study Quest / GTA open-world game mode (?game=1). */
+export const legacyGameRequested = signal(false);
+/** Building clicked in Social Walk view, offering walk-to-door vs view-floor-plans. */
+export const walkBuildingChoice = signal<{ id: string; label: string; hasFloors: boolean } | undefined>(undefined);
+/** Ground destination clicked > 40 m away in Social Walk view, offering a quick jump. */
+export const walkDestinationFar = signal<{ at: Pt; metres: number } | undefined>(undefined);
 /** Metres from a building's wall within which a walker can go in. */
 export const ENTER_REACH = 8;
 
@@ -368,13 +376,25 @@ export function stopWalking(): void {
     s.walkers.clear();
   }
   batch(() => {
+    legacyGameRequested.value = false;
+    walkBuildingChoice.value = undefined;
+    walkDestinationFar.value = undefined;
     walkerOn.value = false;
     walkerView.value = "map";
     walkerRide.value = "walk";
     hudHidden.value = false;
+    walkerMenuOpen.value = false;
     walkerStatus.value = undefined;
     walkerGauge.value = undefined;
   });
+}
+
+/** Teleports the visitor's walker directly to `at` [east, north] metres and clears any pending far-jump prompt. */
+export function teleportWalkerTo(at: Pt): void {
+  walkDestinationFar.value = undefined;
+  if (!scene) return;
+  if (!scene.walkers.has(MY_WALKER)) startWalking({ near: at });
+  scene.walkers.teleport(MY_WALKER, at);
 }
 
 /**
@@ -757,8 +777,28 @@ export function bindWalkerScene(s: CampusScene | undefined): void {
       return;
     }
     const speed = st.ride === "scooter" ? PACE.scooter.forward : CLICK_SPEED;
-    if (pick.building) void s.walkers.walkToBuilding(name, pick.building, speed);
-    else if (pick.at) void s.walkers.walkTo(name, pick.at, speed);
+    if (pick.building) {
+      if (!gameOn.peek()) {
+        const b = data.value?.buildingById.get(pick.building);
+        walkDestinationFar.value = undefined;
+        walkBuildingChoice.value = {
+          id: pick.building,
+          label: b ? called(b, true) : pick.building,
+          hasFloors: (b?.floors.length ?? 0) > 0,
+        };
+        return;
+      }
+      void s.walkers.walkToBuilding(name, pick.building, speed);
+    } else if (pick.at) {
+      walkBuildingChoice.value = undefined;
+      const dist = Math.hypot(pick.at[0] - st.at[0], pick.at[1] - st.at[1]);
+      walkDestinationFar.value = !gameOn.peek() && dist > 40 ? { at: pick.at, metres: Math.round(dist) } : undefined;
+      void s.walkers.walkTo(name, pick.at, speed).finally(() => {
+        if (walkDestinationFar.peek()?.at[0] === pick.at![0] && walkDestinationFar.peek()?.at[1] === pick.at![1]) {
+          walkDestinationFar.value = undefined;
+        }
+      });
+    }
   };
   let tick = 0;
   statusTimer = window.setInterval(() => {
@@ -846,6 +886,7 @@ export function startWalkerFromUrl(): void {
   const r = q.get("ride") as Ride | null;
   const g = q.get("game");
   const wantsGame = g === "1" || g === "true";
+  legacyGameRequested.value = wantsGame;
   // The data and the scene come in either order: the scene is made after the first frame, and a
   // tab opened in the background draws none until it comes to the front. Whichever comes second
   // starts the walk (see bindWalkerScene).
@@ -865,10 +906,12 @@ export function startWalkerFromUrl(): void {
       extras.walk = asked.walk;
       if (asked.view) extras.view = asked.view;
       if (asked.ride) extras.ride = asked.ride;
+      if (legacyGameRequested.value) extras.game = "1";
     } else if (walkerOn.value) {
       extras.walk = "1";
       if (walkerView.value !== "map") extras.view = walkerView.value;
       if (walkerRide.value === "scooter") extras.ride = "scooter";
+      if (legacyGameRequested.value) extras.game = "1";
     }
     const cur = urlExtras.peek();
     if (JSON.stringify(cur) !== JSON.stringify(extras)) urlExtras.value = extras;

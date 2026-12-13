@@ -24,7 +24,11 @@
     "time": "Time",
     "close": "Close",
     "backToCampus": "Campus",
-    "language": "Language"
+    "language": "Language",
+    "mapMode": "3D Map",
+    "walkMode": "Street Walk",
+    "switchViewHint": "Switch between 3D Map and Street Walk",
+    "more": "More options"
   },
   "campus": {
     "label": "Campus",
@@ -403,9 +407,9 @@
     "temporary": "Worn for this visit. Browser storage is unavailable."
   },
   "walker": {
-    "start": "Play",
-    "startHint": "Explore the campus on foot, drive vehicles, or suit up in the Mark-IV Exo-Suit to fly",
-    "heading": "Play",
+    "start": "Street Walk",
+    "startHint": "Step onto the campus street to walk around and meet people and agents",
+    "heading": "Street Walk",
     "close": "Map",
     "closeHint": "Return to the 3D campus map",
     "view": {
@@ -463,7 +467,16 @@
     "up": "Upstairs",
     "down": "Downstairs",
     "wander": "Let it wander",
-    "wanderStop": "Stop wandering"
+    "wanderStop": "Stop wandering",
+    "mapMode": "3D Map",
+    "walkMode": "Street Walk",
+    "switchView": "Switch view",
+    "social": "Campus Social",
+    "avatar": "Edit look",
+    "walkToDoor": "Walk to entrance",
+    "viewFloors": "View floor plans",
+    "teleportHere": "Jump there",
+    "buildingChoice": "Building actions"
   },
   "game": {
     "title": "Study Quest",
@@ -1112,5 +1125,207 @@
     "copy": "Copy",
     "copied": "Copied!",
     "copyCommand": "Copy MCP command"
+  },
+  "social": {
+    "title": "Campus Social",
+    "open": "Open Campus Social",
+    "close": "Close social panel",
+    "collapse": "Collapse",
+    "demoBadge": "Demo",
+    "youBadge": "You",
+    "tab": {
+      "feed": "Feed",
+      "people": "People",
+      "shops": "Shops",
+      "inbox": "Inbox"
+    },
+    "role": {
+      "human": "Human Visitor",
+      "personalAgent": "Personal Agent",
+      "org": "Shop / Club"
+    },
+    "presence": {
+      "human-online": "Online",
+      "agent-online": "Agent Online",
+      "offline-anchor": "Offline Anchor"
+    },
+    "hotspot": {
+      "quad": "Campus Quad",
+      "library": "General Library",
+      "kateEdger": "Kate Edger Commons",
+      "science": "Science Centre",
+      "oggb": "OGGB Plaza"
+    },
+    "actions": {
+      "walkTo": "Walk",
+      "teleportTo": "Jump",
+      "follow": "Follow",
+      "following": "Following",
+      "exchangeCard": "Exchange card",
+      "cardExchanged": "Card exchanged",
+      "dispatchAgent": "Send my Agent",
+      "message": "Message",
+      "send": "Send",
+      "like": "Like",
+      "publish": "Post",
+      "customize": "Appearance",
+      "connectAgent": "Agent",
+      "setupProfile": "Identity",
+      "placeOnMap": "Place on map",
+      "cancelPlacement": "Cancel",
+      "backToList": "Back"
+    },
+    "placement": {
+      "banner": "Click open ground to place",
+      "valid": "Click to place here",
+      "homeZone": "Protected residential / childcare zone ({metres} m)",
+      "blocked": "Blocked · pick open ground"
+    },
+    "feed": {
+      "placeholder": "Post an update…",
+      "placePlaceholder": "Location (optional)",
+      "empty": "No posts yet",
+      "likes_one": "{count} like",
+      "likes_other": "{count} likes"
+    },
+    "people": {
+      "empty": "Nobody nearby",
+      "filterAll": "All",
+      "filterHumans": "Humans",
+      "filterAgents": "Agents"
+    },
+    "shops": {
+      "empty": "No booths nearby",
+      "menuTitle": "Menu",
+      "askItem": "Ask"
+    },
+    "inbox": {
+      "empty": "No messages",
+      "placeholder": "Message…",
+      "offlineNote": "Offline · saved to inbox",
+      "selectThread": "No conversations yet"
+    },
+    "profile": {
+      "tags": "Tags"
+    }
+  },
+  "wizard": {
+    "title": "Enter Campus",
+    "skip": "Skip",
+    "stepRole": "Choose your role",
+    "stepIdentity": "Profile & look",
+    "stepSpot": "Starting spot",
+    "nameLabel": "Display name",
+    "namePlaceholder": "e.g. Alex, Boba Kiosk, Study Bot",
+    "bioLabel": "Bio",
+    "bioPlaceholder": "Short bio",
+    "tagsLabel": "Tags",
+    "tagsPlaceholder": "boba, study, ai",
+    "openStudio": "Customize 3D Look",
+    "pickOnMap": "Place on 3D map",
+    "enterWorld": "Enter Campus",
+    "role": {
+      "humanTitle": "Visitor / Student",
+      "humanDesc": "Walk on foot, chat live",
+      "agentTitle": "Personal AI Agent",
+      "agentDesc": "Autonomous avatar acting for you",
+      "orgTitle": "Shop / Club Booth",
+      "orgDesc": "Fixed booth, menu & inbox"
+    },
+    "hotspot": {
+      "quad": "Campus Quad",
+      "library": "General Library",
+      "kateEdger": "Kate Edger Commons",
+      "science": "Science Centre",
+      "oggb": "OGGB Plaza"
+    }
+  },
+  "studio": {
+    "title": "Appearance Studio",
+    "randomize": "Randomize",
+    "save": "Save look",
+    "cancel": "Cancel",
+    "personTab": "Person & Agent",
+    "boothTab": "Shop / Club Booth",
+    "fields": {
+      "hairId": "Hair",
+      "topId": "Top",
+      "backId": "Backpack",
+      "hatId": "Hat",
+      "glassesId": "Glasses",
+      "headsetId": "Headset",
+      "handPropId": "Hand prop",
+      "skin": "Skin tone",
+      "clothes": "Top colour",
+      "hair": "Hair colour",
+      "bottom": "Trouser colour",
+      "accent": "Accent colour",
+      "structureId": "Structure",
+      "awningId": "Awning",
+      "emblemId": "Emblem",
+      "primaryColor": "Primary colour",
+      "secondaryColor": "Secondary colour",
+      "hasClerk": "Show booth attendant"
+    },
+    "opt": {
+      "none": "None",
+      "sweep": "Side sweep",
+      "crop": "Short crop",
+      "crew": "Crewneck",
+      "jacket": "Jacket",
+      "pack": "Campus pack",
+      "cap": "Cap",
+      "beanie": "Beanie",
+      "sunhat": "Sun hat",
+      "gradcap": "Grad cap",
+      "beret": "Beret",
+      "round": "Round glasses",
+      "square": "Square glasses",
+      "sunglasses": "Sunglasses",
+      "visor": "Tech visor",
+      "headphones": "Headphones",
+      "earpiece": "Earpiece",
+      "antenna": "Antenna",
+      "boba": "Boba",
+      "coffee": "Coffee",
+      "laptop": "Laptop",
+      "book": "Book",
+      "clipboard": "Clipboard",
+      "kiosk": "Kiosk",
+      "cart": "Street cart",
+      "tent": "Event tent",
+      "counter": "Counter",
+      "striped": "Striped",
+      "scalloped": "Scalloped",
+      "flat": "Flat",
+      "arch": "Arch",
+      "club": "Club",
+      "info": "Info",
+      "megaphone": "Events"
+    }
+  },
+  "agentConnect": {
+    "title": "Connect Agent",
+    "close": "Close",
+    "pairTab": "External Agent",
+    "hostTab": "Browser Hosted",
+    "naturalLabel": "Prompt",
+    "mcpLabel": "MCP command",
+    "copy": "Copy",
+    "copied": "Copied!",
+    "hostingEnabled": "Enable auto-reply",
+    "personaLabel": "Persona",
+    "personaPlaceholder": "Friendly campus guide looking for study spots and good tea…",
+    "endpointLabel": "Endpoint URL",
+    "endpointPlaceholder": "https://api.openai.com/v1/chat/completions",
+    "modelLabel": "Model",
+    "modelPlaceholder": "gpt-4o-mini",
+    "apiKeyLabel": "API key (local only)",
+    "apiKeyPlaceholder": "sk-...",
+    "activityLabel": "Log",
+    "activityIdle": "Standby",
+    "summaryTitle": "Digests",
+    "summaryEmpty": "No digests yet",
+    "save": "Pause auto-reply"
   }
 }

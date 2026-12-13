@@ -396,15 +396,9 @@ test("the campus panel starts shut, as a small button with the campus's name and
   expect(box.height).toBeLessThanOrEqual(44);
   expect(box.x).toBeLessThan(30);
   expect(view.height - (box.y + box.height)).toBeLessThan(30);
-  // The walk is a button of its own beside it, on the same line and as tall, not inside the panel.
-  const walk = page.locator("#walk-start");
-  await expect(walk).toBeVisible();
-  await expect(walk).toContainText("Play");
-  const wbox = (await walk.boundingBox())!;
-  expect(wbox.x).toBeGreaterThanOrEqual(box.x + box.width);
-  expect(wbox.x - (box.x + box.width)).toBeLessThan(20);
-  expect(Math.abs(wbox.y + wbox.height / 2 - (box.y + box.height / 2))).toBeLessThan(2);
-  expect(wbox.height).toBeLessThanOrEqual(44);
+  // Street Walk lives cleanly in the top bar without duplicating a second button beside City Campus.
+  await expect(page.locator("#walk-start")).toHaveCount(0);
+  await expect(page.locator("#view-mode-walk")).toBeVisible();
   // the way back to the page of every school's map is in the panel only (the maintainer, 2026-11-11)
   await expect(page.locator(".campus-dock a")).toHaveCount(0);
   await shot(page, "01-campus-panel-shut");
@@ -416,7 +410,6 @@ test("the campus panel starts shut, as a small button with the campus's name and
   // the way back to the page of every school's map, after the campuses, on the Cloudflare site its root, or the site's
   await expect(strip.locator(".campus-tabs #all-schools")).toBeVisible();
   await expect(strip.locator(".campus-tabs #all-schools")).toHaveAttribute("href", new URL(page.url()).pathname.startsWith("/uoa/") ? "/" : "https://campusworldmodel.com/");
-  await expect(walk).toHaveCount(0);
   // Focus goes into the panel and back to its button, for whoever is using the keyboard.
   await expect(page.locator("#status-hide")).toBeFocused();
   await shot(page, "01-campus-panel-open");
@@ -463,7 +456,7 @@ test("the campus's and the walk's buttons stay clear of the attribution at every
     await page.setViewportSize({ width, height: 800 });
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const attribution = (await page.locator("#attribution").boundingBox())!;
-    for (const id of ["#status-toggle", "#walk-start"]) {
+    for (const id of ["#status-toggle"]) {
       const box = (await page.locator(id).boundingBox())!;
       expect(apart(box, attribution), `${id} clear of the attribution at ${width} px, ${longest.name}`).toBe(true);
       expect(box.x + box.width, `${id} inside the screen at ${width} px`).toBeLessThanOrEqual(width);

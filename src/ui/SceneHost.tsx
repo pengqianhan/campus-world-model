@@ -25,7 +25,18 @@ import {
   webglFailed,
 } from "../app/state.ts";
 import { bindGameScene } from "../app/gameState.ts";
-import { bindWalkerScene } from "../app/walker.ts";
+import {
+  bindSocialScene,
+  confirmPlacementAt,
+  myIdentity,
+  placementMode,
+  selectEntity,
+  sidebarOpen,
+  socialEntities,
+  socialWalkToEntity,
+  updatePlacementHover,
+} from "../app/social.ts";
+import { bindWalkerScene, walkerOn } from "../app/walker.ts";
 import { CampusScene } from "../scene/CampusScene.ts";
 import { Terrain } from "../scene/terrain.ts";
 import type { Building, ContextData, TerrainData } from "../shared/types.ts";
@@ -86,6 +97,13 @@ export function SceneHost() {
     (window as unknown as { __scene?: CampusScene }).__scene = scene;
     bindWalkerScene(scene);
     bindGameScene(scene);
+    bindSocialScene(scene);
+
+    scene.onSocialPick = (id) => {
+      selectEntity(id);
+      sidebarOpen.value = true;
+      if (walkerOn.peek()) socialWalkToEntity(id, false);
+    };
 
     scene.onPick = (p) => {
       if (p?.type === "building") openBuilding(p.id);
@@ -196,6 +214,36 @@ export function SceneHost() {
         scene.refreshLabels();
         stage.current?.querySelector("canvas")?.setAttribute("aria-label", t("app.sceneLabel"));
       }),
+      effect(() => {
+        const me = myIdentity.value;
+        const walking = walkerOn.value;
+        const list = socialEntities.value
+          .filter((e) => !(walking && me && e.id === me.id && e.role !== "org"))
+          .map((e) => ({
+            id: e.id,
+            name: e.name,
+            kind: (e.role === "human" ? "human" : "agent") as "human" | "agent",
+            at: e.at,
+            heading: e.heading,
+            appearance: e.appearance,
+            capabilities: ["say", "emote"],
+          }));
+        scene.venueAvatars.sync(list);
+      }),
+      effect(() => {
+        const pm = placementMode.value;
+        if (pm.active && pm.draft) {
+          scene.onPlacementHover = (at) => {
+            if (at) updatePlacementHover(at);
+          };
+          scene.onPlacementClick = (at) => confirmPlacementAt(at);
+          scene.setPlacementGhost(pm.draft.appearance, pm.hoverAt ?? pm.draft.at, pm.valid !== false);
+        } else {
+          scene.onPlacementHover = undefined;
+          scene.onPlacementClick = undefined;
+          scene.setPlacementGhost(undefined);
+        }
+      }),
     ];
     first = false;
 
@@ -204,6 +252,7 @@ export function SceneHost() {
     return () => {
       ro.disconnect();
       stops.forEach((stop) => stop());
+      bindSocialScene(undefined);
       bindGameScene(undefined);
       bindWalkerScene(undefined);
       scene.dispose();

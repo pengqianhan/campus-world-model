@@ -177,9 +177,6 @@ let localMsgSeq = 0;
 /** Connects the Venue client to the active 3D scene. Called by CampusScene. */
 export function bindVenueScene(scene: CampusScene | undefined): void {
   boundScene = scene;
-  if (scene) {
-    scene.venueAvatars.sync(venueRemoteParticipants.peek());
-  }
 }
 
 /** Converts an http(s) or ws(s) Venue URL into the WebSocket endpoint URL. */
@@ -230,7 +227,7 @@ function appendMessage(msg: VenueChatMessage): void {
 }
 
 function syncAvatarsToScene(): void {
-  boundScene?.venueAvatars.sync(venueRemoteParticipants.peek());
+  // Synced reactively by SceneHost from merged socialEntities.
 }
 
 function localWalkerPose(): { at: Pt; heading: number } | undefined {
@@ -529,7 +526,6 @@ export function connect(url: string, name: string, schoolId = school.id, room = 
       venueSelf.value = null;
       venueParticipants.value = [];
     });
-    boundScene?.venueAvatars.clear();
   });
 }
 
@@ -556,7 +552,6 @@ export function disconnect(): void {
     venueSelf.value = null;
     venueParticipants.value = [];
   });
-  boundScene?.venueAvatars.clear();
 }
 
 /** Sends a spatial chat message (`say`, heard within 25 m). Extracts leading `@Name` into `to` if omitted. */

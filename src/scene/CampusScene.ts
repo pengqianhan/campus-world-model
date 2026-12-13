@@ -53,7 +53,9 @@ import { LabelLayer, type LabelSpec } from "./labels.ts";
 import type { GameWorld } from "./game.ts";
 import { GROUND_PAINT, WalkerWorld } from "./walkers.ts";
 import { VenueAvatars } from "./venueAvatars.ts";
+import { buildPlacementGhost, disposeBoothGroup } from "./boothBuild.ts";
 import { bindVenueScene, sendPose } from "../app/venue.ts";
+import type { Appearance } from "../shared/appearance.ts";
 import { WalkMap } from "../shared/walkmap.ts";
 import { RoofMap, type RoofGrid, type RoofShape } from "../shared/roofmap.ts";
 import { roofGrid } from "./roofgrid.ts";
@@ -549,6 +551,13 @@ export class CampusScene {
   private venueLabelsVersion = 0;
   /** A click in a walker view: on a University building, or on the ground at a point. */
   onWalkPick?: (pick: { building?: string; at?: [number, number] }) => void;
+  /** A click on a remote/demo social avatar or stationary organization booth. */
+  onSocialPick?: (entityId: string) => void;
+  /** Pointer hover over ground during interactive map placement. */
+  onPlacementHover?: (at: [number, number] | undefined) => void;
+  /** Pointer click over ground during interactive map placement. Return true if handled. */
+  onPlacementClick?: (at: [number, number]) => boolean;
+  private placementGhost?: { group: Group; sig: string };
   /** A click with the mouse in a walker view while the game is on. */
   onGameClick?: (action: "strike" | "heavy") => void;
 
@@ -663,6 +672,7 @@ export class CampusScene {
       groundAt: (x, y) => this.groundAt(x, y),
       rain: () => this.weather?.wet ?? 0,
       ringColour: () => this.palette.accent,
+      onPick: (id) => this.onSocialPick?.(id),
     });
     this.scene.add(this.venueAvatars.group);
     bindVenueScene(this);
@@ -2855,14 +2865,52 @@ export class CampusScene {
     this.needsRender = true;
   };
 
+  /** Shows, updates, or clears the translucent placement ghost on the ground. */
+  setPlacementGhost(look: Appearance | undefined, at?: [number, number], valid = true): void {
+    if (!look || !at) {
+      if (this.placementGhost) {
+        this.scene.remove(this.placementGhost.group);
+        disposeBoothGroup(this.placementGhost.group);
+        this.placementGhost = undefined;
+        this.needsRender = true;
+      }
+      return;
+    }
+    const sig = `${valid ? 1 : 0}|${JSON.stringify(look)}`;
+    if (!this.placementGhost || this.placementGhost.sig !== sig) {
+      if (this.placementGhost) {
+        this.scene.remove(this.placementGhost.group);
+        disposeBoothGroup(this.placementGhost.group);
+      }
+      const group = buildPlacementGhost(look, valid);
+      this.scene.add(group);
+      this.placementGhost = { group, sig };
+    }
+    const y = this.groundAt(at[0], at[1]) + GROUND_PAINT;
+    this.placementGhost.group.position.set(at[0], y, -at[1]);
+    this.needsRender = true;
+  }
+
+  private setRayFromClient(clientX: number, clientY: number): void {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.activeCamera);
+  }
+
+  /** Raycasts from screen coordinates onto the terrain or base ground plane, returning [east, north] metres. */
+  groundRayAt(clientX: number, clientY: number): [number, number] | undefined {
+    this.setRayFromClient(clientX, clientY);
+    const hits = this.raycaster.intersectObjects([...this.terrainMeshes, this.ground], false);
+    const hit = hits[0];
+    if (!hit || hit.distance > 2500) return undefined;
+    return [hit.point.x, -hit.point.z];
+  }
+
   /** Where a click in a walker view sends the walker: a University building, or a point on the ground. */
   private walkPickAt(clientX: number, clientY: number): { building?: string; at?: [number, number] } | undefined {
     const { pick } = this.probeAt(clientX, clientY);
     if (pick?.type === "building") return { building: pick.id };
-    const hits = this.raycaster.intersectObjects([...this.terrainMeshes, this.ground], false);
-    const hit = hits[0];
-    if (!hit || hit.distance > 1500) return undefined;
-    return { at: [hit.point.x, -hit.point.z] };
+    return { at: this.groundRayAt(clientX, clientY) };
   }
 
   // -------------------------------------------------------------------------------------------
@@ -2941,8 +2989,23 @@ export class CampusScene {
         return;
       }
       if (drag && !drag.moved && e.button === 0) {
+        if (this.onPlacementClick) {
+          const pt = this.groundRayAt(e.clientX, e.clientY);
+          if (pt && this.onPlacementClick(pt)) return;
+        }
+        const label = this.labelAt(e.clientX, e.clientY);
+        if (label?.onClick) {
+          label.onClick();
+          return;
+        }
+        this.setRayFromClient(e.clientX, e.clientY);
+        const socialId = this.venueAvatars.pickAtRay(this.raycaster);
+        if (socialId && this.onSocialPick) {
+          this.onSocialPick(socialId);
+          return;
+        }
         const pick = this.walkPickAt(e.clientX, e.clientY);
-        if (pick) this.onWalkPick?.(pick);
+        if (pick && (pick.building || pick.at)) this.onWalkPick?.(pick);
       }
       return;
     }
@@ -2950,9 +3013,19 @@ export class CampusScene {
     this.pointerDown = undefined;
     if (!d || e.button !== 0) return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6 || performance.now() - d.t > 600) return;
+    if (this.onPlacementClick) {
+      const pt = this.groundRayAt(e.clientX, e.clientY);
+      if (pt && this.onPlacementClick(pt)) return;
+    }
     const label = this.labelAt(e.clientX, e.clientY);
     if (label?.onClick) {
       label.onClick();
+      return;
+    }
+    this.setRayFromClient(e.clientX, e.clientY);
+    const socialId = this.venueAvatars.pickAtRay(this.raycaster);
+    if (socialId && this.onSocialPick) {
+      this.onSocialPick(socialId);
       return;
     }
     const { pick, space } = this.probeAt(e.clientX, e.clientY);
@@ -2991,9 +3064,23 @@ export class CampusScene {
     const now = performance.now();
     if (now - this.lastHoverCheck < 40) return;
     this.lastHoverCheck = now;
+    if (this.onPlacementHover) {
+      this.setHovered(null);
+      this.showSpace(undefined);
+      this.onPlacementHover(this.groundRayAt(e.clientX, e.clientY));
+      this.renderer.domElement.style.cursor = "crosshair";
+      return;
+    }
     const label = this.labelAt(e.clientX, e.clientY);
     this.labels.setHot(label?.onClick ? label.id : undefined);
     if (label?.onClick) {
+      this.setHovered(null);
+      this.showSpace(undefined);
+      this.renderer.domElement.style.cursor = "pointer";
+      return;
+    }
+    this.setRayFromClient(e.clientX, e.clientY);
+    if (this.venueAvatars.pickAtRay(this.raycaster)) {
       this.setHovered(null);
       this.showSpace(undefined);
       this.renderer.domElement.style.cursor = "pointer";
@@ -3597,6 +3684,7 @@ export class CampusScene {
   dispose(): void {
     this.disposed = true;
     bindVenueScene(undefined);
+    this.setPlacementGhost(undefined);
     this.venueAvatars.clear();
     this.game?.dispose();
     this.walkers.clear();

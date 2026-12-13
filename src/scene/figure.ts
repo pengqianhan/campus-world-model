@@ -29,6 +29,7 @@ import {
 } from "three";
 import { defaultAppearance, parseAppearance, type Appearance } from "../shared/appearance.ts";
 import type { BodyAsset, Gear } from "./figureBuild.ts";
+import { disposeAccessoryMeshes, updateFigureAccessories } from "./figureGear.ts";
 import { DECK, GRIP, Scooter, type Ride } from "./rides.ts";
 import { JUMP_POSES, MOVES, comingIn, mixPose, moveLength, newPose, sampleFlinch, sampleMove, type Move, type MovePose } from "./figureMoves.ts";
 import { JUMP_SPEED, airCycle, airTimeLeft, dutyFactor, footAt, oneFoot, strafeWeights, strideLength, takeoffFoot, type JumpKind } from "../shared/locomotion.ts";
@@ -187,6 +188,7 @@ export class Figure {
   private build?: typeof import("./figureBuild.ts");
   /** What it wears, from figureBuild.ts. */
   private gear?: Gear;
+  private accessories: Object3D[] = [];
   private asset?: BodyAsset;
   appearance: Appearance = parseAppearance(defaultAppearance);
   setAppearance(value: unknown): void {
@@ -194,6 +196,7 @@ export class Figure {
     if (this.asset && this.body && this.build) {
       this.build.applyAppearance(this.asset, this.body.mesh, this.appearance);
       if (this.xray) this.xray.geometry = this.body.mesh.geometry;
+      this.syncAccessories();
       this.markStencil();
       this.changed = true;
     }
@@ -1161,10 +1164,23 @@ uniform vec4 uTrailCol[${n * 2}];
 
   /** Takes the gear off. Its shapes and paint are every figure's, and stay. */
   private undress(): void {
+    if (this.accessories.length > 0) {
+      disposeAccessoryMeshes(this.accessories);
+      this.accessories = [];
+    }
     const g = this.gear;
     if (!g) return;
     for (const part of [g.umbrella, g.blot]) part.removeFromParent();
     this.gear = undefined;
+  }
+
+  private syncAccessories(): void {
+    const b = this.body;
+    if (!b) return;
+    this.accessories = updateFigureAccessories(b.bone, this.appearance, this.accessories, () => this.markStencil());
+    for (const acc of this.accessories) {
+      if (acc.userData.mount === "head") acc.visible = this.headVisible;
+    }
   }
 
   /** Paints the body and fixes the hair, the backpack and the umbrella to it. */
@@ -1188,6 +1204,7 @@ uniform vec4 uTrailCol[${n * 2}];
     const gear = build.makeGear();
     this.gear = gear;
     this.root.add(gear.blot);
+    this.syncAccessories();
     // The thigh's length, for a crouch in the game; and the highlighter it holds there.
     this.legLength = local3(this.root, b.bone("RightUpLeg")).distanceTo(local3(this.root, b.bone("RightLeg")));
     this.penFit = this.fitPen(b);
@@ -1258,6 +1275,9 @@ uniform vec4 uTrailCol[${n * 2}];
     const b = this.body;
     if (!b) return;
     b.bone("Head").scale.setScalar(this.headVisible ? 1 : 1e-3);
+    for (const acc of this.accessories) {
+      if (acc.userData.mount === "head") acc.visible = this.headVisible;
+    }
     // Seen through its own eyes, the walker has no shape to show through anything.
     if (this.xray) this.xray.visible = this.headVisible;
   }
