@@ -125,16 +125,10 @@ test("walkers meet and hear each other; the keyboard walks the visitor's walker"
   const to = ((await walker(page, "list")) as { walkers: { name: string; at: [number, number] }[] }).walkers.find((w) => w.name === "Walker")!.at;
   expect(Math.hypot(to[0] - from[0], to[1] - from[1])).toBeGreaterThan(0.3);
 
-  // The menu at the top right is shut as Play starts, on a wide screen too. Go to opens it: a walk
-  // to a place, wandering, how to steer, and that all characters and quests are made up; and folds it away.
-  await expect(page.locator("#walker-more")).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator("#walker-menu")).toBeHidden();
-  await page.locator("#walker-more").click();
-  await expect(page.locator("#walker-more")).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator("#walker-menu")).toContainText("Exo-Suit");
-  await expect(page.locator("#walker-menu")).toContainText("made up");
-  await page.locator("#walker-more").click();
-  await expect(page.locator("#walker-wander")).toBeHidden();
+  // On desktop Walk mode, wander and HUD controls live in the overflow menu (#topbar-more); there is no duplicate Go-to button.
+  await expect(page.locator("#walker-more")).toHaveCount(0);
+  await page.locator("#topbar-more").click();
+  await expect(page.locator("#topbar-more-menu")).toBeVisible();
   await expect(page.locator("#walker-panel button[data-view]")).toHaveCount(0);
   await expect(page.locator("#walker-panel button[data-ride]")).toHaveCount(0);
   // There is no stick: the keys walk it.
@@ -144,10 +138,7 @@ test("walkers meet and hear each other; the keyboard walks the visitor's walker"
   await expect(page.locator(".topbar .chip")).toHaveClass(/preview/);
 
   // Let it wander: it strolls off on its own, and Stop wandering stops it.
-  await page.locator("#walker-more").click();
   await page.locator("#walker-wander").click();
-  await page.locator("#walker-more").click();
-  await expect(page.locator("#walker-wander")).toHaveAttribute("aria-pressed", "true");
   const before = ((await walker(page, "list")) as { walkers: { name: string; at: [number, number] }[] }).walkers.find((w) => w.name === "Walker")!.at;
   await expect
     .poll(async () => {
@@ -155,8 +146,12 @@ test("walkers meet and hear each other; the keyboard walks the visitor's walker"
       return Math.hypot(now[0] - before[0], now[1] - before[1]);
     })
     .toBeGreaterThan(1);
+  await page.locator("#topbar-more").click();
+  await expect(page.locator("#walker-wander")).toHaveAttribute("aria-pressed", "true");
   await page.locator("#walker-wander").click();
+  await page.locator("#topbar-more").click();
   await expect(page.locator("#walker-wander")).toHaveAttribute("aria-pressed", "false");
+  await page.locator("#topbar-more").click();
 
   // Stopping the walk takes every walker away, and their names and words with them; the top bar stays visible.
   await page.locator("#view-mode-map").click();
@@ -184,8 +179,7 @@ test("a walk to a room goes into its building, up to its floor and into the room
   // On the floor, not in the air or under it.
   const st = ((await walker(page, "list")) as { walkers: { height: number; indoor: { floor: number } }[] }).walkers[0]!;
   expect(st.indoor.floor).toBe(30);
-  // The panels keep clear of the floor list and the building's dock; inside, the menu shuts.
-  await expect(page.locator("#walker-menu")).toBeHidden();
+  // The panels keep clear of the floor list and the building's dock.
   for (const part of [".hud-toolbar", ".walker-moves"]) {
     const panel = (await page.locator(part).boundingBox())!;
     for (const other of [".floors", ".dock"]) {

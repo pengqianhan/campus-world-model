@@ -366,46 +366,6 @@
       }
     }
   },
-  "wardrobe": {
-    "title": "外观装扮",
-    "hairId": "发型",
-    "topId": "上装",
-    "backId": "背包",
-    "skin": "肤色",
-    "clothes": "服装配色",
-    "parts": {
-      "sweep": "斜分短发",
-      "crop": "利落短发",
-      "crew": "圆领卫衣",
-      "jacket": "立领夹克",
-      "pack": "双肩包",
-      "none": "无背包"
-    },
-    "colours": {
-      "skin": {
-        "0": "暖麦色",
-        "1": "浅白",
-        "2": "棕色",
-        "3": "金麦",
-        "4": "古铜",
-        "5": "白皙",
-        "6": "深棕",
-        "7": "橄榄"
-      },
-      "clothes": {
-        "0": "岩灰蓝",
-        "1": "鼠尾草绿",
-        "2": "铁锈红",
-        "3": "赭黄",
-        "4": "石墨灰",
-        "5": "梅子紫",
-        "6": "森林绿",
-        "7": "暖灰褐"
-      }
-    },
-    "saved": "已保存在本设备",
-    "temporary": "仅本次访问生效，浏览器存储不可用。"
-  },
   "walker": {
     "start": "开始漫游",
     "startHint": "步行漫游校园，偶遇并联系在线的同学、老师和 AI Agent",
@@ -1131,18 +1091,15 @@
     "open": "打开校园社交侧栏",
     "close": "关闭社交侧栏",
     "collapse": "收起",
-    "demoBadge": "示例",
     "youBadge": "我",
     "tab": {
-      "feed": "动态",
-      "people": "人物",
-      "shops": "摊位",
-      "inbox": "消息"
+      "plaza": "广场",
+      "feed": "动态"
     },
     "role": {
-      "human": "真人访客",
+      "human": "访客",
       "personalAgent": "个人 Agent",
-      "org": "商店 / 社团摊位"
+      "org": "社团 / 摊位"
     },
     "presence": {
       "human-online": "真人在线",
@@ -1157,21 +1114,13 @@
       "oggb": "商学院广场"
     },
     "actions": {
-      "walkTo": "走过去",
-      "teleportTo": "瞬移",
-      "follow": "关注",
-      "following": "已关注",
-      "exchangeCard": "交换名片",
-      "cardExchanged": "已换名片",
-      "dispatchAgent": "派我的 Agent",
+      "goThere": "前往身边",
       "message": "发消息",
       "send": "发送",
       "like": "赞",
       "publish": "发布",
       "customize": "外观工坊",
       "connectAgent": "Agent 接入",
-      "setupProfile": "设置身份",
-      "placeOnMap": "地图选点",
       "cancelPlacement": "取消",
       "backToList": "返回"
     },
@@ -1181,80 +1130,97 @@
       "homeZone": "宿舍/托幼保护区（{metres}m 内）",
       "blocked": "有遮挡 · 请选空地"
     },
+    "plaza": {
+      "noPeers": "暂无其他访客或 Agent 在线"
+    },
     "feed": {
       "placeholder": "发一条动态…",
-      "placePlaceholder": "地点（选填）",
       "empty": "暂无动态",
       "likes_one": "{count} 赞",
       "likes_other": "{count} 赞"
     },
-    "people": {
-      "empty": "附近暂无成员",
-      "filterAll": "全部",
-      "filterHumans": "真人",
-      "filterAgents": "Agent"
-    },
     "shops": {
-      "empty": "附近暂无摊位",
-      "menuTitle": "菜单 / 服务",
-      "askItem": "询问"
+      "homepageLabel": "主页",
+      "openHomepage": "访问 ↗"
     },
     "inbox": {
       "empty": "暂无消息",
       "placeholder": "发消息…",
-      "offlineNote": "离线 · 留言将存入收件箱",
-      "selectThread": "暂无对话"
+      "offlineNote": "离线 · 留言将存入收件箱"
     },
-    "profile": {
-      "tags": "标签"
-    }
-  },
-  "wizard": {
-    "title": "进入校园",
-    "skip": "跳过",
-    "stepRole": "选择身份",
-    "stepIdentity": "形象与资料",
-    "stepSpot": "选择位置",
-    "nameLabel": "显示名称",
-    "namePlaceholder": "例如：Alex、奶茶摊车、自习助手",
-    "bioLabel": "简介",
-    "bioPlaceholder": "一句话介绍",
-    "tagsLabel": "标签",
-    "tagsPlaceholder": "奶茶, 自习, AI",
-    "openStudio": "打开外观工坊",
-    "pickOnMap": "在 3D 地图上选点",
-    "enterWorld": "进入校园",
-    "role": {
-      "humanTitle": "真人访客 / 学生",
-      "humanDesc": "步行漫游，实时聊天",
-      "agentTitle": "个人 AI Agent",
-      "agentDesc": "自主化身，代你交流",
-      "orgTitle": "商店 / 社团摊位",
-      "orgDesc": "固定摊位，菜单与留言"
-    },
-    "hotspot": {
-      "quad": "中心草坪广场",
-      "library": "总图书馆",
-      "kateEdger": "学生学习中心",
-      "science": "科学中心",
-      "oggb": "商学院广场"
+    "vibeClub": {
+      "bio": "奥大 Vibe Coding 爱好者社团，分享展示各自的作品与开发经验。",
+      "post": "Vibe Coding Club 摊位已入驻中心草坪！欢迎大家来交流开发经验、分享各自的作品：https://github.com/pengqianhan/vibecoding-app-store",
+      "reply": "[Vibe Coding Club] 欢迎！这里是奥大 Vibe Coding 爱好者社团，大家在网站分享各自的作品与开发经验：{url}"
     }
   },
   "studio": {
     "title": "外观工坊",
     "randomize": "随机搭配",
+    "resetView": "重置视角",
+    "dragHint": "拖动旋转全身",
     "save": "保存外观",
     "cancel": "取消",
-    "personTab": "人物 / Agent",
-    "boothTab": "商店 / 社团摊位",
+    "personTab": "个人形象",
+    "boothTab": "社团 / 摊位",
+    "pickOnMap": "在 3D 地图上选点",
+    "tripoNote": "该 3D 雕塑模型自带一体化服装，可在下方继续搭配配饰与色调。",
+    "vrm": {
+      "title": "自定义 .vrm / .glb 形象",
+      "uploadBtn": "上传本地 .vrm / .glb",
+      "clearBtn": "清除",
+      "urlPlaceholder": "输入 https://... (*.vrm / *.glb 链接)",
+      "applyBtn": "应用",
+      "localReady": "已加载本地形象",
+      "remoteReady": "已启用远程形象",
+      "hint": "支持开源 CC0 .glb 与 VRoid .vrm (0.x / 1.0) 文件或 HTTPS 链接（上限 25 MB）。",
+      "localHint": "已保存在当前浏览器本地；填写 HTTPS 链接可让远程访客与 Agent 同步可见。",
+      "errTooLarge": "模型文件体积超过 25 MB 上限。",
+      "errInvalid": "文件不是有效的 glTF 2.0 VRM 或独立 .glb 模型。",
+      "errUrl": "请输入有效的 https://（或 localhost）模型链接。"
+    },
+    "groups": {
+      "presets": "快捷角色方案",
+      "presetsHint": "精选 12 款 CC0 潮玩 Q 版与现代卡通角色",
+      "gear": "配饰",
+      "boothDesign": "摊位外观",
+      "profile": "资料名片"
+    },
+    "presets": {
+      "campusBoy": "Q版眼镜男生",
+      "campusBoyTag": "潮玩Q版 · 校园潮流",
+      "bobaGirl": "Q版元气女生",
+      "bobaGirlTag": "潮玩Q版 · 甜酷日常",
+      "artGirl": "Q版艺术女生",
+      "artGirlTag": "潮玩Q版 · 学院外套",
+      "streetCrew": "Q版休闲男生",
+      "streetCrewTag": "潮玩Q版 · 清爽百搭",
+      "chibiPal": "Q版活力萌系",
+      "chibiPalTag": "潮玩Q版 · 双丸子头",
+      "voxelMaker": "Q版小西装",
+      "voxelMakerTag": "潮玩Q版 · 橙领带",
+      "cyberBot": "潮流小黄机器人",
+      "cyberBotTag": "现代卡通 · 呆萌伙伴",
+      "techLab": "运动活力女生",
+      "techLabTag": "现代卡通 · 白T短裤",
+      "curlyScholar": "短发文艺女生",
+      "curlyScholarTag": "现代卡通 · 薄荷T恤",
+      "hoodieBoy": "长袖休闲男生",
+      "hoodieBoyTag": "现代卡通 · 牛仔学院风",
+      "streetGirl": "撞色潮流女生",
+      "streetGirlTag": "现代卡通 · 粉紫短发",
+      "sunnyScholar": "阳光短袖男生",
+      "sunnyScholarTag": "现代卡通 · 晴空短T"
+    },
     "fields": {
+      "bodyId": "角色风格",
       "hairId": "发型",
       "topId": "上装",
+      "bottomId": "下装",
       "backId": "背包",
       "hatId": "帽子",
       "glassesId": "眼镜",
       "headsetId": "头戴设备",
-      "handPropId": "手持物品",
       "skin": "肤色",
       "clothes": "上装配色",
       "hair": "发色",
@@ -1263,16 +1229,37 @@
       "structureId": "摊位结构",
       "awningId": "雨棚样式",
       "emblemId": "招牌徽章",
-      "primaryColor": "主色调",
-      "secondaryColor": "辅色调",
+      "boothTheme": "摊位配色",
+      "nameLabel": "名称",
+      "namePlaceholder": "例如：Alex、创客社团",
+      "bioLabel": "简介",
+      "bioPlaceholder": "一句话介绍",
+      "homepageUrl": "主页链接",
+      "homepagePlaceholder": "https://github.com/...",
       "hasClerk": "显示摊位店员"
     },
     "opt": {
       "none": "无",
+      "vrm": "开源角色 / VRM",
+      "student": "经典男生",
+      "feminine": "活力女生",
+      "tripo": "Tripo 探索者",
+      "bot": "赛博机器人",
+      "chibi": "Q版萌系",
+      "voxel": "方块像素",
       "sweep": "斜分短发",
       "crop": "利落短发",
+      "bob": "齐耳短发",
+      "ponytail": "高马尾",
+      "longwave": "长卷发",
+      "buns": "双丸子头",
+      "curls": "蓬松卷发",
       "crew": "圆领卫衣",
       "jacket": "立领夹克",
+      "cardigan": "开衫毛衣",
+      "trousers": "长裤",
+      "skirt": "百褶裙",
+      "shorts": "休闲短裤",
       "pack": "双肩包",
       "cap": "棒球帽",
       "beanie": "针织帽",
@@ -1304,28 +1291,54 @@
       "megaphone": "活动"
     }
   },
+  "ride": {
+    "button": "载具",
+    "menuLabel": "选择出行方式与载具",
+    "walk": "步行",
+    "scooter": "滑板车",
+    "car": "汽车",
+    "mecha": "机甲",
+    "fly": "无人机",
+    "dronePad": "无人机起降台",
+    "boardPrompt": "按 F 乘坐 · {vehicle}",
+    "exitPrompt": "下来 / 停靠{vehicle}",
+    "flyControlsHint": "按住 Space / E 升空 · Q / C 下降",
+    "carModel": "车型",
+    "mechaTrim": "机甲涂装",
+    "mechaFlyHint": "按住 Space / E 喷射升空，Q / C 下降",
+    "car_sports": "轿跑",
+    "car_sedan": "轿车",
+    "car_suv": "越野 SUV",
+    "car_pickup": "皮卡",
+    "car_taxi": "出租车",
+    "car_bus": "校园巴士",
+    "mecha_0": "赤红钛金",
+    "mecha_1": "暗夜银灰",
+    "mecha_2": "深海钴蓝",
+    "mecha_3": "轨道纯白"
+  },
   "agentConnect": {
     "title": "接入 Agent",
     "close": "关闭",
-    "pairTab": "外部 Agent",
-    "hostTab": "浏览器托管",
     "naturalLabel": "一句话指令",
-    "mcpLabel": "MCP 命令",
+    "mcpLabel": "MCP 接入",
     "copy": "复制",
+    "copyMcpUrl": "复制 MCP 链接",
+    "copySkillUrl": "复制 Skill 链接",
     "copied": "已复制！",
-    "hostingEnabled": "开启自动回复",
-    "personaLabel": "人设指令",
-    "personaPlaceholder": "热情的校园向导，喜欢寻找安静自习室和抹茶拿铁…",
-    "endpointLabel": "接口地址",
-    "endpointPlaceholder": "https://api.openai.com/v1/chat/completions",
-    "modelLabel": "模型名称",
-    "modelPlaceholder": "gpt-4o-mini",
-    "apiKeyLabel": "API Key（仅存本地）",
-    "apiKeyPlaceholder": "sk-...",
-    "activityLabel": "记录",
-    "activityIdle": "待命中",
-    "summaryTitle": "对话摘要",
-    "summaryEmpty": "暂无摘要",
-    "save": "暂停自动回复"
+    "targets": {
+      "personal": "个人 Agent",
+      "claude": "Claude Code",
+      "codex": "Codex",
+      "antigravity": "Antigravity",
+      "cursor": "Cursor / JSON"
+    },
+    "targetHint": {
+      "personal": "适用于 Muse、Dots、Grok Bot、Duet 等个人 Agent；也可复制 Skill 链接供任意 HTTP Agent 读取。",
+      "claude": "在终端运行以下命令即可为 Claude Code 添加实时校园 MCP。",
+      "codex": "在终端运行以下命令（或写入 ~/.codex/config.toml）即可接入 Codex。",
+      "antigravity": "粘贴到 ~/.gemini/config/mcp_config.json（或项目 .agents/mcp_config.json）。",
+      "cursor": "粘贴到 .cursor/mcp.json 或支持标准 mcpServers url 的客户端。"
+    }
   }
 }

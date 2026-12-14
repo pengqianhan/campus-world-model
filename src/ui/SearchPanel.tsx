@@ -1,6 +1,7 @@
 // Search drawer: rooms, buildings, courses, subjects and campuses.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AppData } from "../app/data.ts";
+import { gameOn } from "../app/gameState.ts";
 import { pick, t, tn } from "../app/i18n.ts";
 import { browseBuildings, runSearch, type SearchItem } from "../app/searchIndex.ts";
 import {
@@ -18,6 +19,7 @@ import {
   selRoom,
   shown,
 } from "../app/state.ts";
+import { walkToFromSearch, walkerOn } from "../app/walker.ts";
 import { representativeTeachingDate } from "../shared/calendar.ts";
 import { runsOnDate } from "../shared/schedule.ts";
 import { addDays, mondayOf } from "../shared/time.ts";
@@ -28,6 +30,37 @@ import { Icon, IconButton, buildingCode, buildingTitle, noIndoor, campusName, co
 let lastQuery = "";
 
 function choose(item: SearchItem): void {
+  if (walkerOn.value && !gameOn.value) {
+    switch (item.type) {
+      case "building":
+        if (!item.building.offMap) {
+          panel.value = "none";
+          walkToFromSearch(item.building.id, item.building.center);
+          return;
+        }
+        break;
+      case "room": {
+        const b = data.value?.buildingById.get(item.room.b);
+        if (b && !b.offMap) {
+          panel.value = "none";
+          walkToFromSearch(item.room.code, b.center);
+          return;
+        }
+        break;
+      }
+      case "marker": {
+        const b = data.value?.buildingById.get(item.marker.building);
+        if (b && !b.offMap) {
+          panel.value = "none";
+          walkToFromSearch(item.marker.code, b.center);
+          return;
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
   switch (item.type) {
     case "building":
       openBuilding(item.building.id);

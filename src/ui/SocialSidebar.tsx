@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { t, tn } from "../app/i18n.ts";
 import {
+  VIBE_CODING_CLUB_ID,
+  connectModalOpen,
   myIdentity,
   publishPost,
   selectEntity,
   selectedEntityId,
+  selfEntityId,
   sidebarOpen,
   socialEntities,
   socialPosts,
@@ -18,7 +21,7 @@ import type { SocialEntity } from "../shared/social.ts";
 import { EntityCard, roleBadgeClass, roleTranslationKey } from "./EntityCard.tsx";
 import { Icon } from "./common.tsx";
 
-const TABS = ["feed", "people", "shops", "inbox"] as const;
+const TABS = ["plaza", "feed"] as const;
 
 function presenceDotClass(entity: SocialEntity): string {
   if (entity.presence === "human-online") return "soc-presence-dot is-human-online";
@@ -52,8 +55,6 @@ export function useCompactSocialBar(): boolean {
 export function SocialSidebar() {
   const compact = useCompactSocialBar();
   const [postText, setPostText] = useState("");
-  const [placeText, setPlaceText] = useState("");
-  const [peopleFilter, setPeopleFilter] = useState<"all" | "human" | "agent">("all");
   const asideRef = useRef<HTMLElement>(null);
   const dragRef = useRef<{ id: number; startY: number; startAt: number; dy: number } | null>(null);
   const dismissTimerRef = useRef<number>(0);
@@ -159,23 +160,20 @@ export function SocialSidebar() {
     );
   }
 
-  const allPeople = entities.filter((e) => e.role !== "org");
-  const people = allPeople.filter((e) => {
-    if (peopleFilter === "human") return e.role === "human";
-    if (peopleFilter === "agent") return e.role === "personal-agent";
-    return true;
-  });
-  const shops = entities.filter((e) => e.role === "org");
+  const booths = entities.filter((e) => e.role === "org");
+  const people = entities.filter((e) => e.role !== "org");
+  const selfId = selfEntityId.value;
+  const hasRemotePeers =
+    people.some((e) => e.id !== selfId) ||
+    booths.some((e) => e.id !== VIBE_CODING_CLUB_ID && e.id !== selfId);
   const threads = socialThreads.value;
-  const inboxEntities = entities.filter((e) => (threads[e.id]?.length ?? 0) > 0);
 
   const handlePost = (e: Event) => {
     e.preventDefault();
     const text = postText.trim();
     if (!text) return;
-    publishPost(text, placeText.trim() || undefined);
+    publishPost(text);
     setPostText("");
-    setPlaceText("");
   };
 
   return (
@@ -251,6 +249,102 @@ export function SocialSidebar() {
           </nav>
 
           <div class="social-body">
+            {tab === "plaza" && (
+              <>
+                {booths.map((shop) => {
+                  const list = threads[shop.id] ?? [];
+                  const last = list[list.length - 1];
+                  const subtitle = last?.text || shop.bio;
+                  return (
+                    <div
+                      key={shop.id}
+                      role="button"
+                      tabIndex={0}
+                      class="social-list-card"
+                      onClick={() => selectEntity(shop.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          selectEntity(shop.id);
+                        }
+                      }}
+                    >
+                      <div class="social-card-top">
+                        <div class="social-card-author">
+                          <span class="social-shop-icon" aria-hidden="true">
+                            <Icon name="store" size={14} />
+                          </span>
+                          <span class="social-card-name" title={shop.name}>{shop.name}</span>
+                        </div>
+                        <div class="entity-hero-badges">
+                          {list.length > 0 && <span class="soc-badge social-inbox-count">{list.length}</span>}
+                          {shop.id === selfId && <span class="soc-badge">{t("social.youBadge")}</span>}
+                          <span class={roleBadgeClass(shop.role)}>{t(roleTranslationKey(shop.role))}</span>
+                        </div>
+                      </div>
+                      {subtitle && <p class="social-card-bio">{subtitle}</p>}
+                      {shop.url && (
+                        <div class="social-shop-link-row">
+                          <a
+                            class="social-shop-link"
+                            href={shop.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            data-testid="shop-list-homepage-link"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <span class="social-shop-link-text">{shop.url.replace(/^https?:\/\//i, "")}</span>
+                            <Icon name="arrow" size={12} />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {people.map((person) => {
+                  const list = threads[person.id] ?? [];
+                  const last = list[list.length - 1];
+                  const subtitle = last?.text || person.bio;
+                  return (
+                    <button
+                      key={person.id}
+                      type="button"
+                      class="social-list-card"
+                      onClick={() => selectEntity(person.id)}
+                    >
+                      <div class="social-card-top">
+                        <div class="social-card-author">
+                          <span class={presenceDotClass(person)} />
+                          <span class="social-card-name" title={person.name}>{person.name}</span>
+                        </div>
+                        <div class="entity-hero-badges">
+                          {list.length > 0 && <span class="soc-badge social-inbox-count">{list.length}</span>}
+                          {person.id === selfId && <span class="soc-badge">{t("social.youBadge")}</span>}
+                          <span class={roleBadgeClass(person.role)}>{t(roleTranslationKey(person.role))}</span>
+                        </div>
+                      </div>
+                      {subtitle && <p class="social-card-bio">{subtitle}</p>}
+                    </button>
+                  );
+                })}
+
+                {!hasRemotePeers && (
+                  <div class="social-connect-card">
+                    <p class="social-card-bio">{t("social.plaza.noPeers")}</p>
+                    <button
+                      type="button"
+                      class="soc-btn soc-btn-sm soc-btn-teal"
+                      onClick={() => (connectModalOpen.value = true)}
+                    >
+                      <Icon name="bot" size={14} />
+                      <span>{t("agentConnect.title")}</span>
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+
             {tab === "feed" && (
               <>
                 <form class="social-composer" onSubmit={handlePost}>
@@ -262,13 +356,6 @@ export function SocialSidebar() {
                     value={postText}
                     placeholder={t("social.feed.placeholder")}
                     onInput={(e) => setPostText(e.currentTarget.value)}
-                  />
-                  <input
-                    class="soc-input"
-                    maxLength={60}
-                    value={placeText}
-                    placeholder={t("social.feed.placePlaceholder")}
-                    onInput={(e) => setPlaceText(e.currentTarget.value)}
                   />
                   <div class="social-composer-foot">
                     {me && (
@@ -296,7 +383,6 @@ export function SocialSidebar() {
                           <span class="social-card-name" title={post.authorName}>{post.authorName}</span>
                           <span class={roleBadgeClass(post.authorRole)}>{t(roleTranslationKey(post.authorRole))}</span>
                         </button>
-                        {post.isDemo && <span class="soc-badge soc-badge-demo">{t("social.demoBadge")}</span>}
                       </div>
                       <p class="social-post-text">{post.text}</p>
                       <div class="social-post-meta">
@@ -319,129 +405,6 @@ export function SocialSidebar() {
                 )}
               </>
             )}
-
-            {tab === "people" && (
-              <>
-                <div class="chip-picker">
-                  <button
-                    type="button"
-                    class={`chip-option${peopleFilter === "all" ? " is-active" : ""}`}
-                    onClick={() => setPeopleFilter("all")}
-                  >
-                    {t("social.people.filterAll")}
-                  </button>
-                  <button
-                    type="button"
-                    class={`chip-option${peopleFilter === "human" ? " is-active" : ""}`}
-                    onClick={() => setPeopleFilter("human")}
-                  >
-                    {t("social.people.filterHumans")}
-                  </button>
-                  <button
-                    type="button"
-                    class={`chip-option${peopleFilter === "agent" ? " is-active" : ""}`}
-                    onClick={() => setPeopleFilter("agent")}
-                  >
-                    {t("social.people.filterAgents")}
-                  </button>
-                </div>
-
-                {people.length === 0 ? (
-                  <p class="social-empty">{t("social.people.empty")}</p>
-                ) : (
-                  people.map((person) => (
-                    <button
-                      key={person.id}
-                      type="button"
-                      class="social-list-card"
-                      onClick={() => selectEntity(person.id)}
-                    >
-                      <div class="social-card-top">
-                        <div class="social-card-author">
-                          <span class={presenceDotClass(person)} />
-                          <span class="social-card-name" title={person.name}>{person.name}</span>
-                        </div>
-                        <div class="entity-hero-badges">
-                          <span class={roleBadgeClass(person.role)}>{t(roleTranslationKey(person.role))}</span>
-                          {person.isDemo && <span class="soc-badge soc-badge-demo">{t("social.demoBadge")}</span>}
-                        </div>
-                      </div>
-                      {person.bio && <p class="social-card-bio">{person.bio}</p>}
-                      {person.tags.length > 0 && (
-                        <div class="social-tag-row">
-                          {person.tags.map((tag) => (
-                            <span key={tag} class="social-tag">
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </button>
-                  ))
-                )}
-              </>
-            )}
-
-            {tab === "shops" &&
-              (shops.length === 0 ? (
-                <p class="social-empty">{t("social.shops.empty")}</p>
-              ) : (
-                shops.map((shop) => (
-                  <button
-                    key={shop.id}
-                    type="button"
-                    class="social-list-card"
-                    onClick={() => selectEntity(shop.id)}
-                  >
-                    <div class="social-card-top">
-                      <div class="social-card-author">
-                        <span class="social-shop-icon" aria-hidden="true">
-                          <Icon name="store" size={14} />
-                        </span>
-                        <span class="social-card-name" title={shop.name}>{shop.name}</span>
-                      </div>
-                      <div class="entity-hero-badges">
-                        <span class={roleBadgeClass(shop.role)}>{t(roleTranslationKey(shop.role))}</span>
-                        {shop.isDemo && <span class="soc-badge soc-badge-demo">{t("social.demoBadge")}</span>}
-                      </div>
-                    </div>
-                    {shop.bio && <p class="social-card-bio">{shop.bio}</p>}
-                    {shop.tags.length > 0 && (
-                      <div class="social-tag-row">
-                        {shop.tags.map((tag) => (
-                          <span key={tag} class="social-tag">
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </button>
-                ))
-              ))}
-
-            {tab === "inbox" &&
-              (inboxEntities.length === 0 ? (
-                <p class="social-empty">{t("social.inbox.selectThread")}</p>
-              ) : (
-                inboxEntities.map((entity) => {
-                  const list = threads[entity.id] ?? [];
-                  const last = list[list.length - 1];
-                  return (
-                    <button
-                      key={entity.id}
-                      type="button"
-                      class="social-list-card"
-                      onClick={() => selectEntity(entity.id)}
-                    >
-                      <div class="social-card-top">
-                        <span class="social-card-name" title={entity.name}>{entity.name}</span>
-                        <span class="soc-badge social-inbox-count">{list.length}</span>
-                      </div>
-                      {last && <p class="social-card-bio">{last.text}</p>}
-                    </button>
-                  );
-                })
-              ))}
           </div>
         </>
       )}

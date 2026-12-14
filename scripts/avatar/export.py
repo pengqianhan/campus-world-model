@@ -77,27 +77,32 @@ for obj in sorted((o for o in bpy.context.scene.objects if o.get('avatar_part'))
     normal_matrix = transform.to_3x3().inverted().transposed()
     positions, normals, joints, weights, uv, indices = [], [], [], [], [], []
     textured = 'palette_slot' in obj
-    palette = slots.index(obj.get('palette_slot') or mesh.materials[0].name)
+    default_palette = slots.index(obj.get('palette_slot') or mesh.materials[0].name)
     vertices = {}
     palette_uv = []
     for tri in mesh.loop_triangles:
+        if textured or not mesh.materials:
+            tri_palette = default_palette
+        else:
+            mat = mesh.materials[tri.material_index]
+            tri_palette = slots.index(mat.name) if mat and mat.name in slots else default_palette
         for loop_index in tri.loops:
             vertex = mesh.loops[loop_index].vertex_index
             if textured:
                 u, v = mesh.uv_layers.active.data[loop_index].uv
                 coords = (u, 1 - v)
             else:
-                coords = ((palette + .5) / len(slots), .96875)
-            key = (vertex, coords)
+                coords = ((tri_palette + .5) / len(slots), .96875)
+            key = (vertex, coords, tri_palette)
             indices.append((vertices.setdefault(key, len(vertices)),))
-    for vertex, coords in vertices:
+    for vertex, coords, tri_palette in vertices:
         v = mesh.vertices[vertex]
         p = transform @ v.co
         n = (normal_matrix @ v.normal).normalized()
         positions.append((p.x, p.z, -p.y))
         normals.append((n.x, n.z, -n.y))
         uv.append(coords)
-        palette_uv.append(((palette + .5) / len(slots), .5))
+        palette_uv.append(((tri_palette + .5) / len(slots), .5))
         groups = sorted(((bones.index(obj.vertex_groups[g.group].name), g.weight)
                          for g in v.groups if g.weight > 0), key=lambda it:-it[1])[:4]
         if not groups:

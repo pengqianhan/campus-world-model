@@ -16,7 +16,7 @@ export interface BoothPalette {
   trim: string;
 }
 
-/** 12 realistic non-university palettes: 8 students, 1 barista, 1 food-vendor, 2 Campus Security. */
+/** 16 non-university palettes: 8 students, 1 barista, 1 food-vendor, 2 Campus Security, 4 fashion/pastel styles. */
 export const HUMAN_PALETTES: readonly HumanPalette[] = [
   { skin: "#ca9a71", hair: "#382d2b", brows: "#5c402c", top: "#52647f", bottom: "#756c62", shoes: "#37383b", sole: "#dad5ca", pack: "#445e56" },
   { skin: "#e0b38d", hair: "#5a3d28", brows: "#6b4b34", top: "#6b705c", bottom: "#2b2f36", shoes: "#d2cec4", sole: "#f0ede6", pack: "#3d4c41" },
@@ -33,6 +33,11 @@ export const HUMAN_PALETTES: readonly HumanPalette[] = [
   // 10-11: Campus Security dark-navy uniform
   { skin: "#c89062", hair: "#241b15", brows: "#3d2e24", top: "#1a2538", bottom: "#141c29", shoes: "#16181c", sole: "#2a2e35", pack: "#1a2538" },
   { skin: "#915d3e", hair: "#181311", brows: "#221b18", top: "#1a2538", bottom: "#141c29", shoes: "#16181c", sole: "#2a2e35", pack: "#1a2538" },
+  // 12-15: Vibrant fashion & pastel palettes
+  { skin: "#e2b698", hair: "#d8ae5e", brows: "#9c7b3e", top: "#e06c88", bottom: "#2c3242", shoes: "#f3eee8", sole: "#dad5ca", pack: "#e8b89a" },
+  { skin: "#d9b092", hair: "#c2c8da", brows: "#7b8094", top: "#7c5cc4", bottom: "#252636", shoes: "#ecebf2", sole: "#d8d8e4", pack: "#b494e8" },
+  { skin: "#ca936c", hair: "#5c3928", brows: "#462b1e", top: "#38a895", bottom: "#27313d", shoes: "#f1efe9", sole: "#d5e8e2", pack: "#5ed4c6" },
+  { skin: "#edd0b6", hair: "#a2462d", brows: "#7a3421", top: "#e3c384", bottom: "#38323e", shoes: "#3b3540", sole: "#efe8dc", pack: "#f0a858" },
 ];
 
 /** 12 neutral, vibrant non-university storefront/booth palettes. */
@@ -51,11 +56,37 @@ export const BOOTH_PALETTES: readonly BoothPalette[] = [
   { id: "slate", primary: "#e5e9ee", secondary: "#495a6b", trim: "#242f3a" },
 ];
 
+export const VRM_IDS = [
+  "vrm-1",
+  "vrm-2",
+  "vrm-3",
+  "vrm-4",
+  "vrm-5",
+  "vrm-6",
+  "vrm-7",
+  "vrm-8",
+  "vrm-9",
+  "vrm-10",
+  "vrm-11",
+  "vrm-12",
+] as const;
+export type VrmId = (typeof VRM_IDS)[number];
+
+/** URI marker referencing a user-uploaded .vrm binary stored locally in IndexedDB. */
+export const LOCAL_VRM_URI = "idb://custom-avatar" as const;
+
+/** Body styles selectable by visitors and Personal Agents in Appearance Studio (12 curated CC0 rigs + custom VRM/GLB). */
+export const STUDIO_BODY_IDS = ["vrm"] as const;
+export type StudioBodyId = (typeof STUDIO_BODY_IDS)[number];
+
+/** Eight distinct accessory colour palette indices (excludes duplicate skin/uniform swatches). */
+export const STUDIO_ACCENT_INDICES = [0, 3, 6, 12, 13, 14, 15, 2] as const;
+
 export const catalogue = {
-  bodyId: ["student"],
-  hairId: ["sweep", "crop"],
-  topId: ["crew", "jacket"],
-  bottomId: ["trousers"],
+  bodyId: ["vrm", "student", "feminine", "tripo", "bot", "chibi", "voxel"],
+  hairId: ["sweep", "crop", "bob", "ponytail", "longwave", "buns", "curls"],
+  topId: ["crew", "jacket", "cardigan"],
+  bottomId: ["trousers", "skirt", "shorts"],
   shoesId: ["sneakers"],
   backId: ["pack", ""],
 } as const;
@@ -111,6 +142,8 @@ export interface AppearancePalette {
 export type Appearance = { [K in keyof typeof catalogue]: (typeof catalogue)[K][number] } & {
   version: 1;
   palette: AppearancePalette;
+  vrmId?: VrmId;
+  vrmUrl?: string;
   hatId?: HatId;
   glassesId?: GlassesId;
   headsetId?: HeadsetId;
@@ -129,6 +162,195 @@ export const defaultAppearance: Appearance = {
   backId: "pack",
   palette: { skin: 0, clothes: 0 },
 };
+
+export interface CharacterPreset {
+  id: string;
+  appearance: Appearance;
+}
+
+/** 12 curated CC0 starter characters: 6 Kenney chibi figurines + 6 Quaternius modern cartoon characters. */
+export const CHARACTER_PRESETS: readonly CharacterPreset[] = [
+  {
+    id: "campusBoy",
+    appearance: {
+      version: 1,
+      bodyId: "vrm",
+      vrmId: "vrm-1",
+      hairId: "sweep",
+      topId: "crew",
+      bottomId: "trousers",
+      shoesId: "sneakers",
+      backId: "",
+      palette: { skin: 1, clothes: 0, hair: 1, bottom: 2, accent: 0 },
+      entityKind: "person",
+    },
+  },
+  {
+    id: "bobaGirl",
+    appearance: {
+      version: 1,
+      bodyId: "vrm",
+      vrmId: "vrm-2",
+      hairId: "ponytail",
+      topId: "jacket",
+      bottomId: "skirt",
+      shoesId: "sneakers",
+      backId: "",
+      palette: { skin: 5, clothes: 12, hair: 3, bottom: 5, accent: 12 },
+      entityKind: "person",
+    },
+  },
+  {
+    id: "artGirl",
+    appearance: {
+      version: 1,
+      bodyId: "vrm",
+      vrmId: "vrm-3",
+      hairId: "longwave",
+      topId: "cardigan",
+      bottomId: "skirt",
+      shoesId: "sneakers",
+      backId: "",
+      palette: { skin: 2, clothes: 15, hair: 5, bottom: 3, accent: 15 },
+      entityKind: "person",
+    },
+  },
+  {
+    id: "streetCrew",
+    appearance: {
+      version: 1,
+      bodyId: "vrm",
+      vrmId: "vrm-4",
+      hairId: "bob",
+      topId: "jacket",
+      bottomId: "shorts",
+      shoesId: "sneakers",
+      backId: "",
+      palette: { skin: 3, clothes: 13, hair: 0, bottom: 1, accent: 14 },
+      entityKind: "person",
+    },
+  },
+  {
+    id: "chibiPal",
+    appearance: {
+      version: 1,
+      bodyId: "vrm",
+      vrmId: "vrm-5",
+      hairId: "buns",
+      topId: "cardigan",
+      bottomId: "skirt",
+      shoesId: "sneakers",
+      backId: "",
+      palette: { skin: 0, clothes: 12, hair: 6, bottom: 13, accent: 12 },
+      entityKind: "person",
+    },
+  },
+  {
+    id: "voxelMaker",
+    appearance: {
+      version: 1,
+      bodyId: "vrm",
+      vrmId: "vrm-6",
+      hairId: "curls",
+      topId: "jacket",
+      bottomId: "shorts",
+      shoesId: "sneakers",
+      backId: "",
+      palette: { skin: 2, clothes: 14, hair: 4, bottom: 0, accent: 15 },
+      entityKind: "person",
+    },
+  },
+  {
+    id: "cyberBot",
+    appearance: {
+      version: 1,
+      bodyId: "vrm",
+      vrmId: "vrm-7",
+      hairId: "crop",
+      topId: "jacket",
+      bottomId: "trousers",
+      shoesId: "sneakers",
+      backId: "",
+      palette: { skin: 1, clothes: 14, hair: 1, bottom: 1, accent: 14 },
+      entityKind: "person",
+    },
+  },
+  {
+    id: "techLab",
+    appearance: {
+      version: 1,
+      bodyId: "vrm",
+      vrmId: "vrm-8",
+      hairId: "crop",
+      topId: "jacket",
+      bottomId: "trousers",
+      shoesId: "sneakers",
+      backId: "",
+      palette: { skin: 4, clothes: 4, hair: 1, bottom: 4, accent: 14 },
+      entityKind: "person",
+    },
+  },
+  {
+    id: "curlyScholar",
+    appearance: {
+      version: 1,
+      bodyId: "vrm",
+      vrmId: "vrm-9",
+      hairId: "curls",
+      topId: "cardigan",
+      bottomId: "trousers",
+      shoesId: "sneakers",
+      backId: "",
+      palette: { skin: 6, clothes: 6, hair: 2, bottom: 0, accent: 6 },
+      entityKind: "person",
+    },
+  },
+  {
+    id: "hoodieBoy",
+    appearance: {
+      version: 1,
+      bodyId: "vrm",
+      vrmId: "vrm-10",
+      hairId: "crop",
+      topId: "crew",
+      bottomId: "trousers",
+      shoesId: "sneakers",
+      backId: "",
+      palette: { skin: 1, clothes: 1, hair: 0, bottom: 3, accent: 14 },
+      entityKind: "person",
+    },
+  },
+  {
+    id: "streetGirl",
+    appearance: {
+      version: 1,
+      bodyId: "vrm",
+      vrmId: "vrm-11",
+      hairId: "sweep",
+      topId: "jacket",
+      bottomId: "trousers",
+      shoesId: "sneakers",
+      backId: "",
+      palette: { skin: 3, clothes: 5, hair: 12, bottom: 1, accent: 12 },
+      entityKind: "person",
+    },
+  },
+  {
+    id: "sunnyScholar",
+    appearance: {
+      version: 1,
+      bodyId: "vrm",
+      vrmId: "vrm-12",
+      hairId: "sweep",
+      topId: "crew",
+      bottomId: "shorts",
+      shoesId: "sneakers",
+      backId: "",
+      palette: { skin: 0, clothes: 7, hair: 1, bottom: 2, accent: 7 },
+      entityKind: "person",
+    },
+  },
+];
 
 function validColor(n: unknown, max: number, fallback = 0): number {
   return typeof n === "number" && Number.isInteger(n) && n >= 0 && n < max ? n : fallback;
@@ -153,6 +375,42 @@ export function parseBoothAppearance(input: unknown): BoothAppearance {
     secondaryColor: validColor(obj.secondaryColor, BOOTH_PALETTES.length, defaultBoothAppearance.secondaryColor),
     hasClerk: typeof obj.hasClerk === "boolean" ? obj.hasClerk : defaultBoothAppearance.hasClerk,
   };
+}
+
+const VRM_URL_CTRL_RE = /[\x00-\x1f\x7f]/;
+
+/** Validates a custom `.vrm` URL: allows `idb://custom-avatar` locally, `https://`, or loopback `http://`. */
+export function sanitizeVrmUrl(input: unknown, opts?: { allowLocalIdb?: boolean }): string | undefined {
+  if (typeof input !== "string") return undefined;
+  const trimmed = input.trim();
+  if (!trimmed || trimmed.length > 512 || VRM_URL_CTRL_RE.test(trimmed)) return undefined;
+  if (trimmed === LOCAL_VRM_URI) {
+    return opts?.allowLocalIdb === false ? undefined : LOCAL_VRM_URI;
+  }
+  try {
+    const url = new URL(trimmed);
+    if (url.username || url.password) return undefined;
+    const host = url.hostname.toLowerCase();
+    const isLoopback = host === "localhost" || host === "127.0.0.1";
+    if (url.protocol === "https:" || (url.protocol === "http:" && isLoopback)) {
+      return url.toString();
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+/** Strips browser-local `idb://custom-avatar` URIs before broadcasting appearance over Venue. */
+export function stripLocalVrmForNetwork(look: Appearance): Appearance {
+  if (!look.vrmUrl) return look;
+  const networkUrl = sanitizeVrmUrl(look.vrmUrl, { allowLocalIdb: false });
+  if (networkUrl) {
+    return networkUrl === look.vrmUrl ? look : { ...look, vrmUrl: networkUrl };
+  }
+  const rest = { ...look };
+  delete rest.vrmUrl;
+  return rest;
 }
 
 export function parseAppearance(input: unknown): Appearance {
@@ -193,6 +451,15 @@ export function parseAppearance(input: unknown): Appearance {
     palette,
   };
 
+  const vrmId = (VRM_IDS as readonly unknown[]).includes(value.vrmId) ? (value.vrmId as VrmId) : undefined;
+  if (out.bodyId === "vrm") {
+    out.vrmId = vrmId ?? "vrm-1";
+  } else if (vrmId) {
+    out.vrmId = vrmId;
+  }
+  const vrmUrl = sanitizeVrmUrl(value.vrmUrl, { allowLocalIdb: true });
+  if (vrmUrl) out.vrmUrl = vrmUrl;
+
   const hatId = opt("hatId");
   if (hatId) out.hatId = hatId;
   const glassesId = opt("glassesId");
@@ -212,12 +479,21 @@ export function parseAppearance(input: unknown): Appearance {
   return out;
 }
 
+/** Upgrades retired body styles to CC0 default and strips retired Studio hand props. */
+export function normalizeStudioAppearance(a: Appearance): Appearance {
+  const { handPropId: _retiredProp, ...rest } = a;
+  if (rest.entityKind !== "org" && !(STUDIO_BODY_IDS as readonly string[]).includes(rest.bodyId)) {
+    return { ...rest, bodyId: "vrm", vrmId: rest.vrmId ?? "vrm-1" };
+  }
+  return rest;
+}
+
 export const appearanceKey = "campus.walker.appearance";
 export function localAppearance(): Appearance {
   try {
-    return parseAppearance(JSON.parse(localStorage.getItem(appearanceKey) ?? "null"));
+    return normalizeStudioAppearance(parseAppearance(JSON.parse(localStorage.getItem(appearanceKey) ?? "null")));
   } catch {
-    return parseAppearance(null);
+    return normalizeStudioAppearance(parseAppearance(null));
   }
 }
 
@@ -241,36 +517,38 @@ function seededRand(seed: number): () => number {
   };
 }
 
-/** Generates a varied combinatorial person/agent appearance (hair, clothes, colours, accessories). */
+/** Generates a varied combinatorial person/agent appearance (12 curated CC0 characters + non-conflicting props). */
 export function randomPersonAppearance(seed = Math.floor(Math.random() * 1_000_000)): Appearance {
   const r = seededRand(seed);
   const pick = <T>(arr: readonly T[]): T => arr[Math.floor(r() * arr.length)]!;
-  const hatId = pick(accessoryCatalogue.hatId);
-  const glassesId = pick(accessoryCatalogue.glassesId);
-  const headsetId = pick(accessoryCatalogue.headsetId);
-  const handPropId = pick(accessoryCatalogue.handPropId);
+  const hatId = r() < 0.45 ? pick(accessoryCatalogue.hatId) : "";
+  const glassesId = r() < 0.45 ? pick(accessoryCatalogue.glassesId) : "";
+  const rawHeadset = r() < 0.35 ? pick(accessoryCatalogue.headsetId) : "";
+  // Avoid overlapping over-head headphones/antenna with a hat.
+  const headsetId = hatId && (rawHeadset === "headphones" || rawHeadset === "antenna") ? "" : rawHeadset;
+  const accentIdx = pick(STUDIO_ACCENT_INDICES);
 
   const out: Appearance = {
     version: 1,
-    bodyId: "student",
+    bodyId: "vrm",
+    vrmId: pick(VRM_IDS),
     hairId: pick(catalogue.hairId),
     topId: pick(catalogue.topId),
-    bottomId: "trousers",
+    bottomId: pick(catalogue.bottomId),
     shoesId: "sneakers",
-    backId: pick(catalogue.backId),
+    backId: "",
     palette: {
       skin: Math.floor(r() * 8),
-      clothes: Math.floor(r() * 10),
-      hair: Math.floor(r() * 8),
-      bottom: Math.floor(r() * 10),
-      accent: Math.floor(r() * 10),
+      clothes: Math.floor(r() * HUMAN_PALETTES.length),
+      hair: Math.floor(r() * HUMAN_PALETTES.length),
+      bottom: Math.floor(r() * HUMAN_PALETTES.length),
+      accent: accentIdx,
     },
     entityKind: "person",
   };
   if (hatId) out.hatId = hatId;
   if (glassesId) out.glassesId = glassesId;
   if (headsetId) out.headsetId = headsetId;
-  if (handPropId) out.handPropId = handPropId;
   return out;
 }
 

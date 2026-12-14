@@ -1,4 +1,4 @@
-import { parseAppearance, type Appearance } from "./appearance.ts";
+import { parseAppearance, stripLocalVrmForNetwork, type Appearance } from "./appearance.ts";
 import type { Pt } from "./geo.ts";
 
 export { parseAppearance };
@@ -438,7 +438,8 @@ export function parseClientMessage(input: unknown): ParseClientMessageResult {
           near: sanitizeTarget(obj.near),
           at,
           heading,
-          appearance: obj.appearance !== undefined ? parseAppearance(obj.appearance) : undefined,
+          appearance:
+            obj.appearance !== undefined ? stripLocalVrmForNetwork(parseAppearance(obj.appearance)) : undefined,
         },
       };
     }

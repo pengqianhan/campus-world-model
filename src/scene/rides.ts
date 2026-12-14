@@ -16,9 +16,13 @@ import {
   type Material,
 } from "three";
 
-/** How a walker gets about: on foot, on a scooter, or flying a drone in its place. */
-export type Ride = "walk" | "scooter" | "fly";
-export const RIDES: readonly Ride[] = ["walk", "scooter", "fly"];
+/** How a walker gets about: on foot, on a scooter, driving a campus car/bus, in the Exo-Suit mecha, or flying a drone in its place. */
+export type Ride = "walk" | "scooter" | "car" | "mecha" | "fly";
+export const RIDES: readonly Ride[] = ["walk", "scooter", "car", "mecha", "fly"];
+
+export const SOCIAL_CAR_KINDS = ["sports", "sedan", "suv", "pickup", "taxi", "bus"] as const;
+export type SocialCarKind = (typeof SOCIAL_CAR_KINDS)[number];
+export const MECHA_TRIM_COUNT = 4;
 
 /** Metres from the ground to the top of the scooter's deck, where the rider's feet stand. */
 export const DECK = 0.15;

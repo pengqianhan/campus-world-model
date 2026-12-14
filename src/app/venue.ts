@@ -3,7 +3,7 @@
 import { batch, computed, signal } from "@preact/signals";
 import { school } from "@school";
 import type { CampusScene } from "../scene/CampusScene.ts";
-import { localAppearance } from "../shared/appearance.ts";
+import { localAppearance, stripLocalVrmForNetwork, type Appearance } from "../shared/appearance.ts";
 import type { Pt } from "../shared/geo.ts";
 import {
   HEAR_RADIUS_M,
@@ -166,9 +166,25 @@ export const venueNearbyParticipants = computed<NearbyVenueParticipant[]>(() => 
   return out.sort((a, b) => a.distanceM - b.distanceM);
 });
 
+export interface ConnectJoinOptions {
+  at?: Pt;
+  heading?: number;
+  appearance?: Appearance;
+}
+
 let boundScene: CampusScene | undefined;
 let ws: WebSocket | null = null;
 let heartbeatTimer = 0;
+let reconnectTimer = 0;
+let reconnectAttempts = 0;
+let wantConnected = false;
+let lastConnectArgs: {
+  url: string;
+  name: string;
+  schoolId: string;
+  room: string;
+  joinOpts?: ConnectJoinOptions;
+} | null = null;
 let lastPoseSentMs = 0;
 let lastPoseAt: Pt | null = null;
 let lastPoseHeading: number | null = null;
@@ -215,6 +231,26 @@ export function mcpEndpointUrl(baseUrl: string, schoolId = school.id, room = "ma
   }
 }
 
+/** Returns the Agent Skill Markdown URL for a Venue server (`<http(s)Base>/skill.md?world=...&room=...`). */
+export function skillEndpointUrl(baseUrl: string, schoolId = school.id, room = "main"): string {
+  const trimmed = (baseUrl.trim() || DEFAULT_VENUE_URL).replace(/\/+$/, "");
+  const withScheme = /^[a-z]+:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+  const cleanWorld = normalizeVenueId(schoolId, school.id);
+  const cleanRoom = normalizeVenueId(room, "main");
+  try {
+    const parsed = new URL(withScheme);
+    if (parsed.protocol === "ws:") parsed.protocol = "http:";
+    else if (parsed.protocol === "wss:") parsed.protocol = "https:";
+    const basePath = parsed.pathname.replace(/\/+(?:ws|mcp|skill\.md)?$/i, "");
+    parsed.pathname = `${basePath}/skill.md`;
+    parsed.searchParams.set("world", cleanWorld);
+    parsed.searchParams.set("room", cleanRoom);
+    return parsed.toString();
+  } catch {
+    return `${DEFAULT_VENUE_URL}/skill.md?world=${encodeURIComponent(cleanWorld)}&room=${encodeURIComponent(cleanRoom)}`;
+  }
+}
+
 function sendRaw(msg: ClientMessage): boolean {
   if (!ws || ws.readyState !== WebSocket.OPEN) return false;
   ws.send(JSON.stringify(msg));
@@ -242,6 +278,31 @@ function clearHeartbeat(): void {
   if (heartbeatTimer) {
     window.clearInterval(heartbeatTimer);
     heartbeatTimer = 0;
+  }
+}
+
+function clearReconnectTimer(): void {
+  if (reconnectTimer) {
+    window.clearTimeout(reconnectTimer);
+    reconnectTimer = 0;
+  }
+}
+
+function closeActiveSocket(sendLeave: boolean): void {
+  const socket = ws;
+  ws = null;
+  clearHeartbeat();
+  lastPoseAt = null;
+  lastPoseHeading = null;
+  if (socket) {
+    try {
+      if (sendLeave && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: "leave" } satisfies ClientMessage));
+      }
+      socket.close();
+    } catch {
+      // Ignore close errors.
+    }
   }
 }
 
@@ -410,11 +471,13 @@ function handleServerMessage(msg: ServerMessage): void {
         kind: "system",
         text: `Connected as ${msg.self.name} (${msg.school}/${msg.room})`,
       });
-      // Immediately send live walker pose if the local walker is already active.
-      const pose = localWalkerPose();
-      if (pose) {
-        lastPoseSentMs = 0;
-        sendPose(pose.at, pose.heading);
+      // Immediately send live walker pose if the local walker is already active (except for stationary booths).
+      if (msg.self.appearance.entityKind !== "org") {
+        const pose = localWalkerPose();
+        if (pose) {
+          lastPoseSentMs = 0;
+          sendPose(pose.at, pose.heading);
+        }
       }
       break;
     }
@@ -439,8 +502,15 @@ function handleServerMessage(msg: ServerMessage): void {
 }
 
 /** Connects to a Campus Venue server via WebSocket (`campus-venue/1`). */
-export function connect(url: string, name: string, schoolId = school.id, room = "main"): void {
-  disconnect();
+export function connect(
+  url: string,
+  name: string,
+  schoolId = school.id,
+  room = "main",
+  joinOpts?: ConnectJoinOptions,
+): void {
+  clearReconnectTimer();
+  closeActiveSocket(true);
   const cleanUrl = (url.trim() || DEFAULT_VENUE_URL).replace(/\/+$/, "");
   const cleanName = sanitizeName(name, "Visitor");
   const cleanSchool = normalizeVenueId(schoolId, school.id);
@@ -453,6 +523,8 @@ export function connect(url: string, name: string, schoolId = school.id, room = 
   try {
     wsUrl = buildVenueWsUrl(cleanUrl, cleanSchool, cleanRoom);
   } catch (err) {
+    wantConnected = false;
+    lastConnectArgs = null;
     batch(() => {
       venueUrl.value = cleanUrl;
       venueName.value = cleanName;
@@ -461,6 +533,9 @@ export function connect(url: string, name: string, schoolId = school.id, room = 
     });
     return;
   }
+
+  wantConnected = true;
+  lastConnectArgs = { url: cleanUrl, name: cleanName, schoolId: cleanSchool, room: cleanRoom, joinOpts };
 
   batch(() => {
     venueUrl.value = cleanUrl;
@@ -477,15 +552,20 @@ export function connect(url: string, name: string, schoolId = school.id, room = 
 
   socket.addEventListener("open", () => {
     if (ws !== socket) return;
+    reconnectAttempts = 0;
     const pose = localWalkerPose();
+    const look = stripLocalVrmForNetwork(joinOpts?.appearance ?? localAppearance());
+    const isOrg = look.entityKind === "org";
+    const joinAt = isOrg ? joinOpts?.at : (pose?.at ?? joinOpts?.at);
+    const joinHeading = isOrg ? joinOpts?.heading : (pose?.heading ?? joinOpts?.heading);
     sendRaw({
       type: "join",
       protocol: VENUE_PROTOCOL,
       name: cleanName,
       kind: "human",
-      at: pose?.at,
-      heading: pose?.heading,
-      appearance: localAppearance(),
+      at: joinAt,
+      heading: joinHeading,
+      appearance: look,
     });
     clearHeartbeat();
     heartbeatTimer = window.setInterval(() => {
@@ -526,26 +606,24 @@ export function connect(url: string, name: string, schoolId = school.id, room = 
       venueSelf.value = null;
       venueParticipants.value = [];
     });
+    if (wantConnected && lastConnectArgs && typeof window !== "undefined" && reconnectAttempts < 8) {
+      const delayMs = Math.min(15_000, 2500 * Math.pow(2, Math.min(reconnectAttempts, 3)));
+      reconnectAttempts += 1;
+      const args = lastConnectArgs;
+      reconnectTimer = window.setTimeout(() => {
+        if (!wantConnected || ws !== null) return;
+        connect(args.url, args.name, args.schoolId, args.room, args.joinOpts);
+      }, delayMs);
+    }
   });
 }
 
 /** Cleanly disconnects from the Campus Venue server and removes remote avatars. */
 export function disconnect(): void {
-  const socket = ws;
-  ws = null;
-  clearHeartbeat();
-  lastPoseAt = null;
-  lastPoseHeading = null;
-  if (socket) {
-    try {
-      if (socket.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ type: "leave" } satisfies ClientMessage));
-      }
-      socket.close();
-    } catch {
-      // Ignore close errors.
-    }
-  }
+  wantConnected = false;
+  lastConnectArgs = null;
+  clearReconnectTimer();
+  closeActiveSocket(true);
   batch(() => {
     venueStatus.value = "disconnected";
     venueError.value = null;
@@ -603,6 +681,8 @@ export function faceVenueParticipant(at: Pt): boolean {
 /** Syncs the local player's position and heading (radians) to the Venue server, throttled to <= 10 Hz. */
 export function sendPose(at: Pt, headingRad: number): void {
   if (venueStatus.peek() !== "connected") return;
+  const me = venueSelf.peek();
+  if (me?.appearance.entityKind === "org") return;
   const now = performance.now();
   if (now - lastPoseSentMs < POSE_MIN_INTERVAL_MS) return;
 
@@ -614,7 +694,6 @@ export function sendPose(at: Pt, headingRad: number): void {
   lastPoseAt = [at[0], at[1]];
   lastPoseHeading = headingRad;
 
-  const me = venueSelf.peek();
   if (me) {
     venueSelf.value = { ...me, at: [at[0], at[1]], heading: headingRad };
   }

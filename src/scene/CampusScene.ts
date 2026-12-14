@@ -162,6 +162,8 @@ const FOLLOW_NEAR = 0.3;
 const FOLLOW: Record<Ride, { yaw: number; elevation: number; distance: number }> = {
   walk: { yaw: 0, elevation: 16, distance: 7.5 },
   scooter: { yaw: 0, elevation: 14, distance: 8.5 },
+  car: { yaw: 0, elevation: 14, distance: 9.2 },
+  mecha: { yaw: 0, elevation: 15, distance: 8.2 },
   fly: { yaw: 0, elevation: 14, distance: 5 },
 };
 /** The fight's camera: degrees it stands off the line from the foe through the walker, metres back it goes at most, and ms after a turn of the view by hand before it frames a foe not locked on to again. */
@@ -216,7 +218,7 @@ const FIGHT_WALL_RISE = 2.2;
 const FIGHT_BAND = [0.09, 0.76, 0.76] as const;
 const FIGHT_BAND_UPRIGHT = [0.25, 0.86, 0.64] as const;
 /** Degrees the view through the eyes looks down at first: the drone's camera, more. */
-const EYES_PITCH: Record<Ride, number> = { walk: -4, scooter: -4, fly: -14 };
+const EYES_PITCH: Record<Ride, number> = { walk: -4, scooter: -4, car: -3, mecha: -5, fly: -14 };
 /** Milliseconds at least between taking one landmark's roofs and the next's (roofMap). */
 const GRID_GAP = 30;
 /** Crowns of deciduous trees in April and May, in winter, and in early spring. */
@@ -666,6 +668,7 @@ export class CampusScene {
         if (Math.hypot(d.x, d.z) < 1e-4) return undefined;
         return (((Math.atan2(d.x, -d.z) * 180) / Math.PI) % 360 + 360) % 360;
       },
+      lite: () => this.basicTier,
     });
     this.scene.add(this.walkers.group);
     this.venueAvatars = new VenueAvatars({
@@ -2338,6 +2341,8 @@ export class CampusScene {
       if (!this.game?.on) this.walkers.figure(was)?.setRingVisible(true);
       const drone = this.walkers.droneOf(was);
       if (drone) drone.root.visible = true;
+      const veh = this.walkers.vehicleGroupOf(was);
+      if (veh) veh.visible = true;
     }
     const from = this.view;
     this.view = view;
@@ -2399,9 +2404,11 @@ export class CampusScene {
       this.follow = { ...this.follow, elevation: FOLLOW[pose.ride].elevation, distance: FOLLOW[pose.ride].distance };
       this.eyes = { ...this.eyes, pitch: EYES_PITCH[pose.ride] };
     }
-    // Seen through the drone's camera, the drone itself is not drawn.
+    // Seen through the drone's, vehicle's, or Exo-Suit's camera, the mount itself is not drawn.
     const drone = this.walkers.droneOf(this.viewWalker!);
     if (drone) drone.root.visible = this.view !== "eyes";
+    const veh = this.walkers.vehicleGroupOf(this.viewWalker!);
+    if (veh) veh.visible = this.view !== "eyes";
     // Walked by hand, the view comes round to the way the walker goes, as in a game, unless a
     // finger or the mouse is turning it: so that forward on the stick is forward on the screen.
     // By the clock, so that it comes round on a renderer that takes a second or more a frame too.

@@ -7,7 +7,17 @@ import { formatDate, pick, t } from "../app/i18n.ts";
 import { REPO } from "../app/links.ts";
 import { sidebarOpen, socialEntities } from "../app/social.ts";
 import { data, goHome, panel, selBuilding, shown, status, timeMode, type PanelId } from "../app/state.ts";
-import { MY_WALKER, hudHidden, setView, startLook, startWalking, stopWalking, walkerMenuOpen, walkerOn } from "../app/walker.ts";
+import {
+  MY_WALKER,
+  hudHidden,
+  run,
+  setView,
+  startLook,
+  startWalking,
+  stopWalking,
+  walkerOn,
+  wanderingNow,
+} from "../app/walker.ts";
 import { formatMinutes } from "../shared/time.ts";
 import { Icon, IconButton, noCalendar } from "./common.tsx";
 import { useCompactSocialBar } from "./SocialSidebar.tsx";
@@ -47,13 +57,15 @@ export function TopBar() {
   const compactSocial = useCompactSocialBar();
   const socialCount = socialEntities.value.length;
   const desktopWalkBar = !compactSocial && walkerOn.value && !gameOn.value && !!data.value;
+  const wandering = wanderingNow.value.has(MY_WALKER);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreWrapRef = useRef<HTMLDivElement>(null);
-  const goToOpen = walkerMenuOpen.value;
 
   useEffect(() => {
-    if (!desktopWalkBar || goToOpen) setMoreOpen(false);
-  }, [desktopWalkBar, goToOpen]);
+    if (!desktopWalkBar) {
+      setMoreOpen(false);
+    }
+  }, [desktopWalkBar]);
 
   useEffect(() => {
     if (!moreOpen) return;
@@ -121,25 +133,7 @@ export function TopBar() {
           </button>
         </div>
       )}
-      {desktopWalkBar ? (
-        <button
-          type="button"
-          class="btn hud-toolbar topbar-goto-btn"
-          id="walker-more"
-          aria-expanded={goToOpen}
-          aria-controls="walker-menu"
-          aria-label={t("walker.more")}
-          title={t("walker.more")}
-          onClick={() => {
-            setMoreOpen(false);
-            walkerMenuOpen.value = !goToOpen;
-          }}
-        >
-          <Icon name="pin" size={15} />
-          <span class="btn-text">{t("walker.goTo")}</span>
-          <Icon name="chevronDown" size={14} />
-        </button>
-      ) : (
+      {!desktopWalkBar && (
         <a class="btn square" id="repo-link" href={REPO} target="_blank" rel="noopener noreferrer" aria-label={t("about.repo")} title={t("about.repo")}>
           <Icon name="github" />
         </a>
@@ -187,7 +181,7 @@ export function TopBar() {
         </button>
       )}
       {desktopWalkBar && (
-        <div class="topbar-more-wrap" ref={moreWrapRef}>
+        <div class="topbar-more-wrap hud-toolbar" ref={moreWrapRef}>
           <button
             type="button"
             id="topbar-more"
@@ -197,16 +191,26 @@ export function TopBar() {
             aria-controls="topbar-more-menu"
             aria-label={t("nav.more")}
             title={t("nav.more")}
-            onClick={() => {
-              const next = !moreOpen;
-              if (next) walkerMenuOpen.value = false;
-              setMoreOpen(next);
-            }}
+            onClick={() => setMoreOpen(!moreOpen)}
           >
             <Icon name="more" size={18} />
           </button>
           {moreOpen && (
             <div id="topbar-more-menu" class="topbar-more-menu" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                id="walker-wander"
+                class={`topbar-more-item${wandering ? " is-active" : ""}`}
+                aria-pressed={wandering}
+                onClick={() => {
+                  void run(wandering ? "stop" : "wander", { name: MY_WALKER });
+                  setMoreOpen(false);
+                }}
+              >
+                <Icon name="walkLine" size={16} />
+                <span>{t(wandering ? "walker.wanderStop" : "walker.wander")}</span>
+              </button>
               <button
                 type="button"
                 role="menuitem"

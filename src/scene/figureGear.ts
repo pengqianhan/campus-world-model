@@ -1,4 +1,4 @@
-// Procedural, vertex-coloured modular accessories mounted to Figure bones (hats, glasses, headsets, hand props).
+// Procedural, vertex-coloured modular accessories mounted to Figure bones.
 import {
   Bone,
   BoxGeometry,
@@ -13,6 +13,7 @@ import {
   SphereGeometry,
   TorusGeometry,
   Vector3,
+  type Material,
 } from "three";
 import {
   HUMAN_PALETTES,
@@ -21,6 +22,7 @@ import {
   type HandPropId,
   type HatId,
   type HeadsetId,
+  type HumanPalette,
 } from "../shared/appearance.ts";
 import { merged, paintCorners } from "./figureBuild.ts";
 
@@ -40,15 +42,17 @@ function glowMat(): MeshBasicMaterial {
   return sharedGlowMat;
 }
 
+function paletteAt(idx: number | undefined, fallback: number): HumanPalette {
+  const valid = typeof idx === "number" && Number.isInteger(idx) && idx >= 0 && idx < HUMAN_PALETTES.length ? idx : fallback;
+  return HUMAN_PALETTES[valid] ?? HUMAN_PALETTES[0]!;
+}
+
 function accentColour(look: Appearance): string {
-  const idx = look.palette.accent ?? look.palette.clothes;
-  const pal = HUMAN_PALETTES[idx] ?? HUMAN_PALETTES[0]!;
-  return pal.pack;
+  return paletteAt(look.palette.accent, look.palette.clothes).pack;
 }
 
 function topColour(look: Appearance): string {
-  const pal = HUMAN_PALETTES[look.palette.clothes] ?? HUMAN_PALETTES[0]!;
-  return pal.top;
+  return paletteAt(look.palette.clothes, 0).top;
 }
 
 function cachedSolid(key: string, build: () => BufferGeometry[]): BufferGeometry {
@@ -106,12 +110,12 @@ function buildHatGeometry(id: Exclude<HatId, "">, accent: string, primary: strin
         ];
       }
       case "sunhat": {
-        const brim = new CylinderGeometry(0.285, 0.295, 0.014, 20);
+        const brim = new CylinderGeometry(0.222, 0.228, 0.013, 20);
         brim.translate(0, 0.225, 0.005);
-        const crown = new CylinderGeometry(0.115, 0.152, 0.105, 16);
-        crown.translate(0, 0.282, 0.005);
-        const ribbon = new CylinderGeometry(0.148, 0.155, 0.025, 16);
-        ribbon.translate(0, 0.244, 0.005);
+        const crown = new CylinderGeometry(0.118, 0.15, 0.095, 16);
+        crown.translate(0, 0.278, 0.005);
+        const ribbon = new CylinderGeometry(0.146, 0.153, 0.022, 16);
+        ribbon.translate(0, 0.242, 0.005);
         return [
           paintCorners(brim, "#dfc492"),
           paintCorners(crown, "#e5cd9f"),
@@ -359,32 +363,27 @@ function buildHandPropGeometry(id: Exclude<HandPropId, "">, accent: string): Buf
         ];
       }
       case "laptop": {
-        const base = new BoxGeometry(0.22, 0.012, 0.15);
-        base.translate(0, 0, -0.04);
-        const keys = new BoxGeometry(0.19, 0.004, 0.09);
-        keys.translate(0, 0.008, -0.03);
-        const screenBack = new BoxGeometry(0.22, 0.145, 0.01);
-        screenBack.translate(0, 0.072, 0);
-        screenBack.rotateX(-0.32);
-        screenBack.translate(0, 0.006, 0.032);
-        const display = new BoxGeometry(0.198, 0.125, 0.004);
-        display.translate(0, 0.072, -0.006);
-        display.rotateX(-0.32);
-        display.translate(0, 0.006, 0.032);
+        // Carried tucked vertically like a slim laptop/tablet sleeve alongside the right hand.
+        const body = new BoxGeometry(0.028, 0.21, 0.165);
+        body.translate(0.003, -0.025, -0.01);
+        const screenEdge = new BoxGeometry(0.018, 0.19, 0.155);
+        screenEdge.translate(0.009, -0.025, -0.01);
+        const clasp = new BoxGeometry(0.032, 0.028, 0.045);
+        clasp.translate(0.003, 0.055, -0.01);
         return [
-          paintCorners(base, "#cbd5e1"),
-          paintCorners(keys, "#334155"),
-          paintCorners(screenBack, "#94a3b8"),
-          paintCorners(display, "#7dd3fc"),
+          paintCorners(body, "#94a3b8"),
+          paintCorners(screenEdge, "#334155"),
+          paintCorners(clasp, accent),
         ];
       }
       case "book": {
-        const cover = new BoxGeometry(0.155, 0.036, 0.215);
-        cover.translate(0, 0, -0.03);
-        const pages = new BoxGeometry(0.144, 0.028, 0.206);
-        pages.translate(0.006, 0, -0.03);
-        const spine = new BoxGeometry(0.016, 0.038, 0.217);
-        spine.translate(-0.072, 0, -0.03);
+        // Held vertically under/beside the right hand (spine forward, pages facing back) so it never slices the thigh.
+        const cover = new BoxGeometry(0.036, 0.205, 0.15);
+        cover.translate(0.004, -0.028, -0.01);
+        const pages = new BoxGeometry(0.026, 0.194, 0.142);
+        pages.translate(0.004, -0.028, -0.002);
+        const spine = new BoxGeometry(0.038, 0.207, 0.018);
+        spine.translate(0.004, -0.028, -0.078);
         return [
           paintCorners(cover, accent),
           paintCorners(pages, "#f5f0e4"),
@@ -392,12 +391,12 @@ function buildHandPropGeometry(id: Exclude<HandPropId, "">, accent: string): Buf
         ];
       }
       case "clipboard": {
-        const board = new BoxGeometry(0.165, 0.01, 0.235);
-        board.translate(0, 0, -0.03);
-        const paper = new BoxGeometry(0.142, 0.005, 0.198);
-        paper.translate(0, 0.007, -0.022);
-        const clip = new BoxGeometry(0.068, 0.014, 0.026);
-        clip.translate(0, 0.01, -0.132);
+        const board = new BoxGeometry(0.014, 0.22, 0.16);
+        board.translate(0.002, -0.028, -0.01);
+        const paper = new BoxGeometry(0.008, 0.188, 0.138);
+        paper.translate(0.007, -0.032, -0.01);
+        const clip = new BoxGeometry(0.018, 0.024, 0.058);
+        clip.translate(0.005, 0.068, -0.01);
         return [
           paintCorners(board, "#8b6443"),
           paintCorners(paper, "#f8fafc"),
@@ -422,36 +421,56 @@ function getBone(bones: Map<string, Bone> | ((name: string) => Bone), name: stri
 function findBodyRoot(hips?: Bone): Object3D | undefined {
   let cur: Object3D | null | undefined = hips;
   while (cur) {
-    if (cur.name === "walker") return cur;
+    if (cur.name === "walker" || cur.name === "stylized-rig") return cur;
+    if (cur.name === "WalkerRig") return cur.parent ?? cur;
     cur = cur.parent;
   }
   return hips?.parent?.parent?.parent ?? undefined;
 }
 
 const _v = new Vector3();
+const _ws = new Vector3();
 const _m = new Matrix4();
+
+function fallbackAlignMatrix(bone: Bone): Matrix4 {
+  bone.updateMatrixWorld(true);
+  bone.getWorldScale(_v);
+  if (_v.x > 1.3 || (_v.x > 1e-4 && _v.x < 0.5)) {
+    return new Matrix4().makeScale(1 / _v.x, 1 / _v.y, 1 / _v.z);
+  }
+  return new Matrix4().identity();
+}
+
+function getBoneAlignMatrix(
+  bones: Map<string, Bone> | ((name: string) => Bone),
+  targetBone: Bone,
+  offset?: Vector3,
+): Matrix4 {
+  const bodyRoot = findBodyRoot(getBone(bones, "Hips") ?? targetBone);
+  if (bodyRoot) {
+    bodyRoot.updateMatrixWorld(true);
+    targetBone.updateMatrixWorld(true);
+    targetBone.getWorldPosition(_v);
+    bodyRoot.worldToLocal(_v);
+    if (offset) _v.add(offset);
+    _m.makeTranslation(_v.x, _v.y, _v.z);
+    return new Matrix4()
+      .copy(targetBone.matrixWorld)
+      .invert()
+      .multiply(bodyRoot.matrixWorld)
+      .multiply(_m);
+  }
+  return fallbackAlignMatrix(targetBone);
+}
 
 function getHeadAlignMatrix(bones: Map<string, Bone> | ((name: string) => Bone), headBone: Bone): Matrix4 {
   const cached = headBone.userData.gearAlign as Matrix4 | undefined;
   if (cached) return cached;
 
-  const bodyRoot = findBodyRoot(getBone(bones, "Hips") ?? headBone);
-  if (bodyRoot) {
-    bodyRoot.updateMatrixWorld(true);
-    headBone.updateMatrixWorld(true);
-    headBone.getWorldPosition(_v);
-    bodyRoot.worldToLocal(_v);
-    _m.makeTranslation(_v.x, _v.y, _v.z);
-    const align = new Matrix4()
-      .copy(headBone.matrixWorld)
-      .invert()
-      .multiply(bodyRoot.matrixWorld)
-      .multiply(_m);
-    // Only cache when Head is at normal scale (not shrunk for first-person eyes view).
-    if (headBone.scale.x > 0.1) headBone.userData.gearAlign = align;
-    return align;
-  }
-  return new Matrix4().makeScale(4.344, 4.344, 4.344);
+  const align = getBoneAlignMatrix(bones, headBone);
+  // Only cache when Head is at normal scale (not shrunk for first-person eyes view).
+  if (headBone.scale.x > 0.1) headBone.userData.gearAlign = align;
+  return align;
 }
 
 function getHandAlignMatrix(bones: Map<string, Bone> | ((name: string) => Bone), handBone: Bone): Matrix4 {
@@ -477,11 +496,28 @@ function getHandAlignMatrix(bones: Map<string, Bone> | ((name: string) => Bone),
     handBone.userData.gearAlign = align;
     return align;
   }
-  return new Matrix4().makeScale(4.344, 4.344, 4.344);
+  return fallbackAlignMatrix(handBone);
 }
 
-function prepareAccessoryNode(node: Object3D, mount: "head" | "hand", align: Matrix4): void {
+function prepareAccessoryNode(
+  node: Object3D,
+  mount: "head" | "hand",
+  align: Matrix4,
+  parent?: Object3D,
+  localNudge?: [number, number, number],
+): void {
   align.decompose(node.position, node.quaternion, node.scale);
+  if (parent) {
+    parent.updateMatrixWorld(true);
+    const parentScale = parent.getWorldScale(_ws).x;
+    if (parentScale > 5 && node.scale.x * parentScale > 5) {
+      node.scale.divideScalar(parentScale);
+    }
+  }
+  if (localNudge) {
+    _v.set(localNudge[0], localNudge[1], localNudge[2]).multiply(node.scale).applyQuaternion(node.quaternion);
+    node.position.add(_v);
+  }
   node.userData.mount = mount;
   node.userData.noPick = true;
   node.traverse((child) => {
@@ -507,13 +543,23 @@ function makePartNode(solid: BufferGeometry, glow?: BufferGeometry): Object3D {
 /** Disposes/detaches temporary accessory Object3Ds from their mounted bones. */
 export function disposeAccessoryMeshes(list: Object3D[]): void {
   for (const obj of list) {
+    obj.traverse((child) => {
+      if (child instanceof Mesh) {
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        for (const m of mats) {
+          if (m && m !== sharedSolidMat && m !== sharedGlowMat) {
+            (m as Material).dispose();
+          }
+        }
+      }
+    });
     obj.removeFromParent();
   }
 }
 
 /**
- * Rebuilds and attaches the modular hat, glasses, headset, and hand prop meshes for `look`
- * onto `Head` and `RightHand` bones, returning the updated active accessory list.
+ * Rebuilds and attaches the modular hat, glasses, headset, and hand prop meshes
+ * for `look` onto `Figure` bones, returning the updated active accessory list.
  */
 export function updateFigureAccessories(
   bones: Map<string, Bone> | ((name: string) => Bone),
@@ -526,27 +572,31 @@ export function updateFigureAccessories(
   const next: Object3D[] = [];
   const accent = accentColour(look);
   const primary = topColour(look);
+  const isTripo = look.bodyId === "tripo";
 
   const headBone = getBone(bones, "Head");
   if (headBone) {
     const headAlign = getHeadAlignMatrix(bones, headBone);
+    const hatAlign = (headBone.userData.hatAlign as Matrix4 | undefined) ?? headAlign;
+    const glassesAlign = (headBone.userData.glassesAlign as Matrix4 | undefined) ?? headAlign;
+    const headsetAlign = (headBone.userData.headsetAlign as Matrix4 | undefined) ?? headAlign;
     if (look.hatId) {
       const hatMesh = new Mesh(buildHatGeometry(look.hatId, accent, primary), solidMat());
-      prepareAccessoryNode(hatMesh, "head", headAlign);
+      prepareAccessoryNode(hatMesh, "head", hatAlign, headBone, isTripo ? [0, -0.032, 0.012] : undefined);
       headBone.add(hatMesh);
       next.push(hatMesh);
     }
     if (look.glassesId) {
       const { solid, glow } = buildGlassesParts(look.glassesId, accent);
       const glassesNode = makePartNode(solid, glow);
-      prepareAccessoryNode(glassesNode, "head", headAlign);
+      prepareAccessoryNode(glassesNode, "head", glassesAlign, headBone, isTripo ? [0, -0.022, -0.014] : undefined);
       headBone.add(glassesNode);
       next.push(glassesNode);
     }
     if (look.headsetId) {
       const { solid, glow } = buildHeadsetParts(look.headsetId, accent);
       const headsetNode = makePartNode(solid, glow);
-      prepareAccessoryNode(headsetNode, "head", headAlign);
+      prepareAccessoryNode(headsetNode, "head", headsetAlign, headBone);
       headBone.add(headsetNode);
       next.push(headsetNode);
     }
@@ -556,7 +606,7 @@ export function updateFigureAccessories(
   if (handBone && look.handPropId) {
     const handAlign = getHandAlignMatrix(bones, handBone);
     const propMesh = new Mesh(buildHandPropGeometry(look.handPropId, accent), solidMat());
-    prepareAccessoryNode(propMesh, "hand", handAlign);
+    prepareAccessoryNode(propMesh, "hand", handAlign, handBone);
     handBone.add(propMesh);
     next.push(propMesh);
   }

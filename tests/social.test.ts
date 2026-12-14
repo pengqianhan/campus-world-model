@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { encodeRing, type Pt } from "../src/shared/geo.ts";
 import { appearanceKey, defaultAppearance, randomBoothAppearance, randomPersonAppearance } from "../src/shared/appearance.ts";
-import { HOME_EXCLUSION_M, validateSocialSpot, type SocialEntity } from "../src/shared/social.ts";
+import { HOME_EXCLUSION_M, sanitizeHomepageUrl, validateSocialSpot, type SocialEntity } from "../src/shared/social.ts";
 import type { Building } from "../src/shared/types.ts";
 
 const storageMap = new Map<string, string>();
@@ -94,7 +94,10 @@ describe("social store actions", () => {
     storageMap.clear();
   });
 
-  it("saves local identity, updates appearance storage, and exposes built-in demo entities", () => {
+  it("saves local identity, updates appearance storage, and exposes real-or-absent entities", () => {
+    expect(social.socialTab.value).toBe("plaza");
+    expect(social.studioOpen.value).toBe(false);
+
     const me: SocialEntity = {
       id: "user-alex",
       name: "Alex",
@@ -104,49 +107,40 @@ describe("social store actions", () => {
       at: [-40, 215],
       heading: 0.5,
       bio: "Exploring the quad",
-      tags: ["cs", "coffee"],
+      tags: [],
       appearance: randomPersonAppearance(12),
       menuItems: [],
     };
     social.saveMyIdentity(me);
 
     expect(social.myIdentity.value?.id).toBe("user-alex");
-    expect(social.wizardOpen.value).toBe(false);
     expect(storageMap.get(social.SOCIAL_STORAGE_KEY)).toContain("user-alex");
     expect(storageMap.get(appearanceKey)).toBeDefined();
 
     const ids = social.socialEntities.value.map((e) => e.id);
-    expect(ids).toContain("demo-boba-shop");
-    expect(ids).toContain("demo-ai-club");
-    expect(ids).toContain("demo-agent-milo");
-    expect(ids).toContain("demo-agent-suki");
+    expect(ids).toContain("vibe-coding-club");
+    expect(ids).not.toContain("demo-boba-shop");
+    expect(ids).not.toContain("demo-ai-club");
+    expect(ids).not.toContain("demo-agent-milo");
+    expect(ids).not.toContain("demo-agent-suki");
+    expect(ids).not.toContain("demo-maya");
+    expect(ids).not.toContain("demo-kai");
     expect(ids).toContain("user-alex");
+
+    const booths = social.socialEntities.value.filter((e) => e.role === "org");
+    expect(booths).toHaveLength(1);
+    expect(booths[0]?.url).toBe("https://github.com/pengqianhan/vibecoding-app-store");
+
+    expect(sanitizeHomepageUrl("https://github.com/pengqianhan/vibecoding-app-store")).toBe(
+      "https://github.com/pengqianhan/vibecoding-app-store",
+    );
+    expect(sanitizeHomepageUrl("github.com/pengqianhan/vibecoding-app-store")).toBe(
+      "https://github.com/pengqianhan/vibecoding-app-store",
+    );
+    expect(sanitizeHomepageUrl("javascript:alert(1)")).toBeUndefined();
   });
 
-  it("records business card exchange and thread entry", () => {
-    social.saveMyIdentity({
-      id: "user-sam",
-      name: "Sam",
-      role: "human",
-      presence: "human-online",
-      movable: true,
-      at: [0, 0],
-      heading: 0,
-      bio: "",
-      tags: [],
-      appearance: defaultAppearance,
-      menuItems: [],
-    });
-
-    social.exchangeCard("demo-agent-milo");
-
-    const milo = social.socialEntities.value.find((e) => e.id === "demo-agent-milo");
-    expect(milo?.cardExchanged).toBe(true);
-    const thread = social.socialThreads.value["demo-agent-milo"] ?? [];
-    expect(thread.some((m) => m.kind === "card-exchange" && m.fromName === "Sam")).toBe(true);
-  });
-
-  it("generates demo shop replies and stores offline inbox notes via sendEntityMessage", () => {
+  it("closes Studio on placement confirm, generates Vibe Coding Club replies, and stores offline inbox notes", () => {
     social.saveMyIdentity({
       id: "user-taylor",
       name: "Taylor",
@@ -161,12 +155,13 @@ describe("social store actions", () => {
       menuItems: [],
     });
 
-    social.sendEntityMessage("demo-boba-shop", "Is Brown Sugar Boba available?", "menu-inquiry");
-    const bobaThread = social.socialThreads.value["demo-boba-shop"] ?? [];
-    expect(bobaThread.some((m) => m.kind === "menu-inquiry" && m.text.includes("Brown Sugar Boba"))).toBe(true);
-    expect(bobaThread.some((m) => m.fromId === "demo-boba-shop" && m.text.includes("Demo"))).toBe(true);
+    social.sendEntityMessage("vibe-coding-club", "Where can I view member projects?");
+    const clubThread = social.socialThreads.value["vibe-coding-club"] ?? [];
+    expect(clubThread.some((m) => m.text.includes("Where can I view member projects?"))).toBe(true);
+    expect(clubThread.some((m) => m.fromId === "vibe-coding-club" && m.text.includes("vibecoding-app-store"))).toBe(true);
 
-    // Place an offline anchor booth and message it -> stored as offline inbox message
+    // Place an offline anchor booth -> studioOpen closes on confirm, messages store in offline inbox.
+    social.studioOpen.value = true;
     social.startPlacementOnMap({
       id: "offline-coffee-cart",
       name: "Quiet Coffee Cart",
@@ -176,11 +171,12 @@ describe("social store actions", () => {
       at: [60, 60],
       heading: 0,
       bio: "Open weekdays",
-      tags: ["coffee"],
+      tags: [],
       appearance: randomBoothAppearance(5),
       menuItems: [],
     });
     expect(social.confirmPlacementAt([60, 60])).toBe(true);
+    expect(social.studioOpen.value).toBe(false);
 
     social.sendEntityMessage("offline-coffee-cart", "Saving an offline note for tomorrow morning");
     const offlineThread = social.socialThreads.value["offline-coffee-cart"] ?? [];
@@ -189,28 +185,66 @@ describe("social store actions", () => {
     expect(offlineThread[0]?.text).toBe("Saving an offline note for tomorrow morning");
   });
 
-  it("dispatches user's Personal Agent to chat and logs a concise digest", () => {
-    social.saveMyIdentity({
-      id: "user-riley",
-      name: "Riley",
-      role: "personal-agent",
-      presence: "agent-online",
-      movable: true,
-      at: [10, 120],
-      heading: 0,
-      bio: "Looking for robotics events",
-      tags: ["robotics"],
-      appearance: randomPersonAppearance(33),
-      menuItems: [],
-    });
+  it("walks smoothly to nearby entities and teleports when far (> 45 m)", async () => {
+    const walkerMod = await import("../src/app/walker.ts");
+    const prevView = walkerMod.walkerView.value;
+    walkerMod.walkerView.value = "follow";
 
-    const beforeCount = (social.socialThreads.value["demo-ai-club"] ?? []).length;
-    social.dispatchMyAgentTo("demo-ai-club");
-    const afterThread = social.socialThreads.value["demo-ai-club"] ?? [];
+    const walkTo = vi.fn().mockResolvedValue({ arrived: true });
+    const teleport = vi.fn();
+    const turn = vi.fn();
+    let curPose: Pt = [-32, 210];
 
-    expect(afterThread.length).toBe(beforeCount + 3);
-    expect(social.agentHosting.value.activityLine).toContain("Campus AI & Robotics Club");
-    expect(social.agentHosting.value.summaryLog[0]?.targetName).toBe("Campus AI & Robotics Club");
-    expect(social.agentHosting.value.summaryLog[0]?.summary.length).toBeGreaterThan(10);
+    const mockScene = {
+      walkerView: "follow" as const,
+      walkers: {
+        has: () => true,
+        pose: () => ({ at: curPose, heading: 0, ground: 0 }),
+        walkTo,
+        teleport,
+        turn,
+      },
+      setWalkerView: vi.fn(),
+    };
+    social.bindSocialScene(mockScene as never);
+    try {
+      social.socialWalkToEntity("vibe-coding-club");
+      expect(walkTo).toHaveBeenCalledTimes(1);
+      expect(teleport).not.toHaveBeenCalled();
+
+      curPose = [80, 206];
+      social.socialWalkToEntity("vibe-coding-club");
+      expect(teleport).toHaveBeenCalledTimes(1);
+      expect(turn).toHaveBeenCalledTimes(1);
+    } finally {
+      social.bindSocialScene(undefined);
+      walkerMod.walkerView.value = prevView;
+    }
+  });
+
+  it("builds multi-agent pairing snippets for Personal Agents, Claude Code, Codex, Antigravity, Cursor, and prompt mode", () => {
+    const personal = social.buildPairingSnippet("personal");
+    expect(personal).toMatch(/^https?:\/\/.*\/mcp\?world=uoa&room=main$/);
+
+    const skillUrl = social.buildPairingSnippet("skill");
+    expect(skillUrl).toMatch(/^https?:\/\/.*\/skill\.md\?world=uoa&room=main$/);
+
+    expect(social.buildPairingSnippet("claude")).toContain(`claude mcp add --transport http world-venue "${personal}"`);
+    expect(social.buildPairingSnippet("codex")).toContain(`codex mcp add world-venue --url "${personal}"`);
+
+    const agJson = JSON.parse(social.buildPairingSnippet("antigravity")) as {
+      mcpServers: { "world-venue": { serverUrl: string } };
+    };
+    expect(agJson.mcpServers["world-venue"].serverUrl).toBe(personal);
+
+    const cursorJson = JSON.parse(social.buildPairingSnippet("cursor")) as {
+      mcpServers: { "world-venue": { url: string } };
+    };
+    expect(cursorJson.mcpServers["world-venue"].url).toBe(personal);
+
+    const prompt = social.buildPairingSnippet("natural");
+    expect(prompt).toContain(personal);
+    expect(prompt).toContain(skillUrl);
+    expect(prompt).toContain("venue_join");
   });
 });

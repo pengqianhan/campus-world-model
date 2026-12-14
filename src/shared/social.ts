@@ -44,10 +44,31 @@ export interface SocialEntity {
   bio: string;
   tags: string[];
   appearance: Appearance;
+  url?: string;
   menuItems: StoreMenuItem[];
   following?: boolean;
   cardExchanged?: boolean;
   isDemo?: boolean;
+}
+
+const URL_CTRL_RE = /[\x00-\x1f\x7f]/;
+
+/** Validates a booth/club homepage URL (`http://` or `https://`, rejecting control chars and credentials). */
+export function sanitizeHomepageUrl(input: unknown): string | undefined {
+  if (typeof input !== "string") return undefined;
+  const trimmed = input.trim();
+  if (!trimmed || trimmed.length > 512 || URL_CTRL_RE.test(trimmed)) return undefined;
+  const candidate = /^[a-z]+:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.username || parsed.password) return undefined;
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.toString();
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
 }
 
 export interface SocialThreadMessage {

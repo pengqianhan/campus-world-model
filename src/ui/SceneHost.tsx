@@ -28,9 +28,9 @@ import { bindGameScene } from "../app/gameState.ts";
 import {
   bindSocialScene,
   confirmPlacementAt,
-  myIdentity,
   placementMode,
   selectEntity,
+  selfEntityId,
   sidebarOpen,
   socialEntities,
   socialWalkToEntity,
@@ -215,10 +215,10 @@ export function SceneHost() {
         stage.current?.querySelector("canvas")?.setAttribute("aria-label", t("app.sceneLabel"));
       }),
       effect(() => {
-        const me = myIdentity.value;
+        const selfId = selfEntityId.value;
         const walking = walkerOn.value;
         const list = socialEntities.value
-          .filter((e) => !(walking && me && e.id === me.id && e.role !== "org"))
+          .filter((e) => !(walking && selfId && e.id === selfId && e.role !== "org"))
           .map((e) => ({
             id: e.id,
             name: e.name,

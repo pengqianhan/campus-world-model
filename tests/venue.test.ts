@@ -100,6 +100,33 @@ describe("VenueRoom state machine", () => {
     expect(farEvents).toHaveLength(0);
   });
 
+  it("delivers direct @-addressed say events across campus distance while keeping bystanders outside 25m silent", () => {
+    const room = new VenueRoom({ school: "uoa", room: "main" });
+    const alice = room.join({ name: "Alice", kind: "human", at: [0, 0] });
+    const farTarget = room.join({ name: "FarBot", kind: "agent", at: [HEAR_RADIUS_M + 80, 0] });
+    const farBystander = room.join({ name: "OtherFarBot", kind: "agent", at: [HEAR_RADIUS_M + 90, 0] });
+    if (!alice.ok || !farTarget.ok || !farBystander.ok) throw new Error("join failed");
+
+    const targetEvents: VenueEvent[] = [];
+    const bystanderEvents: VenueEvent[] = [];
+    room.subscribe(farTarget.value.sessionId, (ev) => targetEvents.push(ev));
+    room.subscribe(farBystander.value.sessionId, (ev) => bystanderEvents.push(ev));
+
+    let listenRes: ListenResponse | undefined;
+    const cancel = room.listen(farTarget.value.sessionId, alice.value.welcome.seq + 2, (res) => {
+      listenRes = res;
+    });
+
+    const sayRes = room.say(alice.value.sessionId, "@FarBot hi across campus!", "FarBot");
+    cancel();
+    expect(sayRes.ok).toBe(true);
+    expect(targetEvents).toHaveLength(1);
+    expect(targetEvents[0]?.text).toBe("@FarBot hi across campus!");
+    expect(listenRes?.events).toHaveLength(1);
+    expect(listenRes?.events[0]?.text).toBe("@FarBot hi across campus!");
+    expect(bystanderEvents).toHaveLength(0);
+  });
+
   it("enforces 2s say cooldown with burst of 2", () => {
     let now = 10_000;
     const room = new VenueRoom({ now: () => now });
@@ -478,6 +505,15 @@ describe("Venue HTTP + WebSocket server", () => {
     expect(cardRes.status).toBe(200);
     const card = (await cardRes.json()) as Record<string, unknown>;
     expect(JSON.stringify(card)).toContain("/mcp");
+
+    const skillRes = await fetch(`${url}/skill.md?world=uoa&room=main`);
+    expect(skillRes.status).toBe(200);
+    expect(skillRes.headers.get("content-type")).toContain("text/markdown");
+    const skillMd = await skillRes.text();
+    expect(skillMd).toContain("name: world-venue");
+    expect(skillMd).toContain(`${url}/mcp?world=uoa&room=main`);
+    expect(skillMd).toContain("codex mcp add world-venue");
+    expect(skillMd).toContain(`${url}/api/v1/worlds/uoa/main/join`);
 
     // 2. Remote Streamable HTTP MCP (/mcp) initialize + venue_join
     const initRes = await fetch(`${url}/mcp?school=uoa&room=main`, {

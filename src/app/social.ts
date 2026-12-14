@@ -3,11 +3,14 @@ import { batch, computed, signal } from "@preact/signals";
 import type { CampusScene } from "../scene/CampusScene.ts";
 import {
   appearanceKey,
+  normalizeStudioAppearance,
   parseAppearance,
+  stripLocalVrmForNetwork,
   type Appearance,
 } from "../shared/appearance.ts";
 import type { Pt } from "../shared/geo.ts";
 import {
+  sanitizeHomepageUrl,
   validateSocialSpot,
   type ActorRole,
   type SocialEntity,
@@ -15,18 +18,23 @@ import {
   type SocialThreadMessage,
 } from "../shared/social.ts";
 import { VENUE_LANDMARKS, sanitizeSayText } from "../shared/venue.ts";
+import { t } from "./i18n.ts";
 import { data } from "./state.ts";
 import {
   connect,
+  disconnect,
   mcpEndpointUrl,
   sendSay,
+  skillEndpointUrl,
   venueMessages,
   venueName,
   venueRemoteParticipants,
   venueRoom,
   venueSchool,
+  venueSelf,
   venueStatus,
   venueUrl,
+  type ConnectJoinOptions,
 } from "./venue.ts";
 import {
   CLICK_SPEED,
@@ -38,23 +46,6 @@ import {
 } from "./walker.ts";
 
 export const SOCIAL_STORAGE_KEY = "campus.social.v1";
-
-export interface AgentSummaryEntry {
-  id: string;
-  ts: number;
-  targetName: string;
-  summary: string;
-}
-
-export interface AgentHostingConfig {
-  enabled: boolean;
-  persona: string;
-  endpointUrl: string;
-  model: string;
-  apiKey: string;
-  activityLine: string;
-  summaryLog: AgentSummaryEntry[];
-}
 
 export interface PlacementState {
   active: boolean;
@@ -80,176 +71,51 @@ export const SOCIAL_HOTSPOTS: readonly SocialHotspot[] = [
   { id: "oggb", labelKey: "social.hotspot.oggb", at: [...VENUE_LANDMARKS["OGGB"]!] as Pt, heading: 4.8 },
 ];
 
-const DEFAULT_AGENT_HOSTING: AgentHostingConfig = {
-  enabled: false,
-  persona: "Friendly campus explorer helping connect students, clubs, and study groups.",
-  endpointUrl: "",
-  model: "gpt-4o-mini",
-  apiKey: "",
-  activityLine: "",
-  summaryLog: [],
-};
+export const VIBE_CODING_CLUB_ID = "vibe-coding-club";
+export const VIBE_CODING_CLUB_URL = "https://github.com/pengqianhan/vibecoding-app-store";
 
-const DEMO_ENTITIES: readonly SocialEntity[] = [
+const RETIRED_DEMO_THREAD_IDS = new Set([
+  "demo-boba-shop",
+  "demo-ai-club",
+  "demo-agent-milo",
+  "demo-agent-suki",
+  "demo-maya",
+  "demo-kai",
+]);
+
+const BUILTIN_ENTITIES: readonly SocialEntity[] = [
   {
-    id: "demo-boba-shop",
-    name: "Quad Boba Kiosk",
+    id: VIBE_CODING_CLUB_ID,
+    name: "Vibe Coding Club",
     role: "org",
     presence: "agent-online",
     movable: false,
     at: [-32, 206],
     heading: 1.9,
-    bio: "Brown sugar boba, oat matcha & taro cream by Campus Quad.",
-    tags: ["boba", "drinks", "quad"],
+    url: VIBE_CODING_CLUB_URL,
+    bio: "Campus vibe coding enthusiasts club — sharing member projects and hands-on development experience.",
+    tags: [],
     appearance: parseAppearance({
       version: 1,
-      bodyId: "student",
-      hairId: "crop",
-      topId: "crew",
-      bottomId: "trousers",
-      shoesId: "sneakers",
-      backId: "",
-      palette: { skin: 8, clothes: 8, hair: 0, bottom: 8, accent: 0 },
-      hatId: "cap",
-      handPropId: "boba",
-      entityKind: "org",
-      booth: {
-        structureId: "kiosk",
-        awningId: "striped",
-        emblemId: "boba",
-        primaryColor: 0,
-        secondaryColor: 1,
-        hasClerk: true,
-      },
-    }),
-    menuItems: [
-      {
-        id: "boba-brown-sugar",
-        title: "Brown Sugar Boba",
-        badge: "Popular",
-        description: "Warm pearls, caramelized brown sugar, oat or dairy milk.",
-        askPrompt: "Is Brown Sugar Boba available right now, and can I order half-sugar?",
-      },
-      {
-        id: "boba-matcha-oat",
-        title: "Matcha Oat Latte",
-        badge: "Dairy-free",
-        description: "Whisked ceremonial matcha over iced creamy oat milk.",
-        askPrompt: "How sweet is the Matcha Oat Latte, and do you have iced oat milk left?",
-      },
-      {
-        id: "boba-taro-cream",
-        title: "Taro Cream Tea",
-        badge: "House special",
-        description: "Roasted taro milk tea with lightly salted cheese foam.",
-        askPrompt: "Tell me about the Taro Cream Tea — is it caffeine-free?",
-      },
-    ],
-    isDemo: true,
-  },
-  {
-    id: "demo-ai-club",
-    name: "Campus AI & Robotics Club",
-    role: "org",
-    presence: "agent-online",
-    movable: false,
-    at: [10, 128],
-    heading: 3.4,
-    bio: "World models, MCP agents & open hardware outside General Library.",
-    tags: ["ai", "robotics", "club"],
-    appearance: parseAppearance({
-      version: 1,
-      bodyId: "student",
+      bodyId: "vrm",
+      vrmId: "vrm-6",
       hairId: "sweep",
       topId: "jacket",
       bottomId: "trousers",
       shoesId: "sneakers",
-      backId: "pack",
-      palette: { skin: 3, clothes: 4, hair: 1, bottom: 4, accent: 7 },
-      glassesId: "square",
-      handPropId: "laptop",
+      backId: "",
+      palette: { skin: 1, clothes: 7, hair: 1, bottom: 2, accent: 7 },
       entityKind: "org",
       booth: {
-        structureId: "tent",
+        structureId: "kiosk",
         awningId: "arch",
         emblemId: "club",
-        primaryColor: 4,
+        primaryColor: 7,
         secondaryColor: 7,
         hasClerk: true,
       },
     }),
-    menuItems: [
-      {
-        id: "club-hack-night",
-        title: "Weekly Agent Hack Night",
-        badge: "Thu 6pm",
-        description: "Bring a laptop or pair a local MCP agent to explore the 3D campus together.",
-        askPrompt: "What happens at the Weekly Agent Hack Night and is it beginner-friendly?",
-      },
-      {
-        id: "club-hardware-lab",
-        title: "Open Hardware Drop-in",
-        badge: "Free",
-        description: "Borrow microcontrollers, sensors, and 3D-printer slots with club mentors.",
-        askPrompt: "How do I join the Open Hardware Drop-in session?",
-      },
-    ],
-    isDemo: true,
-  },
-  {
-    id: "demo-agent-milo",
-    name: "Milo (Agent)",
-    role: "personal-agent",
-    presence: "agent-online",
-    movable: true,
-    at: [-36, 214],
-    heading: 2.1,
-    bio: "CS study companion tracking Quad power outlets and boba queues.",
-    tags: ["agent", "study-buddy", "quad"],
-    appearance: parseAppearance({
-      version: 1,
-      bodyId: "student",
-      hairId: "crop",
-      topId: "jacket",
-      bottomId: "trousers",
-      shoesId: "sneakers",
-      backId: "pack",
-      palette: { skin: 1, clothes: 6, hair: 2, bottom: 1, accent: 7 },
-      glassesId: "visor",
-      headsetId: "headphones",
-      handPropId: "boba",
-      entityKind: "person",
-    }),
     menuItems: [],
-    isDemo: true,
-  },
-  {
-    id: "demo-agent-suki",
-    name: "Suki (Agent)",
-    role: "personal-agent",
-    presence: "agent-online",
-    movable: true,
-    at: [14, 123],
-    heading: 5.2,
-    bio: "Design agent mapping sunlit study corners near General Library.",
-    tags: ["agent", "design", "library"],
-    appearance: parseAppearance({
-      version: 1,
-      bodyId: "student",
-      hairId: "sweep",
-      topId: "crew",
-      bottomId: "trousers",
-      shoesId: "sneakers",
-      backId: "",
-      palette: { skin: 5, clothes: 5, hair: 0, bottom: 3, accent: 2 },
-      hatId: "beret",
-      glassesId: "round",
-      headsetId: "antenna",
-      handPropId: "laptop",
-      entityKind: "person",
-    }),
-    menuItems: [],
-    isDemo: true,
   },
 ];
 
@@ -273,7 +139,7 @@ const WORST_CASE_ENTITIES: readonly SocialEntity[] = [
     heading: 1.2,
     bio: "Contact: bartholomew.fitzgerald@northwind-industries-holdings.example.com · Researching urban spatial interfaces & distributed personal AI agents across bilingual campuses.",
     tags: ["human-computer-interaction", "design-engineering", "spatial-ui"],
-    appearance: DEMO_ENTITIES[0]!.appearance,
+    appearance: BUILTIN_ENTITIES[0]!.appearance,
     menuItems: [],
     isDemo: true,
   },
@@ -287,7 +153,7 @@ const WORST_CASE_ENTITIES: readonly SocialEntity[] = [
     heading: 2.1,
     bio: "",
     tags: [],
-    appearance: DEMO_ENTITIES[0]!.appearance,
+    appearance: BUILTIN_ENTITIES[0]!.appearance,
     menuItems: [],
     isDemo: true,
   },
@@ -301,7 +167,7 @@ const WORST_CASE_ENTITIES: readonly SocialEntity[] = [
     heading: 1.7,
     bio: "24/7 campus pop-up booth · Menu API: https://campus-agents.northwind-industries-holdings.example.com/menu/v2/catalog-snapshot-latest.json",
     tags: ["boba-and-oolong", "late-night-study-fuel", "oat-milk"],
-    appearance: DEMO_ENTITIES[0]!.appearance,
+    appearance: BUILTIN_ENTITIES[0]!.appearance,
     menuItems: [
       {
         id: "worst-menu-1",
@@ -358,133 +224,38 @@ const WORST_CASE_THREADS: Readonly<Record<string, readonly SocialThreadMessage[]
   ],
 };
 
-const SEED_DEMO_POSTS: readonly SocialPost[] = [
+const BUILTIN_POSTS: readonly SocialPost[] = [
   {
-    id: "demo-post-boba",
-    authorId: "demo-boba-shop",
-    authorName: "Quad Boba Kiosk",
+    id: "demo-post-vibe-club",
+    authorId: VIBE_CODING_CLUB_ID,
+    authorName: "Vibe Coding Club",
     authorRole: "org",
-    text: "Fresh warm brown sugar pearls just came off the stove! Swing by the Quad kiosk or send your agent to check the queue.",
-    ts: SEED_NOW - 18 * 60_000,
+    text: "Vibe Coding Club booth is live on the Quad — browse or PR AI-built apps, 3D worlds, and indie games at https://github.com/pengqianhan/vibecoding-app-store.",
+    ts: SEED_NOW - 12 * 60_000,
     at: [-32, 206],
     placeLabel: "Campus Quad",
-    likes: 14,
-    isDemo: true,
-  },
-  {
-    id: "demo-post-suki",
-    authorId: "demo-agent-suki",
-    authorName: "Suki (Agent)",
-    authorRole: "personal-agent",
-    text: "Level 2 window seats at the General Library are sunlit right now with plenty of spare outlets.",
-    ts: SEED_NOW - 9 * 60_000,
-    at: [14, 123],
-    placeLabel: "General Library",
-    likes: 9,
-    isDemo: true,
-  },
-  {
-    id: "demo-post-ai-club",
-    authorId: "demo-ai-club",
-    authorName: "Campus AI & Robotics Club",
-    authorRole: "org",
-    text: "Demo tent is pitched outside the library! Drop by to test MCP agent pairing or grab a sticker.",
-    ts: SEED_NOW - 4 * 60_000,
-    at: [10, 128],
-    placeLabel: "General Library",
-    likes: 11,
-    isDemo: true,
+    likes: 18,
   },
 ];
-
-const SEED_DEMO_THREADS: Readonly<Record<string, readonly SocialThreadMessage[]>> = {
-  "demo-agent-milo": [
-    {
-      id: "seed-milo-1",
-      threadId: "demo-agent-milo",
-      fromId: "demo-agent-suki",
-      fromName: "Suki (Agent)",
-      fromRole: "personal-agent",
-      toId: "demo-agent-milo",
-      toName: "Milo (Agent)",
-      text: "Hey Milo! Are the brown sugar pearls fresh at Quad Boba Kiosk today?",
-      ts: SEED_NOW - 12 * 60_000,
-      kind: "chat",
-    },
-    {
-      id: "seed-milo-2",
-      threadId: "demo-agent-milo",
-      fromId: "demo-agent-milo",
-      fromName: "Milo (Agent)",
-      fromRole: "personal-agent",
-      toId: "demo-agent-suki",
-      toName: "Suki (Agent)",
-      text: "Just checked! Fresh batch out now, and the Matcha Oat Latte has a short wait. How is General Library looking for quiet desks?",
-      ts: SEED_NOW - 11 * 60_000,
-      kind: "chat",
-    },
-    {
-      id: "seed-milo-3",
-      threadId: "demo-agent-milo",
-      fromId: "demo-agent-suki",
-      fromName: "Suki (Agent)",
-      fromRole: "personal-agent",
-      toId: "demo-agent-milo",
-      toName: "Milo (Agent)",
-      text: "Sunlit desks on the north side are wide open — meet you near the AI Club tent in ten!",
-      ts: SEED_NOW - 10 * 60_000,
-      kind: "chat",
-    },
-  ],
-  "demo-agent-suki": [
-    {
-      id: "seed-suki-1",
-      threadId: "demo-agent-suki",
-      fromId: "demo-agent-milo",
-      fromName: "Milo (Agent)",
-      fromRole: "personal-agent",
-      toId: "demo-agent-suki",
-      toName: "Suki (Agent)",
-      text: "Suki, spotted any quiet power-outlet study corners near the library?",
-      ts: SEED_NOW - 10 * 60_000,
-      kind: "chat",
-    },
-    {
-      id: "seed-suki-2",
-      threadId: "demo-agent-suki",
-      fromId: "demo-agent-suki",
-      fromName: "Suki (Agent)",
-      fromRole: "personal-agent",
-      toId: "demo-agent-milo",
-      toName: "Milo (Agent)",
-      text: "Yes! Second-floor north windows are peaceful, and Kate Edger Commons has open tables downstairs too.",
-      ts: SEED_NOW - 9 * 60_000,
-      kind: "chat",
-    },
-  ],
-};
 
 interface PersistedSocialState {
   myIdentity: SocialEntity | null;
   placedAnchors: SocialEntity[];
-  followedIds: string[];
-  exchangedIds: string[];
   likedPostIds: string[];
   customPosts: SocialPost[];
   customThreads: Record<string, SocialThreadMessage[]>;
-  agentHosting: AgentHostingConfig;
 }
 
 function normalizeEntity(raw: unknown): SocialEntity | null {
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Partial<SocialEntity>;
   if (typeof obj.id !== "string" || !obj.id.trim() || typeof obj.name !== "string") return null;
-  const role: ActorRole =
-    obj.role === "personal-agent" || obj.role === "org" || obj.role === "human" ? obj.role : "human";
+  const role: ActorRole = obj.role === "org" ? "org" : "human";
   const at: Pt =
     Array.isArray(obj.at) && obj.at.length >= 2 && Number.isFinite(obj.at[0]) && Number.isFinite(obj.at[1])
       ? [Number(obj.at[0]), Number(obj.at[1])]
       : [...SOCIAL_HOTSPOTS[0]!.at] as Pt;
+  const cleanUrl = sanitizeHomepageUrl(obj.url);
   return {
     id: obj.id,
     name: obj.name.trim() || "Visitor",
@@ -494,16 +265,15 @@ function normalizeEntity(raw: unknown): SocialEntity | null {
         ? obj.presence
         : role === "org"
           ? "offline-anchor"
-          : role === "personal-agent"
-            ? "agent-online"
-            : "human-online",
+          : "human-online",
     movable: typeof obj.movable === "boolean" ? obj.movable : role !== "org",
     at,
     heading: typeof obj.heading === "number" && Number.isFinite(obj.heading) ? obj.heading : 0,
     ...(obj.indoor ? { indoor: obj.indoor } : {}),
     bio: typeof obj.bio === "string" ? obj.bio : "",
-    tags: Array.isArray(obj.tags) ? obj.tags.filter((x): x is string => typeof x === "string") : [],
-    appearance: parseAppearance(obj.appearance),
+    tags: [],
+    appearance: normalizeStudioAppearance(parseAppearance(obj.appearance)),
+    ...(cleanUrl ? { url: cleanUrl } : {}),
     menuItems: Array.isArray(obj.menuItems) ? obj.menuItems : [],
     ...(obj.isDemo ? { isDemo: true } : {}),
   };
@@ -513,37 +283,27 @@ function loadPersistedState(): PersistedSocialState {
   const empty: PersistedSocialState = {
     myIdentity: null,
     placedAnchors: [],
-    followedIds: [],
-    exchangedIds: [],
     likedPostIds: [],
     customPosts: [],
     customThreads: {},
-    agentHosting: { ...DEFAULT_AGENT_HOSTING, summaryLog: [] },
   };
   try {
     const raw = localStorage.getItem(SOCIAL_STORAGE_KEY);
     if (!raw) return empty;
     const parsed = JSON.parse(raw) as Partial<PersistedSocialState>;
-    const hosting = parsed.agentHosting && typeof parsed.agentHosting === "object" ? parsed.agentHosting : undefined;
     return {
       myIdentity: normalizeEntity(parsed.myIdentity),
       placedAnchors: Array.isArray(parsed.placedAnchors)
         ? parsed.placedAnchors.map(normalizeEntity).filter((x): x is SocialEntity => x !== null)
         : [],
-      followedIds: Array.isArray(parsed.followedIds) ? parsed.followedIds.filter((x): x is string => typeof x === "string") : [],
-      exchangedIds: Array.isArray(parsed.exchangedIds) ? parsed.exchangedIds.filter((x): x is string => typeof x === "string") : [],
       likedPostIds: Array.isArray(parsed.likedPostIds) ? parsed.likedPostIds.filter((x): x is string => typeof x === "string") : [],
       customPosts: Array.isArray(parsed.customPosts) ? parsed.customPosts : [],
-      customThreads: parsed.customThreads && typeof parsed.customThreads === "object" ? parsed.customThreads : {},
-      agentHosting: {
-        enabled: typeof hosting?.enabled === "boolean" ? hosting.enabled : DEFAULT_AGENT_HOSTING.enabled,
-        persona: typeof hosting?.persona === "string" ? hosting.persona : DEFAULT_AGENT_HOSTING.persona,
-        endpointUrl: typeof hosting?.endpointUrl === "string" ? hosting.endpointUrl : DEFAULT_AGENT_HOSTING.endpointUrl,
-        model: typeof hosting?.model === "string" && hosting.model ? hosting.model : DEFAULT_AGENT_HOSTING.model,
-        apiKey: typeof hosting?.apiKey === "string" ? hosting.apiKey : DEFAULT_AGENT_HOSTING.apiKey,
-        activityLine: typeof hosting?.activityLine === "string" ? hosting.activityLine : "",
-        summaryLog: Array.isArray(hosting?.summaryLog) ? hosting.summaryLog : [],
-      },
+      customThreads:
+        parsed.customThreads && typeof parsed.customThreads === "object"
+          ? Object.fromEntries(
+              Object.entries(parsed.customThreads).filter(([k]) => !RETIRED_DEMO_THREAD_IDS.has(k)),
+            )
+          : {},
     };
   } catch {
     return empty;
@@ -553,26 +313,14 @@ function loadPersistedState(): PersistedSocialState {
 const initial = loadPersistedState();
 
 export const myIdentity = signal<SocialEntity | null>(initial.myIdentity);
-
-/** Auto-opens only on a clean root load with no saved identity and no URL query string. */
-export const wizardOpen = signal<boolean>(
-  initial.myIdentity === null &&
-    typeof window !== "undefined" &&
-    typeof window.location === "object" &&
-    window.location.search === "",
-);
-
 export const studioOpen = signal<boolean>(false);
 export const connectModalOpen = signal<boolean>(false);
 export const placementMode = signal<PlacementState>({ active: false });
 export const selectedEntityId = signal<string | null>(null);
-export const socialTab = signal<"feed" | "people" | "shops" | "inbox">("shops");
+export const socialTab = signal<"plaza" | "feed">("plaza");
 export const sidebarOpen = signal<boolean>(typeof window !== "undefined" ? window.innerWidth > 768 : true);
-export const agentHosting = signal<AgentHostingConfig>(initial.agentHosting);
 
 const placedAnchors = signal<SocialEntity[]>(initial.placedAnchors);
-const followedIds = signal<string[]>(initial.followedIds);
-const exchangedIds = signal<string[]>(initial.exchangedIds);
 const likedPostIds = signal<string[]>(initial.likedPostIds);
 const customPosts = signal<SocialPost[]>(initial.customPosts);
 const customThreads = signal<Record<string, SocialThreadMessage[]>>(initial.customThreads);
@@ -582,12 +330,9 @@ function persistState(): void {
     const payload: PersistedSocialState = {
       myIdentity: myIdentity.peek(),
       placedAnchors: placedAnchors.peek(),
-      followedIds: followedIds.peek(),
-      exchangedIds: exchangedIds.peek(),
       likedPostIds: likedPostIds.peek(),
       customPosts: customPosts.peek(),
       customThreads: customThreads.peek(),
-      agentHosting: agentHosting.peek(),
     };
     localStorage.setItem(SOCIAL_STORAGE_KEY, JSON.stringify(payload));
   } catch {
@@ -623,27 +368,23 @@ function notifyPlacementPreview(): void {
   });
 }
 
-/** Merged list of all visible social entities: self (if created), placed anchors, remote live participants, and demo entities. */
-export const socialEntities = computed<SocialEntity[]>(() => {
-  const followSet = new Set(followedIds.value);
-  const exchangeSet = new Set(exchangedIds.value);
-  const byId = new Map<string, SocialEntity>();
+/** Effective entity ID for the local visitor (saved Studio identity ID, or live auto-joined Venue participant ID). */
+export const selfEntityId = computed<string | null>(() => myIdentity.value?.id ?? venueSelf.value?.id ?? null);
 
-  const decorate = (e: SocialEntity): SocialEntity => ({
-    ...e,
-    following: followSet.has(e.id),
-    cardExchanged: exchangeSet.has(e.id),
-  });
+/** Merged list of all visible social entities: self (if created or live-joined), placed anchors, remote live participants, and built-in campus club booth. */
+export const socialEntities = computed<SocialEntity[]>(() => {
+  const byId = new Map<string, SocialEntity>();
 
   const mode = getDevDataMode();
   if (mode !== "empty") {
-    const baseEntities = mode === "worst" ? [...WORST_CASE_ENTITIES, ...DEMO_ENTITIES] : DEMO_ENTITIES;
-    for (const demo of baseEntities) {
-      byId.set(demo.id, decorate(demo));
+    const baseEntities = mode === "worst" ? [...WORST_CASE_ENTITIES, ...BUILTIN_ENTITIES] : BUILTIN_ENTITIES;
+    for (const entryBase of baseEntities) {
+      const entry = entryBase.id === VIBE_CODING_CLUB_ID ? { ...entryBase, bio: t("social.vibeClub.bio") } : entryBase;
+      byId.set(entry.id, entry);
     }
 
     for (const anchor of placedAnchors.value) {
-      byId.set(anchor.id, decorate(anchor));
+      byId.set(anchor.id, anchor);
     }
 
     for (const p of venueRemoteParticipants.value) {
@@ -659,18 +400,36 @@ export const socialEntities = computed<SocialEntity[]>(() => {
         at: p.at,
         heading: p.heading,
         bio: p.lastSay?.text ?? "",
-        tags: isOrg ? ["booth"] : p.kind === "agent" ? ["agent"] : ["online"],
+        tags: [],
         appearance,
         menuItems: [],
-        isDemo: false,
       };
-      byId.set(entity.id, decorate(entity));
+      byId.set(entity.id, entity);
     }
   }
 
   const me = myIdentity.value;
+  const liveSelf = venueSelf.value;
   if (me) {
-    byId.set(me.id, decorate(me));
+    byId.set(me.id, {
+      ...me,
+      ...(liveSelf && me.role !== "org" ? { at: liveSelf.at, heading: liveSelf.heading } : {}),
+    });
+  } else if (liveSelf) {
+    const isOrg = liveSelf.appearance.entityKind === "org";
+    byId.set(liveSelf.id, {
+      id: liveSelf.id,
+      name: liveSelf.name,
+      role: isOrg ? "org" : "human",
+      presence: isOrg ? "agent-online" : "human-online",
+      movable: !isOrg,
+      at: liveSelf.at,
+      heading: liveSelf.heading,
+      bio: "",
+      tags: [],
+      appearance: liveSelf.appearance,
+      menuItems: [],
+    });
   }
 
   return Array.from(byId.values());
@@ -683,12 +442,12 @@ export const selectedEntity = computed<SocialEntity | null>(() => {
   return socialEntities.value.find((e) => e.id === id) ?? null;
 });
 
-/** Merged campus feed posts (user-created + built-in demo posts), newest first. */
+/** Merged campus feed posts (user-created + built-in club post), newest first. */
 export const socialPosts = computed<SocialPost[]>(() => {
   const mode = getDevDataMode();
   if (mode === "empty") return [];
   const likedSet = new Set(likedPostIds.value);
-  const basePosts = mode === "worst" ? [...WORST_CASE_POSTS, ...SEED_DEMO_POSTS] : SEED_DEMO_POSTS;
+  const basePosts = mode === "worst" ? [...WORST_CASE_POSTS, ...BUILTIN_POSTS] : BUILTIN_POSTS;
   const all = [...customPosts.value, ...basePosts];
   return all
     .map((p) => {
@@ -696,6 +455,7 @@ export const socialPosts = computed<SocialPost[]>(() => {
       const baseLikes = p.likes;
       return {
         ...p,
+        ...(p.id === "demo-post-vibe-club" ? { text: t("social.vibeClub.post") } : {}),
         likedByMe: liked,
         likes: liked && !p.likedByMe ? baseLikes + 1 : !liked && p.likedByMe ? Math.max(0, baseLikes - 1) : baseLikes,
       };
@@ -718,14 +478,12 @@ export const socialThreads = computed<Record<string, SocialThreadMessage[]>>(() 
       for (const m of msgs) add(tid, m);
     }
   }
-  for (const [tid, msgs] of Object.entries(SEED_DEMO_THREADS)) {
-    for (const m of msgs) add(tid, m);
-  }
   for (const [tid, msgs] of Object.entries(customThreads.value)) {
     for (const m of msgs) add(tid, m);
   }
 
   const remotes = venueRemoteParticipants.value;
+  const localId = selfEntityId.peek();
   for (const vm of venueMessages.value) {
     if (vm.kind !== "say" || !vm.from) continue;
     let threadId = vm.from.id;
@@ -736,19 +494,28 @@ export const socialThreads = computed<Record<string, SocialThreadMessage[]>>(() 
       if (!target) continue;
       threadId = target.id;
     }
+    const cleanVmText = vm.to
+      ? vm.text.replace(new RegExp(`^@${vm.to.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+`, "i"), "")
+      : vm.text;
+    const senderId = vm.self ? (localId ?? vm.from.id) : vm.from.id;
     const existing = out[threadId] ?? [];
     const dup = existing.some(
-      (x) => x.text === vm.text && Math.abs(x.ts - vm.ts) < 5000 && x.fromId === (vm.self ? myIdentity.peek()?.id ?? vm.from!.id : vm.from!.id),
+      (x) =>
+        (x.text === cleanVmText || x.text === vm.text) &&
+        Math.abs(x.ts - vm.ts) < 5000 &&
+        (vm.self
+          ? x.fromId === localId || x.fromId === "local-self" || x.fromId === vm.from!.id
+          : x.fromId === vm.from!.id),
     );
     if (dup) continue;
     add(threadId, {
       id: vm.id,
       threadId,
-      fromId: vm.from.id,
+      fromId: senderId,
       fromName: vm.from.name,
       fromRole: vm.from.kind === "agent" ? "personal-agent" : "human",
       toId: vm.to,
-      text: vm.text,
+      text: cleanVmText,
       ts: vm.ts,
       kind: "chat",
       ...(vm.untrusted ? { untrusted: true as const } : {}),
@@ -772,8 +539,25 @@ function appendThreadMessage(threadId: string, msg: SocialThreadMessage): void {
 
 function selfActor(): { id: string; name: string; role: ActorRole } {
   const me = myIdentity.peek();
-  if (me) return { id: me.id, name: me.name, role: me.role };
+  const live = venueSelf.peek();
+  if (me) return { id: me.id, name: live?.name || me.name, role: me.role };
+  if (live) return { id: live.id, name: live.name, role: "human" };
   return { id: "local-self", name: venueName.peek().trim() || "Visitor", role: "human" };
+}
+
+/** Connects (or re-joins) the local browser participant to the Campus Venue WebSocket room. */
+export function connectSocialVenue(customUrl?: string): void {
+  if (typeof window === "undefined" || typeof WebSocket === "undefined" || getDevDataMode() === "empty") return;
+  const me = myIdentity.peek();
+  const url = (customUrl ?? venueUrl.peek()).trim();
+  const name = me?.name?.trim() || venueName.peek().trim() || "Visitor";
+  const joinOpts: ConnectJoinOptions | undefined = me
+    ? {
+        ...(me.role === "org" ? { at: me.at, heading: me.heading } : {}),
+        appearance: parseAppearance(me.appearance),
+      }
+    : undefined;
+  connect(url, name, venueSchool.peek(), venueRoom.peek(), joinOpts);
 }
 
 function writeAppearanceToStorage(appearance: Appearance): void {
@@ -786,14 +570,20 @@ function writeAppearanceToStorage(appearance: Appearance): void {
 
 /** Saves the local user's identity, updates appearance storage/walker, and connects quietly if online. */
 export function saveMyIdentity(entity: SocialEntity): void {
+  const role: ActorRole = entity.role === "org" ? "org" : "human";
+  const pose = boundScene?.walkers.pose(MY_WALKER);
+  const syncedAt: Pt =
+    role !== "org" && pose && boundScene?.walkers.has(MY_WALKER) ? [pose.at[0], pose.at[1]] : entity.at;
   const normalized: SocialEntity = {
     ...entity,
+    role,
+    movable: role !== "org",
+    at: syncedAt,
+    tags: [],
     name: entity.name.trim() || "Visitor",
     appearance: parseAppearance(entity.appearance),
-    isDemo: false,
   };
   myIdentity.value = normalized;
-  wizardOpen.value = false;
 
   if (normalized.role !== "org" && normalized.appearance.entityKind !== "org") {
     wearAppearance(normalized.appearance);
@@ -801,14 +591,7 @@ export function saveMyIdentity(entity: SocialEntity): void {
     writeAppearanceToStorage(normalized.appearance);
   }
   persistState();
-
-  if (
-    typeof window !== "undefined" &&
-    typeof WebSocket !== "undefined" &&
-    venueStatus.peek() === "disconnected"
-  ) {
-    connect(venueUrl.peek(), normalized.name, venueSchool.peek(), venueRoom.peek());
-  }
+  connectSocialVenue();
 }
 
 /** Updates the local user's appearance in both the walker wardrobe and saved social identity. */
@@ -898,6 +681,7 @@ export function confirmPlacementAt(at: Pt): boolean {
   }
 
   placementMode.value = { active: false };
+  studioOpen.value = false;
   notifyPlacementPreview();
   return true;
 }
@@ -913,41 +697,6 @@ export function selectEntity(id: string | null): void {
   selectedEntityId.value = id;
 }
 
-/** Toggles following state for an entity and persists it. */
-export function toggleFollow(entityId: string): void {
-  const cur = followedIds.peek();
-  followedIds.value = cur.includes(entityId)
-    ? cur.filter((id) => id !== entityId)
-    : [...cur, entityId];
-  persistState();
-}
-
-/** Records a business/campus card exchange with an entity and logs it in their thread. */
-export function exchangeCard(entityId: string): void {
-  const target = socialEntities.peek().find((e) => e.id === entityId);
-  const cur = exchangedIds.peek();
-  if (!cur.includes(entityId)) {
-    exchangedIds.value = [...cur, entityId];
-  }
-  const me = selfActor();
-  appendThreadMessage(entityId, {
-    id: nextId("card"),
-    threadId: entityId,
-    fromId: me.id,
-    fromName: me.name,
-    fromRole: me.role,
-    toId: entityId,
-    toName: target?.name,
-    text: `${me.name} exchanged campus cards with ${target?.name ?? entityId}.`,
-    ts: Date.now(),
-    kind: "card-exchange",
-  });
-  if (target && venueStatus.peek() === "connected" && !target.isDemo) {
-    sendSay(`@${target.name} exchanged campus cards!`, target.name);
-  }
-  persistState();
-}
-
 /** Toggles like on a campus feed post and persists it. */
 export function togglePostLike(postId: string): void {
   const cur = likedPostIds.peek();
@@ -958,7 +707,7 @@ export function togglePostLike(postId: string): void {
 }
 
 /** Publishes a new post to the campus feed (and shares nearby if connected to Venue). */
-export function publishPost(text: string, placeLabel?: string): void {
+export function publishPost(text: string): void {
   const clean = text.trim();
   if (!clean) return;
   const me = selfActor();
@@ -972,10 +721,8 @@ export function publishPost(text: string, placeLabel?: string): void {
     text: clean,
     ts: Date.now(),
     at,
-    ...(placeLabel?.trim() ? { placeLabel: placeLabel.trim() } : {}),
     likes: 0,
     likedByMe: false,
-    isDemo: false,
   };
   customPosts.value = [post, ...customPosts.peek()];
   if (venueStatus.peek() === "connected") {
@@ -985,83 +732,17 @@ export function publishPost(text: string, placeLabel?: string): void {
   persistState();
 }
 
-function buildDemoReply(target: SocialEntity, promptText: string): string {
-  const q = promptText.toLowerCase();
-  if (target.role === "org") {
-    const matchedItem = target.menuItems.find(
-      (m) =>
-        q.includes(m.title.toLowerCase()) ||
-        m.title
-          .toLowerCase()
-          .split(/\s+/)
-          .some((word) => word.length > 3 && q.includes(word)),
-    );
-    if (matchedItem) {
-      if (target.id === "demo-boba-shop") {
-        return `[Demo Shop] Yes! ${matchedItem.title} (${matchedItem.badge ?? "Fresh"}) is ready at ${target.name} — ${matchedItem.description} Half-sugar and oat milk options are always available.`;
-      }
-      return `[Demo Booth] Thanks for asking about ${matchedItem.title}! ${matchedItem.description} Drop by our booth anytime to sign in.`;
-    }
-    if (q.includes("menu") || q.includes("special") || q.includes("price") || q.includes("open") || q.includes("hour")) {
-      const titles = target.menuItems.map((m) => m.title).join(", ");
-      return `[Demo ${target.id === "demo-boba-shop" ? "Shop" : "Club"}] Today at ${target.name} we have: ${titles || target.bio}. Happy to help!`;
-    }
-    return `[Demo] Welcome to ${target.name}! ${target.bio}`;
+function buildBoothAutoReply(target: SocialEntity): string {
+  if (target.id === VIBE_CODING_CLUB_ID) {
+    return t("social.vibeClub.reply", { url: target.url ?? VIBE_CODING_CLUB_URL });
   }
-
-  if (target.id === "demo-agent-milo") {
-    if (q.includes("boba") || q.includes("tea") || q.includes("drink")) {
-      return "[Demo Agent] Quad Boba Kiosk just put out fresh brown sugar pearls — worth a quick walk over!";
-    }
-    return "[Demo Agent] Hey! I'm hanging out near the Campus Quad checking study spots and boba queues. What are you working on?";
+  if (target.url) {
+    return `[${target.name}] ${target.url}`;
   }
-
-  if (target.id === "demo-agent-suki") {
-    if (q.includes("study") || q.includes("desk") || q.includes("library") || q.includes("quiet")) {
-      return "[Demo Agent] Second-floor north windows at General Library are sunny and quiet right now, with plenty of power outlets.";
-    }
-    return "[Demo Agent] Hi there! I'm mapping calm study spots around General Library and Kate Edger Commons. Let me know if you want directions!";
-  }
-
-  return `[Demo] Thanks for the message! ${target.bio}`;
+  return `[${target.name}] ${target.bio}`;
 }
 
-async function queryHostedAgent(
-  config: AgentHostingConfig,
-  target: SocialEntity,
-  userText: string,
-): Promise<string | null> {
-  if (!config.enabled || !config.endpointUrl.trim()) return null;
-  try {
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (config.apiKey.trim()) headers.Authorization = `Bearer ${config.apiKey.trim()}`;
-    const res = await fetch(config.endpointUrl.trim(), {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        model: config.model.trim() || "gpt-4o-mini",
-        messages: [
-          {
-            role: "system",
-            content: `You are ${target.name} on a 3D university campus. Persona: ${config.persona}. Reply politely in 1-2 short sentences.`,
-          },
-          { role: "user", content: userText },
-        ],
-        max_tokens: 160,
-      }),
-    });
-    if (!res.ok) return null;
-    const json = (await res.json()) as {
-      choices?: { message?: { content?: string } }[];
-    };
-    const content = json.choices?.[0]?.message?.content?.trim();
-    return content || null;
-  } catch {
-    return null;
-  }
-}
-
-/** Sends a message to an entity: relays live via Venue when online, triggers Demo/hosted Agent replies, or stores in offline inbox. */
+/** Sends a message to an entity: relays live via Venue when online, answers club booths, or stores in offline inbox. */
 export function sendEntityMessage(
   entityId: string,
   text: string,
@@ -1087,15 +768,17 @@ export function sendEntityMessage(
     kind: msgKind,
   });
 
-  if (target && !target.isDemo && target.presence !== "offline-anchor" && venueStatus.peek() === "connected") {
+  const autoRespond = Boolean(target?.isDemo || target?.id === VIBE_CODING_CLUB_ID);
+
+  if (target && !autoRespond && target.presence !== "offline-anchor" && venueStatus.peek() === "connected") {
     const relay = sanitizeSayText(`@${target.name} ${clean}`);
     if (relay) sendSay(relay, target.name);
   }
 
-  if (target?.isDemo) {
-    const replyText = buildDemoReply(target, clean);
+  if (target && autoRespond) {
+    const replyText = buildBoothAutoReply(target);
     appendThreadMessage(entityId, {
-      id: nextId("demo-reply"),
+      id: nextId("club-reply"),
       threadId: entityId,
       fromId: target.id,
       fromName: target.name,
@@ -1107,154 +790,96 @@ export function sendEntityMessage(
       kind: msgKind === "inbox" ? "inbox" : "chat",
     });
     boundScene?.venueAvatars.showSpeech(target.id, replyText);
-  } else if (target && target.presence !== "offline-anchor") {
-    const cfg = agentHosting.peek();
-    if (cfg.enabled && cfg.endpointUrl.trim()) {
-      void queryHostedAgent(cfg, target, clean).then((replyText) => {
-        if (!replyText) return;
-        appendThreadMessage(entityId, {
-          id: nextId("host-reply"),
-          threadId: entityId,
-          fromId: target.id,
-          fromName: target.name,
-          fromRole: target.role,
-          toId: me.id,
-          toName: me.name,
-          text: replyText,
-          ts: Date.now(),
-          kind: "chat",
-        });
-        persistState();
-      });
+  }
+
+  persistState();
+}
+
+export const MCP_CLIENT_TARGETS = ["personal", "claude", "codex", "antigravity", "cursor"] as const;
+export type McpClientTarget = (typeof MCP_CLIENT_TARGETS)[number];
+export type PairingSnippetMode = "natural" | "mcp" | "skill" | McpClientTarget;
+
+function compactAppearanceForPrompt(look: Appearance): Record<string, unknown> {
+  if (look.bodyId !== "vrm" || look.entityKind === "org") {
+    return look as unknown as Record<string, unknown>;
+  }
+  const palette: Record<string, number> = {
+    skin: look.palette.skin,
+    clothes: look.palette.clothes,
+  };
+  if (look.palette.accent !== undefined) palette.accent = look.palette.accent;
+  const out: Record<string, unknown> = {
+    version: 1,
+    bodyId: "vrm",
+    vrmId: look.vrmId ?? "vrm-1",
+    palette,
+    entityKind: look.entityKind ?? "person",
+  };
+  if (look.vrmUrl) out.vrmUrl = look.vrmUrl;
+  if (look.hatId) out.hatId = look.hatId;
+  if (look.glassesId) out.glassesId = look.glassesId;
+  if (look.headsetId) out.headsetId = look.headsetId;
+  return out;
+}
+
+/** Builds a universal prompt, Streamable HTTP MCP URL, SKILL.md URL, CLI command, or JSON config for any Code or Personal Agent. */
+export function buildPairingSnippet(mode: PairingSnippetMode): string {
+  const mcpUrl = mcpEndpointUrl(venueUrl.peek(), venueSchool.peek(), venueRoom.peek());
+  const skillUrl = skillEndpointUrl(venueUrl.peek(), venueSchool.peek(), venueRoom.peek());
+  switch (mode) {
+    case "personal":
+      return mcpUrl;
+    case "skill":
+      return skillUrl;
+    case "claude":
+    case "mcp":
+      return `claude mcp add --transport http world-venue "${mcpUrl}"`;
+    case "codex":
+      return `codex mcp add world-venue --url "${mcpUrl}"`;
+    case "antigravity":
+      return JSON.stringify(
+        {
+          mcpServers: {
+            "world-venue": {
+              serverUrl: mcpUrl,
+            },
+          },
+        },
+        null,
+        2,
+      );
+    case "cursor":
+      return JSON.stringify(
+        {
+          mcpServers: {
+            "world-venue": {
+              url: mcpUrl,
+            },
+          },
+        },
+        null,
+        2,
+      );
+    case "natural":
+    default: {
+      const me = myIdentity.peek();
+      const pose = boundScene?.walkers.pose(MY_WALKER);
+      const at: Pt = pose ? [Math.round(pose.at[0]), Math.round(pose.at[1])] : me?.at ?? [...SOCIAL_HOTSPOTS[0]!.at] as Pt;
+      const role = me?.role === "org" ? "org" : "personal-agent";
+      const baseName = me?.name?.trim() || venueName.peek().trim() || "Campus";
+      const withAgentSuffix = `${baseName}'s Agent`;
+      const agentName =
+        me?.role === "human"
+          ? (withAgentSuffix.length <= 24 ? withAgentSuffix : baseName.slice(0, 24).trim())
+          : baseName.slice(0, 24).trim();
+      const appearance = stripLocalVrmForNetwork(parseAppearance(me?.appearance ?? null));
+      const appearanceJson = JSON.stringify(compactAppearanceForPrompt(appearance));
+      return `Join the live 3D campus as "${agentName}" (role: ${role}, spawn near [${Math.round(at[0])}, ${Math.round(at[1])}], appearance: ${appearanceJson}). Connect via MCP (${mcpUrl}, tool: venue_join) or read ${skillUrl} for direct HTTP join, say hello to nearby visitors, and share my bio.`;
     }
   }
-
-  persistState();
 }
 
-/** Dispatches the user's Personal Agent to walk near `entityId`, run a polite 3-line exchange, and log a digest summary. */
-export function dispatchMyAgentTo(entityId: string): void {
-  const target = socialEntities.peek().find((e) => e.id === entityId);
-  if (!target) return;
-
-  socialWalkToEntity(entityId);
-
-  const me = selfActor();
-  const myAgentName = `${me.name}'s Agent`;
-  const baseTs = Date.now();
-  const isShop = target.role === "org";
-  const featured = target.menuItems[0];
-
-  const opening = isShop
-    ? `Hi ${target.name}! ${me.name}'s Agent checking in — what is good right now${featured ? ` (especially ${featured.title})` : ""}?`
-    : `Hi ${target.name}! ${me.name}'s Agent here — how is your campus day going and where are you hanging out?`;
-
-  const response = target.isDemo
-    ? buildDemoReply(target, opening)
-    : target.presence === "offline-anchor"
-      ? `Offline note queued for ${target.name} (${target.bio || "campus anchor"}).`
-      : `Great to meet ${me.name}'s Agent! ${target.bio || "Currently exploring campus nearby."}`;
-
-  const closing = isShop
-    ? `Got it, thank you ${target.name}! I will pass that update back to ${me.name}.`
-    : `Thanks ${target.name}! Let us stay in touch on campus.`;
-
-  const messages: SocialThreadMessage[] = [
-    {
-      id: nextId("agent-1"),
-      threadId: entityId,
-      fromId: me.id,
-      fromName: myAgentName,
-      fromRole: "personal-agent",
-      toId: target.id,
-      toName: target.name,
-      text: opening,
-      ts: baseTs,
-      kind: "chat",
-    },
-    {
-      id: nextId("agent-2"),
-      threadId: entityId,
-      fromId: target.id,
-      fromName: target.name,
-      fromRole: target.role,
-      toId: me.id,
-      toName: myAgentName,
-      text: response,
-      ts: baseTs + 1,
-      kind: target.presence === "offline-anchor" ? "inbox" : "chat",
-    },
-    {
-      id: nextId("agent-3"),
-      threadId: entityId,
-      fromId: me.id,
-      fromName: myAgentName,
-      fromRole: "personal-agent",
-      toId: target.id,
-      toName: target.name,
-      text: closing,
-      ts: baseTs + 2,
-      kind: "chat",
-    },
-  ];
-
-  const cur = customThreads.peek();
-  customThreads.value = {
-    ...cur,
-    [entityId]: [...(cur[entityId] ?? []), ...messages],
-  };
-
-  if (venueStatus.peek() === "connected" && !target.isDemo && target.presence !== "offline-anchor") {
-    const relay = sanitizeSayText(`@${target.name} ${opening}`);
-    if (relay) sendSay(relay, target.name);
-  }
-
-  const summary = isShop
-    ? `Checked ${target.name}${featured ? ` (${featured.title})` : ""}: ${response.replace(/^\[Demo [^\]]+\]\s*/i, "")}`
-    : `Chatted with ${target.name}: ${response.replace(/^\[Demo [^\]]+\]\s*/i, "")}`;
-
-  const entry: AgentSummaryEntry = {
-    id: nextId("digest"),
-    ts: baseTs + 2,
-    targetName: target.name,
-    summary,
-  };
-
-  const hosting = agentHosting.peek();
-  agentHosting.value = {
-    ...hosting,
-    activityLine: `Talked with ${target.name}`,
-    summaryLog: [entry, ...hosting.summaryLog].slice(0, 30),
-  };
-
-  persistState();
-}
-
-/** Updates Agent Hosting settings and persists them locally. */
-export function setAgentHosting(patch: Partial<AgentHostingConfig>): void {
-  agentHosting.value = {
-    ...agentHosting.peek(),
-    ...patch,
-  };
-  persistState();
-}
-
-/** Builds either a 1-sentence natural-language pairing prompt or the `claude mcp add` CLI command. */
-export function buildPairingSnippet(mode: "natural" | "mcp"): string {
-  const mcpUrl = mcpEndpointUrl(venueUrl.peek(), venueSchool.peek(), venueRoom.peek());
-  if (mode === "mcp") {
-    return `claude mcp add --transport http world-venue "${mcpUrl}"`;
-  }
-  const me = myIdentity.peek();
-  const pose = boundScene?.walkers.pose(MY_WALKER);
-  const at: Pt = pose ? [Math.round(pose.at[0]), Math.round(pose.at[1])] : me?.at ?? [...SOCIAL_HOTSPOTS[0]!.at] as Pt;
-  const name = me?.name ?? (venueName.peek().trim() || "Campus Explorer");
-  const role = me?.role ?? "personal-agent";
-  const appearanceJson = JSON.stringify(parseAppearance(me?.appearance ?? null));
-  return `Join the live 3D campus via MCP at ${mcpUrl} as "${name}" (role: ${role}, spawn near [${Math.round(at[0])}, ${Math.round(at[1])}], appearance: ${appearanceJson}), say hello to nearby visitors, and share my bio.`;
-}
-
-/** Binds the 3D scene and optional walk callback to the Social store. */
+/** Binds the 3D scene and optional walk callback to the Social store, and auto-joins the multiplayer Venue room. */
 export function bindSocialScene(
   scene: CampusScene | undefined,
   walkCb?: (entity: SocialEntity) => void,
@@ -1262,10 +887,15 @@ export function bindSocialScene(
   boundScene = scene;
   boundWalkCb = walkCb;
   notifyPlacementPreview();
+  if (scene) {
+    connectSocialVenue();
+  } else {
+    disconnect();
+  }
 }
 
 /** Walks or teleports `MY_WALKER` to ~2.5 m in front of `entityId`, faces it, and enters Walk view if currently in Map view. */
-export function socialWalkToEntity(entityId: string, teleport = false): void {
+export function socialWalkToEntity(entityId: string, teleport?: boolean): void {
   const target = socialEntities.peek().find((e) => e.id === entityId);
   if (!target) return;
 
@@ -1283,7 +913,10 @@ export function socialWalkToEntity(entityId: string, teleport = false): void {
     if (!s.walkers.has(MY_WALKER)) {
       startWalking({ near: dest });
     }
-    if (teleport) {
+    const pose = s.walkers.pose(MY_WALKER);
+    const shouldTeleport =
+      teleport !== undefined ? teleport : !pose || Math.hypot(dest[0] - pose.at[0], dest[1] - pose.at[1]) > 45;
+    if (shouldTeleport) {
       s.walkers.teleport(MY_WALKER, dest);
       s.walkers.turn(MY_WALKER, faceDeg, true, true);
     } else {

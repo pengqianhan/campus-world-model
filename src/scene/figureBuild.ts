@@ -1,5 +1,5 @@
 // The base body, all garments and all rig instances use the same bind transforms.
-import { AnimationMixer, Bone, BufferAttribute, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry,
+import { AnimationMixer, Bone, Box3, BufferAttribute, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry,
   DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D,
   RingGeometry, SkinnedMesh, SphereGeometry, type Texture, Vector3, type AnimationClip } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -19,7 +19,7 @@ export interface BodyAsset {
 export const WALKER_MODEL: "tripo" | "student" = "student";
 
 let body: Promise<BodyAsset> | undefined;
-let walkerBody: Promise<BodyAsset> | undefined;
+let tripoBody: Promise<BodyAsset> | undefined;
 export function loadBody(): Promise<BodyAsset> {
   body ??= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/student.glb`).then(gltf => {
     const parts = new Map<string, BufferGeometry>();
@@ -40,9 +40,8 @@ export function loadBody(): Promise<BodyAsset> {
   return body;
 }
 
-export function loadWalkerBody(): Promise<BodyAsset> {
-  if (WALKER_MODEL === "student") return loadBody();
-  walkerBody ??= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/walker-tripo.glb`).then(gltf => {
+export function loadTripoBody(): Promise<BodyAsset> {
+  tripoBody ??= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/walker-tripo.glb`).then(gltf => {
     const parts = new Map<string, BufferGeometry>();
     let first: SkinnedMesh | undefined;
     gltf.scene.traverse(node => {
@@ -56,10 +55,35 @@ export function loadWalkerBody(): Promise<BodyAsset> {
       }
     });
     if (!first) throw new Error("walker-tripo.glb has no SkinnedMesh");
+    const idleClip = gltf.animations.find(c => c.name === "idle");
+    if (idleClip) {
+      const mixer = new AnimationMixer(gltf.scene);
+      const act = mixer.clipAction(idleClip);
+      act.play();
+      mixer.update(0);
+      gltf.scene.updateMatrixWorld(true);
+      first.computeBoundingBox();
+      const box = new Box3().setFromObject(gltf.scene);
+      const rawHeight = box.max.y - box.min.y;
+      if (rawHeight > 0.5) {
+        gltf.scene.scale.multiplyScalar(1.72 / rawHeight);
+        gltf.scene.updateMatrixWorld(true);
+        first.computeBoundingBox();
+        const fitted = new Box3().setFromObject(gltf.scene);
+        if (Math.abs(fitted.min.y) > 0.005) {
+          gltf.scene.position.y -= fitted.min.y;
+        }
+      }
+      mixer.stopAllAction();
+    }
     const atlas = (first.material as MeshLambertMaterial).map!;
     return { scene: gltf.scene, atlas, clips: gltf.animations, parts };
-  }).catch(error => { walkerBody = undefined; throw error; });
-  return walkerBody;
+  }).catch(error => { tripoBody = undefined; throw error; });
+  return tripoBody;
+}
+
+export function loadWalkerBody(): Promise<BodyAsset> {
+  return WALKER_MODEL === "student" ? loadBody() : loadTripoBody();
 }
 
 const outfits = new Map<string, BufferGeometry>();
@@ -74,19 +98,35 @@ export function applyAppearance(asset: BodyAsset, mesh: SkinnedMesh, look: Appea
   if (!asset.parts.has("face")) {
     const unified = asset.parts.get("body");
     if (unified) mesh.geometry = unified;
-    let material = materials.get("walker-tripo");
+    const clothesIdx = paletteIndex(look.palette.clothes, 0);
+    const tripoKey = `walker-tripo:${clothesIdx}`;
+    let material = materials.get(tripoKey);
     if (!material) {
-      material = new MeshLambertMaterial({ map: asset.atlas });
-      materials.set("walker-tripo", material);
+      const tint = new Color(0xffffff).lerp(new Color(HUMAN_PALETTES[clothesIdx]!.top), 0.3);
+      material = new MeshLambertMaterial({ map: asset.atlas, color: tint });
+      materials.set(tripoKey, material);
     }
     mesh.material = material;
     return;
   }
-  const names = ["face", "hands", "ankles",
-    look.hairId, look.topId, look.bottomId, look.shoesId];
-  if (look.hairId === "crop") names.push("scalp");
+  const fem = look.bodyId === "feminine";
+  const has = (n: string): boolean => asset.parts.has(n);
+  const faceName = fem && has("faceFem") ? "faceFem" : "face";
+  const femTop = `${look.topId}Fem`;
+  const topName = fem && has(femTop) ? femTop : look.topId;
+  const hairName = has(look.hairId) ? look.hairId : "sweep";
+
+  const names = [faceName, "hands", hairName, topName, look.shoesId];
+  if (look.bottomId === "skirt" || look.bottomId === "shorts") {
+    names.push(has(look.bottomId) ? look.bottomId : "trousers");
+    if (has("bareLegs")) names.push("bareLegs");
+    else names.push("ankles");
+  } else {
+    names.push(fem && has("trousersFem") ? "trousersFem" : "trousers", "ankles");
+  }
+  if (hairName === "crop") names.push("scalp");
   if (look.backId) names.push("pack", "strapL", "strapR");
-  if (look.topId === "jacket") names.push("jacketCollar");
+  if (look.topId === "jacket" && !fem) names.push("jacketCollar");
   if (gear?.cap) names.push("cap");
   if (gear?.hiVisVest) names.push("vest");
   if (gear?.clipboard) names.push("clipboard");

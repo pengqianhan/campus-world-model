@@ -6,11 +6,25 @@ import { appearanceKey, parseAppearance, type Appearance } from "../shared/appea
 // visitor's browser.
 import { batch, effect, signal } from "@preact/signals";
 import type { CampusScene, WalkerView } from "../scene/CampusScene.ts";
-import { DRONE_CEILING, DRONE_TOP, MAX_SPEED, SCOOTER_TOP, WALK_SPEED, type Ride, type WalkResult } from "../scene/walkers.ts";
-import { RIDES } from "../scene/rides.ts";
+import {
+  CAR_TOP,
+  DRONE_CEILING,
+  DRONE_TOP,
+  MAX_SPEED,
+  MECHA_CLIMB,
+  MECHA_TOP,
+  SCOOTER_TOP,
+  WALK_SPEED,
+  type CampusRideSpec,
+  type NearbyCampusRide,
+  type Ride,
+  type WalkResult,
+} from "../scene/walkers.ts";
+import { RIDES, type SocialCarKind } from "../scene/rides.ts";
 import type { Pt } from "../shared/geo.ts";
 import { school } from "@school";
 import { parseRoomCode } from "../shared/roomcode.ts";
+import { validateSocialSpot } from "../shared/social.ts";
 import { formatMinutes } from "../shared/time.ts";
 import { bearing, compass, describeBuilding, look, relative, type Look } from "../shared/walkerLook.ts";
 import { IndoorMap, floorRings, floorSpaces, spaceAt } from "../shared/indoor.ts";
@@ -54,6 +68,10 @@ export const walkerOn = signal(false);
 export const walkerView = signal<WalkerView>("map");
 /** How the visitor's walker gets about. */
 export const walkerRide = signal<Ride>("walk");
+/** Selected social car model (`sports`, `sedan`, `suv`, `pickup`, `taxi`, `bus`). */
+export const walkerCarKind = signal<SocialCarKind>("sports");
+/** Selected Exo-Suit armor trim (`0..3`). */
+export const walkerMechaStyle = signal<number>(0);
 /** Whether the walk's panels are hidden, for a clean view; the button that brings them back stays. */
 export const hudHidden = signal(false);
 /** Whether the Street Walk Go-to popover (#walker-menu) is open. */
@@ -61,16 +79,20 @@ export const walkerMenuOpen = signal(false);
 /** What the speed and height read, refreshed ten times a second while walking. */
 export const walkerGauge = signal<{ ride: Ride; speed: number; altitude?: number; heading: number } | undefined>(undefined);
 
-/** Metres a second the keys and the stick ask for: on foot, on the scooter, and flying. */
+/** Metres a second the keys and the stick ask for: on foot, on the scooter, driving, in the Exo-Suit, and flying. */
 export const PACE = {
   walk: { forward: WALK_SPEED, fast: WALK_SPEED * 2.5, back: WALK_SPEED * 0.6, turn: 100 },
   scooter: { forward: 16 / 3.6, fast: SCOOTER_TOP, back: 1, turn: 90 },
+  car: { forward: 10, fast: CAR_TOP, back: 4.5, turn: 95 },
+  mecha: { forward: 7.5, fast: MECHA_TOP, back: 4, turn: 110, climb: MECHA_CLIMB },
   fly: { forward: 8, fast: DRONE_TOP, back: 4, turn: 90, climb: 4 },
 } as const;
 /** What the panel shows about the visitor's walker, refreshed a few times a second. */
 export const walkerStatus = signal<
   { near?: string; nearId?: string; nearMetres?: number; walking: boolean; indoor?: string; floor?: string } | undefined
 >(undefined);
+/** Nearest unoccupied parked campus vehicle/Exo-Suit/drone within boarding reach of MY_WALKER. */
+export const nearbyCampusRide = signal<NearbyCampusRide | undefined>(undefined);
 /** Opt-in legacy Study Quest / GTA open-world game mode (?game=1). */
 export const legacyGameRequested = signal(false);
 /** Building clicked in Social Walk view, offering walk-to-door vs view-floor-plans. */
@@ -81,6 +103,65 @@ export const walkDestinationFar = signal<{ at: Pt; metres: number } | undefined>
 export const ENTER_REACH = 8;
 
 let scene: CampusScene | undefined;
+let parkedFleetKey: string | undefined;
+
+const UOA_CITY_RIDES: readonly CampusRideSpec[] = [
+  { id: "quad-scooter", ride: "scooter", styleIdx: 0, at: [-44, 222], heading: 78 },
+  { id: "quad-mecha", ride: "mecha", styleIdx: 0, at: [-41, 211], heading: 35 },
+  { id: "princes-sports", ride: "car", carKind: "sports", styleIdx: 0, at: [-31, 226], heading: 162 },
+  { id: "princes-suv", ride: "car", carKind: "suv", styleIdx: 1, at: [-25, 198], heading: 342 },
+  { id: "princes-bus", ride: "car", carKind: "bus", styleIdx: 0, at: [-21, 240], heading: 162 },
+  { id: "quad-drone", ride: "fly", styleIdx: 0, at: [-53, 213], heading: 90 },
+  { id: "library-mecha", ride: "mecha", styleIdx: 2, at: [4, 134], heading: 310 },
+  { id: "library-scooter", ride: "scooter", styleIdx: 1, at: [14, 122], heading: 20 },
+  { id: "science-pickup", ride: "car", carKind: "pickup", styleIdx: 2, at: [18, 174], heading: 162 },
+  { id: "princes-taxi", ride: "car", carKind: "taxi", styleIdx: 0, at: [-16, 178], heading: 342 },
+];
+
+function buildCampusFleet(campusId: string): CampusRideSpec[] {
+  const d = data.value;
+  const s = scene;
+  if (!d || !s) return [];
+  const map = s.walkingMap();
+  const buildings = d.campus.buildings;
+
+  let candidates: readonly CampusRideSpec[];
+  if (UOA && campusId === "city") {
+    candidates = UOA_CITY_RIDES;
+  } else {
+    const center = START[campusId] ?? d.campusById.get(campusId)?.center ?? [0, 0];
+    candidates = [
+      { id: `${campusId}-scooter`, ride: "scooter", styleIdx: 0, at: [center[0] + 4, center[1] + 4], heading: 70 },
+      { id: `${campusId}-mecha`, ride: "mecha", styleIdx: 0, at: [center[0] + 7, center[1] - 5], heading: 30 },
+      { id: `${campusId}-sports`, ride: "car", carKind: "sports", styleIdx: 0, at: [center[0] + 14, center[1] + 8], heading: 160 },
+      { id: `${campusId}-suv`, ride: "car", carKind: "suv", styleIdx: 1, at: [center[0] - 12, center[1] + 10], heading: 340 },
+      { id: `${campusId}-drone`, ride: "fly", styleIdx: 0, at: [center[0] - 5, center[1] - 6], heading: 90 },
+      { id: `${campusId}-bus`, ride: "car", carKind: "bus", styleIdx: 0, at: [center[0] + 18, center[1] - 12], heading: 180 },
+    ];
+  }
+
+  const placed: CampusRideSpec[] = [];
+  for (const spec of candidates) {
+    const open = map?.freeNear(spec.at, 18) ?? spec.at;
+    const check = validateSocialSpot(open, buildings, map, { requireOpenGround: !!map });
+    if (!check.ok) continue;
+    placed.push({ ...spec, at: check.at });
+  }
+  return placed;
+}
+
+function syncCampusVehicles(): void {
+  const s = scene;
+  if (!s) return;
+  const show = walkerOn.value && !gameOn.value && !!data.value;
+  s.walkers.setParkedRidesVisible(show);
+  if (!show) return;
+  const key = `${school.id}:${selCampus.value}`;
+  if (parkedFleetKey !== key) {
+    parkedFleetKey = key;
+    s.walkers.setParkedRides(buildCampusFleet(selCampus.value));
+  }
+}
 
 export function wearAppearance(value: Appearance): boolean {
   const look = parseAppearance(value);
@@ -184,6 +265,8 @@ function shownWalker(name: string): boolean {
 /** The words for how a walker gets about, in the look report. */
 function riding(st: { ride: Ride; altitude?: number }): string {
   if (st.ride === "scooter") return "on a scooter, ";
+  if (st.ride === "car") return "driving a vehicle, ";
+  if (st.ride === "mecha") return (st.altitude ?? 0) > 0.35 ? `jet-flying in an Exo-Suit ${Math.round(st.altitude ?? 0)} m above the ground, ` : "in an Exo-Suit, ";
   if (st.ride === "fly") return `flying its drone ${Math.round(st.altitude ?? 0)} m above the ground, `;
   return "";
 }
@@ -359,10 +442,11 @@ function startPoint(near: unknown): { at: Pt; heading: number; campus?: string }
 export function startWalking(opts: { name?: string; near?: unknown } = {}): Reply {
   const s = need();
   walkerOn.value = true;
-  const name = cleanName(opts.name);
   // A walker started here with no place asked for stands at its campus's start (`home`).
+  const name = cleanName(opts.name);
   const home = !s.walkers.has(name) && opts.near === undefined;
   if (!s.walkers.has(name)) spawn({ name, near: opts.near });
+  syncCampusVehicles();
   return { walkers: s.walkers.names().map((n) => s.walkers.state(n)), home };
 }
 
@@ -371,6 +455,7 @@ export function stopWalking(): void {
   const s = scene;
   // A game played with the walker ends with the walk.
   stopGame();
+  parkedFleetKey = undefined;
   if (s) {
     s.setWalkerView("map");
     s.walkers.clear();
@@ -379,6 +464,7 @@ export function stopWalking(): void {
     legacyGameRequested.value = false;
     walkBuildingChoice.value = undefined;
     walkDestinationFar.value = undefined;
+    nearbyCampusRide.value = undefined;
     walkerOn.value = false;
     walkerView.value = "map";
     walkerRide.value = "walk";
@@ -397,11 +483,38 @@ export function teleportWalkerTo(at: Pt): void {
   scene.walkers.teleport(MY_WALKER, at);
 }
 
+/** Walks or rides `MY_WALKER` to a Search result (`building` or `room` code) when in non-game Street Walk mode. */
+export function walkToFromSearch(to: string, goalAt?: Pt): void {
+  if (!scene || !walkerOn.peek() || gameOn.peek()) return;
+  const rideNow = walkerRide.peek();
+  const speed =
+    rideNow === "fly"
+      ? PACE.fly.forward
+      : rideNow === "car"
+        ? PACE.car.forward
+        : rideNow === "mecha"
+          ? PACE.mecha.forward
+          : rideNow === "scooter"
+            ? PACE.scooter.forward
+            : CLICK_SPEED;
+  walkBuildingChoice.value = undefined;
+  const st = scene.walkers.state(MY_WALKER);
+  if (st && goalAt) {
+    const dist = Math.hypot(goalAt[0] - st.at[0], goalAt[1] - st.at[1]);
+    if (dist > 40) {
+      const openAt = scene.walkingMap()?.freeNear(goalAt, 35) ?? goalAt;
+      walkDestinationFar.value = { at: openAt, metres: Math.round(dist) };
+    }
+  }
+  void run("walk", { name: MY_WALKER, to, speed }).finally(() => {
+    walkDestinationFar.value = undefined;
+  });
+}
+
 /**
- * How a walker gets about: "walk", "scooter", or "fly", a drone flown in its place. The scooter and
- * the drone go out of doors only, so a walker inside comes out first; a drone lands, and the walker
- * stands on the free ground nearest the point under it. Flying, `height` sends the drone up or down
- * to so many metres above the ground.
+ * How a walker gets about: "walk", "scooter", "car", "mecha", or "fly", a drone flown in its place.
+ * Rides other than "walk" go out of doors only, so a walker inside comes out first; a drone or
+ * airborne Exo-Suit lands on free ground. Flying, `height` sends the drone up or down.
  */
 export async function ride(args: { name?: unknown; ride?: unknown; height?: unknown }): Promise<Reply> {
   const s = need();
@@ -414,6 +527,10 @@ export async function ride(args: { name?: unknown; ride?: unknown; height?: unkn
   }
   wandering.delete(name);
   if (want !== "walk" && s.walkers.state(name)!.indoor) leaveBuilding(name);
+  if (name === MY_WALKER) {
+    if (want === "car") s.walkers.setCarKind(name, walkerCarKind.peek());
+    else if (want === "mecha") s.walkers.setMechaStyle(name, walkerMechaStyle.peek());
+  }
   const took = want === "fly" && s.walkers.state(name)!.ride !== "fly";
   s.walkers.setRide(name, want);
   if (shownWalker(name) && name === MY_WALKER) walkerRide.value = want;
@@ -434,7 +551,11 @@ export async function ride(args: { name?: unknown; ride?: unknown; height?: unkn
         ? `A made-up drone flies in the walker's place, up to ${DRONE_CEILING} m above the ground and over the roofs; the walker stands down again where it lands.`
         : want === "scooter"
           ? "A made-up scooter, on the same paths as a walk, at up to 25 km/h."
-          : "On foot.",
+          : want === "car"
+            ? "A made-up campus vehicle on the map's paths and streets."
+            : want === "mecha"
+              ? `A made-up Exo-Suit on the ground or jet-flying up to ${DRONE_CEILING} m above the ground.`
+              : "On foot.",
   };
 }
 
@@ -464,10 +585,10 @@ export async function walk(args: { name?: unknown; to?: unknown; speed?: unknown
   if (far > MAX_WALK) {
     throw new Error(`${target.label} is ${(far / 1000).toFixed(1)} km away, too far to walk on this map. Start a walker there instead: spawn with near "${target.campus ?? target.building?.id ?? args.to}".`);
   }
-  // A drone flies straight there, over the roofs, and hovers over the place; a room is inside, so
+  // A drone (or airborne Exo-Suit) flies straight there, over the roofs; a room is inside, so
   // it lands and the walker goes in on foot.
-  if (st.ride === "fly" && !target.room) {
-    const result = await s.walkers.flyTo(name, goal, speed);
+  if ((st.ride === "fly" || (st.ride === "mecha" && (st.altitude ?? 0) > 0.35)) && !target.room) {
+    const result = await s.walkers.flyTo(name, goal, speed, st.ride === "mecha" && !target.building);
     return { walker: name, to: target.label, ...result, look: result.arrived ? await lookFrom(name) : undefined };
   }
 
@@ -605,7 +726,10 @@ export async function step(args: { name?: unknown; metres?: unknown; speed?: unk
   if (st.indoor) leaveBuilding(name);
   const rad = (st.heading * Math.PI) / 180;
   const to: Pt = [st.at[0] + Math.sin(rad) * metres, st.at[1] + Math.cos(rad) * metres];
-  const result = st.ride === "fly" ? await s.walkers.flyTo(name, to, speedOf(args.speed, AGENT_SPEED)) : await s.walkers.walkTo(name, to, speedOf(args.speed, AGENT_SPEED));
+  const result =
+    st.ride === "fly" || (st.ride === "mecha" && (st.altitude ?? 0) > 0.35)
+      ? await s.walkers.flyTo(name, to, speedOf(args.speed, AGENT_SPEED), st.ride === "mecha")
+      : await s.walkers.walkTo(name, to, speedOf(args.speed, AGENT_SPEED));
   return { walker: name, ...result, at: s.walkers.state(name)!.at };
 }
 
@@ -763,20 +887,34 @@ export async function run(command: string, args: Record<string, unknown> = {}): 
 /** Connects the walkers to the scene, and puts the commands on the page for agents. */
 export function bindWalkerScene(s: CampusScene | undefined): void {
   scene = s;
+  parkedFleetKey = undefined;
   window.clearInterval(statusTimer);
+  fleetSyncStop?.();
+  fleetSyncStop = undefined;
   if (!s) return;
   s.onWalkPick = (pick) => {
     if (!s.walkers.has(MY_WALKER) && !s.viewedWalker) return;
     const name = s.viewedWalker ?? MY_WALKER;
     const st = s.walkers.state(name);
     if (!st) return;
-    // A drone flies over the roofs to the place, and hovers over a building; a scooter rides there.
+    // A drone flies over the roofs to the place, and hovers over a building; an airborne Exo-Suit flies to clicked ground and lands.
     if (st.ride === "fly") {
       const to = pick.at ?? (pick.building ? data.value?.buildingById.get(pick.building)?.center : undefined);
       if (to) void s.walkers.flyTo(name, to, PACE.fly.forward);
       return;
     }
-    const speed = st.ride === "scooter" ? PACE.scooter.forward : CLICK_SPEED;
+    if (st.ride === "mecha" && (st.altitude ?? 0) > 0.35 && pick.at) {
+      void s.walkers.flyTo(name, pick.at, PACE.mecha.forward, true);
+      return;
+    }
+    const speed =
+      st.ride === "car"
+        ? PACE.car.forward
+        : st.ride === "mecha"
+          ? PACE.mecha.forward
+          : st.ride === "scooter"
+            ? PACE.scooter.forward
+            : CLICK_SPEED;
     if (pick.building) {
       if (!gameOn.peek()) {
         const b = data.value?.buildingById.get(pick.building);
@@ -807,17 +945,19 @@ export function bindWalkerScene(s: CampusScene | undefined): void {
     if (!st) {
       walkerStatus.value = undefined;
       walkerGauge.value = undefined;
+      nearbyCampusRide.value = undefined;
       return;
     }
     walkerGauge.value = { ride: st.ride, speed: st.speed, altitude: st.altitude, heading: st.heading };
     if (walkerRide.peek() !== st.ride) walkerRide.value = st.ride;
+    nearbyCampusRide.value = !gameOn.peek() ? s.walkers.nearestParkedRide(MY_WALKER) : undefined;
     // Where it is, less often: the buildings near it take a little working out.
     if (tick++ % 4) return;
     const near = st.indoor ? undefined : buildingsNear(st.at, 150)[0];
     const inB = st.indoor ? data.value?.buildingById.get(st.indoor.building) : undefined;
     walkerStatus.value = {
       // Over a building, the distance to its walls says nothing.
-      near: near ? (st.ride === "fly" && near.distance === 0 ? called(near.b, true) : `${called(near.b, true)} · ${Math.round(near.distance)} m`) : undefined,
+      near: near ? ((st.ride === "fly" || (st.ride === "mecha" && (st.altitude ?? 0) > 0.35)) && near.distance === 0 ? called(near.b, true) : `${called(near.b, true)} · ${Math.round(near.distance)} m`) : undefined,
       nearId: near?.b.id,
       nearMetres: near ? Math.round(near.distance) : undefined,
       walking: st.walking,
@@ -849,11 +989,20 @@ export function bindWalkerScene(s: CampusScene | undefined): void {
       });
     }
   });
+  // Keep parked campus vehicles synced with walking state, campus selection, and Study Quest visibility.
+  fleetSyncStop = effect(() => {
+    void walkerOn.value;
+    void gameOn.value;
+    void selCampus.value;
+    void data.value;
+    syncCampusVehicles();
+  });
   // A walk the address asked for before the scene was up starts now, though not straight away: the
   // host gives the scene its campus after this, and may be in the middle of a render.
   queueMicrotask(startUrlWalk);
 }
 let syncStop: (() => void) | undefined;
+let fleetSyncStop: (() => void) | undefined;
 
 /** The walk the address asks for, until the scene and the data are both in to start it. */
 const urlWalk = signal<{ walk: string; view: "follow" | "eyes"; ride?: Ride } | undefined>(undefined);
@@ -894,7 +1043,7 @@ export function startWalkerFromUrl(): void {
     urlWalk.value = {
       walk: walkParam ?? "1",
       view: v === "eyes" ? "eyes" : "follow",
-      ride: r === "scooter" ? "scooter" : undefined,
+      ride: r === "scooter" || r === "car" || r === "mecha" ? r : undefined,
     };
   }
   startUrlWalk();
@@ -910,7 +1059,9 @@ export function startWalkerFromUrl(): void {
     } else if (walkerOn.value) {
       extras.walk = "1";
       if (walkerView.value !== "map") extras.view = walkerView.value;
-      if (walkerRide.value === "scooter") extras.ride = "scooter";
+      if (walkerRide.value === "scooter" || walkerRide.value === "car" || walkerRide.value === "mecha") {
+        extras.ride = walkerRide.value;
+      }
       if (legacyGameRequested.value) extras.game = "1";
     }
     const cur = urlExtras.peek();
@@ -970,10 +1121,47 @@ setPadSteer((forward, turn, run) => {
   } else steerByHand(forward > 0 ? forward * pace.fast : forward * pace.back, turn * Math.abs(turn) * 120);
 });
 
-/** The visitor's walker gets about another way: from the buttons, the number keys and the address. */
+/** The visitor's walker gets about another way: from the ride menu and the address. */
 export function rideAs(want: Ride): void {
   if (!walkerOn.value) return;
   void run("ride", { name: MY_WALKER, ride: want });
+}
+
+/** Picks a vehicle model for the visitor's walker and switches to car driving if needed. */
+export function chooseCarKind(kind: SocialCarKind): void {
+  walkerCarKind.value = kind;
+  if (!walkerOn.value) return;
+  scene?.walkers.setCarKind(MY_WALKER, kind);
+  if (walkerRide.peek() !== "car") rideAs("car");
+}
+
+/** Picks an Exo-Suit armor trim (`0..3`) for the visitor's walker and equips the Exo-Suit if needed. */
+export function chooseMechaStyle(styleIdx: number): void {
+  walkerMechaStyle.value = styleIdx;
+  if (!walkerOn.value) return;
+  scene?.walkers.setMechaStyle(MY_WALKER, styleIdx);
+  if (walkerRide.peek() !== "mecha") rideAs("mecha");
+}
+
+/** Boards the nearest parked campus vehicle/Exo-Suit/drone, or parks and dismounts if currently riding. */
+export function boardOrExitCampusRide(): boolean {
+  if (!walkerOn.value || gameOn.peek() || !scene) return false;
+  const cur = scene.walkers.state(MY_WALKER);
+  if (!cur) return false;
+  if (cur.ride !== "walk") {
+    const exited = scene.walkers.exitParkedRide(MY_WALKER);
+    if (!exited) return false;
+    walkerRide.value = "walk";
+    nearbyCampusRide.value = scene.walkers.nearestParkedRide(MY_WALKER);
+    return true;
+  }
+  const boarded = scene.walkers.boardParkedRide(MY_WALKER);
+  if (!boarded) return false;
+  if (boarded.ride === "car" && boarded.carKind) walkerCarKind.value = boarded.carKind;
+  if (boarded.ride === "mecha") walkerMechaStyle.value = boarded.styleIdx;
+  walkerRide.value = boarded.ride;
+  nearbyCampusRide.value = undefined;
+  return true;
 }
 
 /** Toggles the visitor's camera view between behind the character and first-person eyes. */
@@ -1037,10 +1225,14 @@ export function startWalkerKeys(): () => void {
       hudHidden.value = !hudHidden.value;
       return;
     }
+    if (!e.repeat && k === "f" && !gameOn.peek()) {
+      if (boardOrExitCampusRide()) e.preventDefault();
+      return;
+    }
     if (!keys.has(k)) return;
     const inGameVeh = !!scene?.game?.on && scene.game.inVehicle() && !gameHolds();
-    // Space climbs only in the air or handbrakes a vehicle; elsewhere it is left to the page or game jump.
-    if (k === " " && walkerRide.value !== "fly" && !inGameVeh) return;
+    // Space climbs only in the air (drone or Exo-Suit) or handbrakes a vehicle; elsewhere it is left to the page or game jump.
+    if (k === " " && walkerRide.value !== "fly" && walkerRide.value !== "mecha" && !inGameVeh) return;
     if (k.startsWith("arrow") || k === " ") e.preventDefault();
     held.add(k);
     apply();

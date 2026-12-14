@@ -1,16 +1,29 @@
+import { readFileSync, statSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   BOOTH_PALETTES,
+  CHARACTER_PRESETS,
   HUMAN_PALETTES,
+  LOCAL_VRM_URI,
+  STUDIO_BODY_IDS,
+  VRM_IDS,
   accessoryCatalogue,
   boothCatalogue,
+  catalogue,
   defaultAppearance,
   defaultBoothAppearance,
+  normalizeStudioAppearance,
   npcAppearance,
   parseAppearance,
   randomBoothAppearance,
   randomPersonAppearance,
+  sanitizeVrmUrl,
+  stripLocalVrmForNetwork,
 } from "../src/shared/appearance.ts";
+import { parseClientMessage } from "../src/shared/venue.ts";
+import { MAX_VRM_BYTES, validateVrmBuffer } from "../src/app/vrmStorage.ts";
+import { createStylizedRig, type StylizedBodyId } from "../src/scene/stylizedFigures.ts";
 
 describe("local appearance v1", () => {
   it("keeps an empty backpack slot and valid colours through JSON", () => {
@@ -121,7 +134,7 @@ describe("local appearance v1", () => {
     if (p1.hatId) expect(accessoryCatalogue.hatId).toContain(p1.hatId);
     if (p1.glassesId) expect(accessoryCatalogue.glassesId).toContain(p1.glassesId);
     if (p1.headsetId) expect(accessoryCatalogue.headsetId).toContain(p1.headsetId);
-    if (p1.handPropId) expect(accessoryCatalogue.handPropId).toContain(p1.handPropId);
+    expect(p1.handPropId).toBeUndefined();
   });
 
   it("generates deterministic, valid stationary booth appearances", () => {
@@ -141,5 +154,206 @@ describe("local appearance v1", () => {
     expect(typeof b1.booth!.hasClerk).toBe("boolean");
     expect(parseAppearance(b1)).toEqual(b1);
     expect(b1.booth).not.toEqual(b2.booth);
+  });
+
+  it("supports all 7 body styles, 7 hairstyles, 3 tops, 3 bottom styles, and 16 palettes through parseAppearance", () => {
+    expect(catalogue.bodyId).toEqual(["vrm", "student", "feminine", "tripo", "bot", "chibi", "voxel"]);
+    expect(catalogue.hairId).toEqual(["sweep", "crop", "bob", "ponytail", "longwave", "buns", "curls"]);
+    expect(catalogue.topId).toEqual(["crew", "jacket", "cardigan"]);
+    expect(catalogue.bottomId).toEqual(["trousers", "skirt", "shorts"]);
+    expect(VRM_IDS).toHaveLength(12);
+    expect(HUMAN_PALETTES).toHaveLength(16);
+
+    for (const bodyId of catalogue.bodyId) {
+      for (const hairId of catalogue.hairId) {
+        for (const topId of catalogue.topId) {
+          for (const bottomId of catalogue.bottomId) {
+            const parsed = parseAppearance({
+              ...defaultAppearance,
+              bodyId,
+              hairId,
+              topId,
+              bottomId,
+              palette: { skin: 7, clothes: 12, hair: 13, bottom: 14, accent: 15 },
+            });
+            expect(parsed.bodyId).toBe(bodyId);
+            if (bodyId === "vrm") expect(parsed.vrmId).toBe("vrm-1");
+            expect(parsed.hairId).toBe(hairId);
+            expect(parsed.topId).toBe(topId);
+            expect(parsed.bottomId).toBe(bottomId);
+            expect(parsed.palette).toEqual({ skin: 7, clothes: 12, hair: 13, bottom: 14, accent: 15 });
+          }
+        }
+      }
+    }
+
+    for (let idx = 0; idx < HUMAN_PALETTES.length; idx++) {
+      const parsed = parseAppearance({
+        ...defaultAppearance,
+        palette: { skin: idx, clothes: idx, hair: idx, bottom: idx, accent: idx },
+      });
+      expect(parsed.palette).toEqual({ skin: idx, clothes: idx, hair: idx, bottom: idx, accent: idx });
+    }
+  });
+
+  it("samples across curated CC0 characters and non-conflicting props in randomPersonAppearance", () => {
+    const bodies = new Set<string>();
+    const vrmIds = new Set<string>();
+
+    for (let seed = 1; seed <= 180; seed++) {
+      const look = randomPersonAppearance(seed * 37);
+      expect(parseAppearance(look)).toEqual(look);
+      bodies.add(look.bodyId);
+      if (look.vrmId) vrmIds.add(look.vrmId);
+      expect(look.palette.clothes).toBeLessThan(HUMAN_PALETTES.length);
+      expect(look.palette.accent).toBeLessThan(HUMAN_PALETTES.length);
+      if (look.hatId) {
+        expect(look.headsetId === "headphones" || look.headsetId === "antenna").toBe(false);
+      }
+    }
+
+    expect(bodies).toEqual(new Set(STUDIO_BODY_IDS));
+    expect(vrmIds).toEqual(new Set(VRM_IDS));
+
+    for (const retired of ["student", "feminine", "chibi", "tripo", "bot", "voxel"] as const) {
+      const upgraded = normalizeStudioAppearance({ ...defaultAppearance, bodyId: retired });
+      expect(upgraded.bodyId).toBe("vrm");
+      expect(upgraded.vrmId).toBe("vrm-1");
+    }
+    const orgKept = normalizeStudioAppearance({ ...defaultAppearance, bodyId: "student", entityKind: "org" });
+    expect(orgKept.bodyId).toBe("student");
+  });
+
+  it("exposes 12 unique CC0 starter character presets that round-trip cleanly through parseAppearance", () => {
+    expect(CHARACTER_PRESETS).toHaveLength(12);
+    const ids = CHARACTER_PRESETS.map((p) => p.id);
+    const vrmIds = CHARACTER_PRESETS.map((p) => p.appearance.vrmId);
+    expect(new Set(ids).size).toBe(12);
+    expect(new Set(vrmIds)).toEqual(new Set(VRM_IDS));
+    expect(ids).toEqual(expect.arrayContaining(["campusBoy", "bobaGirl", "artGirl", "cyberBot", "hoodieBoy", "streetGirl", "sunnyScholar"]));
+    for (const preset of CHARACTER_PRESETS) {
+      expect(preset.appearance.bodyId).toBe("vrm");
+      expect(parseAppearance(preset.appearance)).toEqual(preset.appearance);
+    }
+  });
+
+  it("sanitizes VRM URLs and strips local IndexedDB URIs on Venue join messages", () => {
+    expect(sanitizeVrmUrl("https://cdn.example.com/avatar.vrm")).toBe("https://cdn.example.com/avatar.vrm");
+    expect(sanitizeVrmUrl("http://127.0.0.1:8787/avatar.vrm")).toBe("http://127.0.0.1:8787/avatar.vrm");
+    expect(sanitizeVrmUrl(LOCAL_VRM_URI, { allowLocalIdb: true })).toBe(LOCAL_VRM_URI);
+    expect(sanitizeVrmUrl(LOCAL_VRM_URI, { allowLocalIdb: false })).toBeUndefined();
+    expect(sanitizeVrmUrl("javascript:alert(1)")).toBeUndefined();
+    expect(sanitizeVrmUrl("data:model/gltf-binary;base64,AAAA")).toBeUndefined();
+    expect(sanitizeVrmUrl("http://remote.example.com/avatar.vrm")).toBeUndefined();
+
+    const localLook = parseAppearance({ ...defaultAppearance, bodyId: "vrm", vrmId: "vrm-2", vrmUrl: LOCAL_VRM_URI });
+    expect(stripLocalVrmForNetwork(localLook).vrmUrl).toBeUndefined();
+
+    const localJoin = parseClientMessage({
+      type: "join",
+      name: "AgentA",
+      kind: "agent",
+      appearance: localLook,
+    });
+    expect(localJoin.ok).toBe(true);
+    if (localJoin.ok && localJoin.msg.type === "join") {
+      expect(localJoin.msg.appearance?.bodyId).toBe("vrm");
+      expect(localJoin.msg.appearance?.vrmUrl).toBeUndefined();
+    }
+
+    const remoteJoin = parseClientMessage({
+      type: "join",
+      name: "AgentB",
+      kind: "agent",
+      appearance: { version: 1, bodyId: "vrm", vrmId: "vrm-3", vrmUrl: "https://cdn.example.com/agent.vrm" },
+    });
+    expect(remoteJoin.ok).toBe(true);
+    if (remoteJoin.ok && remoteJoin.msg.type === "join") {
+      expect(remoteJoin.msg.appearance?.vrmUrl).toBe("https://cdn.example.com/agent.vrm");
+    }
+  });
+
+  it("validates all 12 bundled CC0 avatar GLBs, synthetic VRM binaries, and ATTRIBUTION.json integrity", () => {
+    const dir = resolve("public/models/avatars");
+    const attr = JSON.parse(readFileSync(resolve(dir, "ATTRIBUTION.json"), "utf8")) as {
+      license: string;
+      models: { id: string; file: string; license: string; bytes: number }[];
+    };
+    expect(attr.license).toBe("CC0-1.0");
+    expect(attr.models).toHaveLength(12);
+    for (const item of attr.models) {
+      expect(item.license).toBe("CC0-1.0");
+      const fullPath = resolve(dir, item.file);
+      expect(statSync(fullPath).size).toBe(item.bytes);
+      const raw = readFileSync(fullPath);
+      const ab = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
+      const res = validateVrmBuffer(ab);
+      expect(res).toEqual({ ok: true, vrmVersion: "glb" });
+    }
+
+    const makeGlbWithJson = (jsonObj: unknown): ArrayBuffer => {
+      const jsonBytes = new TextEncoder().encode(JSON.stringify(jsonObj));
+      const pad = (4 - (jsonBytes.length % 4)) % 4;
+      const chunkLen = jsonBytes.length + pad;
+      const out = new ArrayBuffer(20 + chunkLen);
+      const dv = new DataView(out);
+      dv.setUint32(0, 0x46546c67, true);
+      dv.setUint32(4, 2, true);
+      dv.setUint32(8, 20 + chunkLen, true);
+      dv.setUint32(12, chunkLen, true);
+      dv.setUint32(16, 0x4e4f534a, true);
+      new Uint8Array(out, 20, jsonBytes.length).set(jsonBytes);
+      for (let i = 0; i < pad; i++) dv.setUint8(20 + jsonBytes.length + i, 0x20);
+      return out;
+    };
+
+    expect(validateVrmBuffer(makeGlbWithJson({ extensions: { VRM: {} } }))).toEqual({ ok: true, vrmVersion: "0" });
+    expect(validateVrmBuffer(makeGlbWithJson({ extensions: { VRMC_vrm: {} } }))).toEqual({ ok: true, vrmVersion: "1" });
+    expect(validateVrmBuffer(makeGlbWithJson({ meshes: [{}], nodes: [{}], images: [{ uri: "Textures/ext.png" }] }))).toEqual({
+      ok: false,
+      error: "invalid-vrm",
+    });
+    expect(validateVrmBuffer(new ArrayBuffer(12))).toEqual({ ok: false, error: "invalid-vrm" });
+    expect(validateVrmBuffer(new ArrayBuffer(MAX_VRM_BYTES + 1))).toEqual({ ok: false, error: "too-large" });
+  });
+
+  it("builds unique, posable stylized rigs for bot, chibi, and voxel archetypes", () => {
+    const styles: StylizedBodyId[] = ["bot", "chibi", "voxel"];
+    for (const bodyId of styles) {
+      const a = createStylizedRig(parseAppearance({
+        ...defaultAppearance,
+        bodyId,
+        hairId: "buns",
+        topId: "jacket",
+        bottomId: "skirt",
+        palette: { skin: 2, clothes: 12, hair: 13, bottom: 14, accent: 15 },
+      }));
+      const b = createStylizedRig(parseAppearance({
+        ...defaultAppearance,
+        bodyId,
+        hairId: "curls",
+        topId: "cardigan",
+        bottomId: "shorts",
+      }));
+
+      expect(a.root.getObjectByName("Hips")).toBe(a.hips);
+      expect(a.root.getObjectByName("Head")).toBe(a.head);
+      expect(a.root.getObjectByName("RightHand")).toBe(a.rightHand);
+      expect(a.hips).not.toBe(b.hips);
+
+      a.pose(1, 4.2, 0.5, false);
+      a.pose(0, 0, 1.0, true);
+      expect(a.root.position.y).toBeCloseTo(0.15, 5);
+      a.pose(0, 0, 1.2, false);
+      expect(a.root.position.y).toBeCloseTo(0, 5);
+
+      a.setHeadVisible(false);
+      expect(a.head.scale.x).toBeLessThan(0.01);
+      a.setHeadVisible(true);
+      expect(a.head.scale.x).toBe(1);
+
+      a.dispose();
+      b.dispose();
+    }
   });
 });

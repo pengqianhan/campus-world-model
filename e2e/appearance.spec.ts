@@ -9,27 +9,21 @@ test("the modular wardrobe & accessories survive a reload, a second walker, and 
   await page.locator("#identity-capsule button").first().click();
   const studio = page.locator(".identity-wizard");
   await expect(studio).toBeVisible();
-  await studio.locator(".wizard-foot .soc-btn-primary").click();
-  await studio.getByRole("button", { name: "Jacket", exact: true }).click();
-  await studio.getByRole("button", { name: "Short crop", exact: true }).click();
-  await studio.locator(".studio-section").filter({ hasText: "Backpack" }).getByRole("button", { name: "None", exact: true }).click();
+  await studio.locator('[data-preset-id="bobaGirl"]').click();
+  await studio.getByRole("button", { name: "Beret", exact: true }).click();
   await studio.getByRole("button", { name: "Tech visor", exact: true }).click();
-  await studio.getByRole("button", { name: "Boba", exact: true }).click();
-  await studio.getByRole("button", { name: "Skin tone 4", exact: true }).click();
-  await studio.locator(".wizard-foot .soc-btn-primary").click();
-  await studio.getByRole("button", { name: "Enter Campus", exact: true }).click();
+  await expect(studio.getByText("Hand prop", { exact: true })).toHaveCount(0);
+  await studio.getByRole("button", { name: "Save look", exact: true }).click();
   await expect(studio).toHaveCount(0);
 
   await page.reload();
   await page.waitForFunction(() => (window.__scene as unknown as CampusScene)?.walkers.figure("Walker")?.ready);
   const read = () => page.evaluate(() => (window.__scene as unknown as CampusScene).walkers.figure("Walker")?.appearance);
   expect(await read()).toMatchObject({
-    topId: "jacket",
-    hairId: "crop",
-    backId: "",
+    bodyId: "vrm",
+    vrmId: "vrm-2",
+    hatId: "beret",
     glassesId: "visor",
-    handPropId: "boba",
-    palette: { skin: 3 },
   });
   await page.evaluate(() => {
     (window.__scene as unknown as CampusScene).walkers.spawn("Peer", [-11, 216], 145);
@@ -39,12 +33,12 @@ test("the modular wardrobe & accessories survive a reload, a second walker, and 
     const world = (window.__scene as unknown as CampusScene).walkers;
     const peer = world.figure("Peer")!;
     const before = peer.appearance;
-    peer.setAppearance({ ...before, topId: "retired", hairId: "sweep", palette: { skin: 2, clothes: 1 } });
+    peer.setAppearance({ ...before, bodyId: "student", topId: "retired", hairId: "sweep", palette: { skin: 2, clothes: 1 } });
     return { peer: peer.appearance, differentBones: peer.root.getObjectByName("Hips") !== world.figure("Walker")!.root.getObjectByName("Hips") };
   });
-  expect(separate).toMatchObject({ peer: { topId: "crew", backId: "pack", palette: { skin: 2 } }, differentBones: true });
+  expect(separate).toMatchObject({ peer: { bodyId: "student", topId: "crew", backId: "pack", palette: { skin: 2 } }, differentBones: true });
   const player = await read();
-  expect(player?.palette.skin).toBe(3);
+  expect(player?.vrmId).toBe("vrm-2");
   await expect(page.locator("#game-radar")).toHaveCount(0);
   await page.keyboard.press("v");
   await expect(page.locator("#walker-panel")).toHaveClass(/view-eyes/);

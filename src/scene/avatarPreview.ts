@@ -1,5 +1,6 @@
 // Compact studio 3D turntable preview for avatars, accessories, and stationary booths.
 import {
+  Box3,
   CircleGeometry,
   Color,
   DirectionalLight,
@@ -8,7 +9,9 @@ import {
   Mesh,
   MeshLambertMaterial,
   PerspectiveCamera,
+  RingGeometry,
   Scene,
+  SkinnedMesh,
   SRGBColorSpace,
   WebGLRenderer,
 } from "three";
@@ -18,6 +21,7 @@ import { Figure } from "./figure.ts";
 
 export interface AvatarPreviewController {
   setAppearance(next: Appearance): void;
+  resetView(): void;
   dispose(): void;
 }
 
@@ -44,6 +48,7 @@ export function mountAvatarPreview(
   } catch {
     return {
       setAppearance() {},
+      resetView() {},
       dispose() {},
     };
   }
@@ -56,10 +61,10 @@ export function mountAvatarPreview(
   scene.background = new Color(STUDIO_BACKDROP);
 
   const initWidth = Math.max(120, canvas.clientWidth || canvas.width || 280);
-  const initHeight = Math.max(120, canvas.clientHeight || canvas.height || 280);
+  const initHeight = Math.max(120, canvas.clientHeight || canvas.height || 380);
   renderer.setSize(initWidth, initHeight, false);
 
-  const camera = new PerspectiveCamera(36, initWidth / initHeight, 0.1, 40);
+  const camera = new PerspectiveCamera(34, initWidth / initHeight, 0.1, 40);
 
   const hemi = new HemisphereLight(0xfff9f0, 0xbab3a6, 1.4);
   const keyLight = new DirectionalLight(0xfff6e8, 1.75);
@@ -83,12 +88,12 @@ export function mountAvatarPreview(
   let boothGroup: Group | undefined;
   let clerkFigure: Figure | undefined;
 
-  let targetDist = 2.65;
-  let targetY = 0.95;
-  let targetElev = 0.2;
-  let curDist = 2.65;
-  let curY = 0.95;
-  let curElev = 0.2;
+  let targetDist = 3.25;
+  let targetY = 0.9;
+  let targetElev = 0.13;
+  let curDist = 3.25;
+  let curY = 0.9;
+  let curElev = 0.13;
 
   let azimuth = 0.34;
   let userElevOffset = 0;
@@ -99,6 +104,41 @@ export function mountAvatarPreview(
   let disposed = false;
   let rafId = 0;
   let lastNow = performance.now();
+  let framesRendered = 0;
+
+  const measureBox = new Box3();
+  const childBox = new Box3();
+
+  const framePersonStage = (snap: boolean): void => {
+    if (!personFigure || disposed) return;
+    personFigure.pose(0, 0, lastNow / 1000);
+    stage.updateMatrixWorld(true);
+    measureBox.makeEmpty();
+    personFigure.root.traverse((obj) => {
+      if (!obj.visible || !(obj instanceof Mesh)) return;
+      if (obj.geometry instanceof RingGeometry || obj.renderOrder === 3) return;
+      if (obj instanceof SkinnedMesh) obj.computeBoundingBox();
+      childBox.setFromObject(obj);
+      if (!childBox.isEmpty()) measureBox.union(childBox);
+    });
+    const minY = measureBox.isEmpty() ? 0 : Math.max(-0.08, Math.min(0, measureBox.min.y));
+    const maxY = measureBox.isEmpty() ? 1.76 : Math.max(1.35, Math.min(2.6, measureBox.max.y));
+    const spanY = Math.max(1.35, maxY - minY);
+    const spanXZ = measureBox.isEmpty()
+      ? 0.72
+      : Math.max(0.65, Math.min(1.6, measureBox.max.x - measureBox.min.x, measureBox.max.z - measureBox.min.z));
+    const halfV = (camera.fov * Math.PI) / 360;
+    const distV = ((spanY * 0.5) / Math.tan(halfV)) * 1.24;
+    const distH = ((spanXZ * 0.5) / (Math.tan(halfV) * Math.max(0.55, camera.aspect))) * 1.32;
+    targetY = minY + spanY * 0.51;
+    targetDist = Math.max(2.7, distV, distH);
+    targetElev = 0.13;
+    if (snap) {
+      curDist = targetDist;
+      curY = targetY;
+      curElev = targetElev;
+    }
+  };
 
   const applyLook = (raw: Appearance, snapCamera = false): void => {
     if (disposed) return;
@@ -159,11 +199,8 @@ export function mountAvatarPreview(
         stage.add(personFigure.root);
       }
       personFigure.setAppearance(look);
-
-      targetDist = 2.65;
-      targetY = 0.95;
-      targetElev = 0.2;
       floor.scale.setScalar(1);
+      framePersonStage(snapCamera);
     }
 
     if (snapCamera) {
@@ -176,10 +213,11 @@ export function mountAvatarPreview(
   const resize = (): void => {
     if (disposed) return;
     const w = Math.max(120, canvas.clientWidth || canvas.width || 280);
-    const h = Math.max(120, canvas.clientHeight || canvas.height || 280);
+    const h = Math.max(120, canvas.clientHeight || canvas.height || 380);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    if (personFigure) framePersonStage(false);
   };
 
   const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => resize()) : undefined;
@@ -231,6 +269,7 @@ export function mountAvatarPreview(
     curElev += (targetElev - curElev) * alpha;
 
     personFigure?.pose(0, 0, now / 1000);
+    if (personFigure?.takeChanged()) framePersonStage(framesRendered < 5);
     clerkFigure?.pose(0, 0, now / 1000);
 
     const dist = curDist * zoom;
@@ -243,6 +282,7 @@ export function mountAvatarPreview(
     );
     camera.lookAt(0, curY, 0);
     renderer.render(scene, camera);
+    framesRendered++;
     rafId = requestAnimationFrame(tick);
   };
 
@@ -251,6 +291,12 @@ export function mountAvatarPreview(
   return {
     setAppearance(next: Appearance): void {
       applyLook(next, false);
+    },
+    resetView(): void {
+      azimuth = 0.34;
+      userElevOffset = 0;
+      zoom = 1;
+      if (personFigure) framePersonStage(false);
     },
     dispose(): void {
       if (disposed) return;

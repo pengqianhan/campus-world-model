@@ -883,14 +883,17 @@ export class VenueRoom {
   }
 
   private personalizeForRecipient(stored: StoredEvent, recipient: Participant, forObserve: boolean): VenueEvent | null {
-    const { event, originAt, targetOnlyId } = stored;
+    const { event, originAt, senderId, targetOnlyId } = stored;
     if (targetOnlyId) {
       return targetOnlyId === recipient.id ? { ...event } : null;
     }
 
+    const isSender = senderId === recipient.id;
+    const isDirectToRecipient =
+      event.kind === "say" && Boolean(event.to) && event.to!.toLowerCase() === recipient.name.toLowerCase();
     const dist = originAt ? distanceM(recipient.at, originAt) : undefined;
     if (event.kind === "say" || event.kind === "emote" || event.kind === "turn") {
-      if (dist !== undefined && dist > this.hearRadiusM) return null;
+      if (!isSender && !isDirectToRecipient && dist !== undefined && dist > this.hearRadiusM) return null;
     }
     if (forObserve && event.kind === "pose") return null;
 
@@ -904,6 +907,8 @@ export class VenueRoom {
     }
     if (senderId === recipient.id) return null;
 
+    const isDirectToRecipient =
+      event.kind === "say" && Boolean(event.to) && event.to!.toLowerCase() === recipient.name.toLowerCase();
     const dist = originAt ? distanceM(recipient.at, originAt) : undefined;
     if (event.kind === "pose") {
       if (!originAt || !prevAt || dist === undefined) return null;
@@ -913,8 +918,8 @@ export class VenueRoom {
     }
 
     if (event.kind === "say" || event.kind === "emote" || event.kind === "turn") {
-      if (dist === undefined || dist > this.hearRadiusM) return null;
-      return { ...event, distanceM: round1(dist) };
+      if (!isDirectToRecipient && (dist === undefined || dist > this.hearRadiusM)) return null;
+      return dist !== undefined ? { ...event, distanceM: round1(dist) } : { ...event };
     }
 
     return dist !== undefined ? { ...event, distanceM: round1(dist) } : { ...event };

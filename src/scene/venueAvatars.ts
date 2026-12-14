@@ -140,6 +140,8 @@ function appearanceSignature(a: Appearance): string {
   return [
     a.entityKind ?? "person",
     a.bodyId,
+    a.vrmId ?? "",
+    a.vrmUrl ?? "",
     a.hairId,
     a.topId,
     a.bottomId,
