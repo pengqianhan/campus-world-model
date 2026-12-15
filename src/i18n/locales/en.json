@@ -1043,6 +1043,7 @@
   },
   "social": {
     "title": "Campus Social",
+    "short": "Social",
     "open": "Open Campus Social",
     "close": "Close social panel",
     "collapse": "Collapse",
