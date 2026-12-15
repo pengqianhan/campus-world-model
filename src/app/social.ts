@@ -1,5 +1,6 @@
 // Reactive Social Campus store, Personal Agent pairing/hosting state, and built-in Demo entities.
 import { computed, signal } from "@preact/signals";
+import { school } from "@school";
 import type { CampusScene } from "../scene/CampusScene.ts";
 import {
   appearanceKey,
@@ -226,6 +227,12 @@ const WORST_CASE_THREADS: Readonly<Record<string, readonly SocialThreadMessage[]
   ],
 };
 
+/**
+ * The Vibe Coding Club is a University of Auckland club, and its booth stands on that map's Quad: on
+ * another school's map its place would be somewhere else entirely. So it, and its post, are there only.
+ */
+const CLUB_HERE = school.id === "uoa";
+
 const BUILTIN_POSTS: readonly SocialPost[] = [
   {
     id: "demo-post-vibe-club",
@@ -409,7 +416,8 @@ export const socialEntities = computed<SocialEntity[]>(() => {
 
   const mode = getDevDataMode();
   if (mode !== "empty") {
-    const baseEntities = mode === "worst" ? [...WORST_CASE_ENTITIES, ...BUILTIN_ENTITIES] : BUILTIN_ENTITIES;
+    const builtins = CLUB_HERE ? BUILTIN_ENTITIES : BUILTIN_ENTITIES.filter((e) => e.id !== VIBE_CODING_CLUB_ID);
+    const baseEntities = mode === "worst" ? [...WORST_CASE_ENTITIES, ...builtins] : builtins;
     for (const entryBase of baseEntities) {
       const entry = entryBase.id === VIBE_CODING_CLUB_ID ? { ...entryBase, bio: t("social.vibeClub.bio") } : entryBase;
       byId.set(entry.id, entry);
@@ -449,7 +457,8 @@ export const socialPosts = computed<SocialPost[]>(() => {
   const mode = getDevDataMode();
   if (mode === "empty") return [];
   const likedSet = new Set(likedPostIds.value);
-  const basePosts = mode === "worst" ? [...WORST_CASE_POSTS, ...BUILTIN_POSTS] : BUILTIN_POSTS;
+  const builtinPosts = CLUB_HERE ? BUILTIN_POSTS : BUILTIN_POSTS.filter((p) => p.authorId !== VIBE_CODING_CLUB_ID);
+  const basePosts = mode === "worst" ? [...WORST_CASE_POSTS, ...builtinPosts] : builtinPosts;
   const all = [...customPosts.value, ...basePosts];
   return all
     .map((p) => {

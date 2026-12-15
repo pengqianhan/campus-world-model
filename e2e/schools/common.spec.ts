@@ -140,7 +140,9 @@ test(`${SCHOOL}: each absent layer says why, in the status strip and the time pa
   await expect(strip.getByRole("link", { name: "Why?" })).toHaveAttribute("href", `/#about-${SCHOOL}`);
 
   if (absent.includes("calendar")) {
-    await page.locator(".topbar .chip").click();
+    // The time is in Settings (SettingsPopover.tsx), as on the University of Auckland's map.
+    await page.locator("#settings-button").click();
+    await page.locator("#settings-menu #settings-time-btn").click();
     await expect(page.locator("#no-calendar-note")).toHaveText(words.about.limits.calendar!);
     await expect(page.locator(".time-panel .status-line")).toHaveText(text("time.noCalendar"));
     // No term, break or teaching day is named, and none is offered.
@@ -201,7 +203,7 @@ test(`${SCHOOL}: ?lang= falls back to English, in the school's words`, async ({ 
   await expect(page).toHaveTitle(words.app.documentTitle);
 });
 
-test(`${SCHOOL}: on a phone the top bar holds the name, the source link, Search and the time side by side, down to 360 px`, async ({ page }) => {
+test(`${SCHOOL}: on a phone the top bar holds the name, Search and Settings side by side, down to 360 px, with the source link and the time in Settings`, async ({ page }) => {
   const campus = { buildings: [] as Building[] };
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 780 });
@@ -217,11 +219,17 @@ test(`${SCHOOL}: on a phone the top bar holds the name, the source link, Search 
           .filter((r) => r.width > 0)
           .map((r) => ({ left: r.left, right: r.right, width: r.width })),
       );
-      expect(boxes.length).toBe(4);
+      // The name (with its campus) or, inside a building, the way back; Search; Settings.
+      expect(boxes.length).toBe(3);
       expect(boxes[0]!.left).toBeGreaterThanOrEqual(0);
       expect(boxes.at(-1)!.right, `${width} px, ${query}`).toBeLessThanOrEqual(width);
       for (let i = 1; i < boxes.length; i++) expect(boxes[i]!.left, `${width} px, ${query}, item ${i}`).toBeGreaterThanOrEqual(boxes[i - 1]!.right);
       for (const box of boxes) expect(box.width).toBeGreaterThanOrEqual(36);
+      // The source link and the time are reachable inside Settings.
+      await page.locator("#settings-button").click();
+      await expect(page.locator("#settings-menu #repo-link")).toBeVisible();
+      await expect(page.locator("#settings-menu #settings-time-btn")).toBeVisible();
+      await page.locator("#settings-close").click();
     }
   }
   await open(page, "?light=day");
