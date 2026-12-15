@@ -27,7 +27,7 @@ import {
   type Material,
   type Object3D,
 } from "three";
-import { defaultAppearance, LOCAL_VRM_URI, parseAppearance, type Appearance } from "../shared/appearance.ts";
+import { DEFAULT_VRM_ID, defaultAppearance, LOCAL_VRM_URI, parseAppearance, type Appearance } from "../shared/appearance.ts";
 import { localVrmMeta } from "../app/vrmStorage.ts";
 import { makeBlot, type BodyAsset, type Gear } from "./figureBuild.ts";
 import { disposeAccessoryMeshes, updateFigureAccessories } from "./figureGear.ts";
@@ -208,7 +208,7 @@ export class Figure {
     const bodyId = this.appearance.bodyId;
     if (bodyId === "vrm") {
       const localRev = this.appearance.vrmUrl === LOCAL_VRM_URI ? (localVrmMeta.peek()?.rev ?? 0) : 0;
-      const vrmKey = `${this.appearance.vrmId ?? "vrm-1"}|${this.appearance.vrmUrl ?? ""}|${localRev}`;
+      const vrmKey = `${this.appearance.vrmId ?? DEFAULT_VRM_ID}|${this.appearance.vrmUrl ?? ""}|${localRev}`;
       this.loadingBodyKind = undefined;
       if (this.vrmRig && this.loadedVrmKey === vrmKey) {
         this.teardownStylized();

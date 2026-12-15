@@ -56,26 +56,16 @@ export const BOOTH_PALETTES: readonly BoothPalette[] = [
   { id: "slate", primary: "#e5e9ee", secondary: "#495a6b", trim: "#242f3a" },
 ];
 
-export const VRM_IDS = [
-  "vrm-1",
-  "vrm-2",
-  "vrm-3",
-  "vrm-4",
-  "vrm-5",
-  "vrm-6",
-  "vrm-7",
-  "vrm-8",
-  "vrm-9",
-  "vrm-10",
-  "vrm-11",
-  "vrm-12",
-] as const;
+/** The bundled CC0 characters kept from the original twelve; their files keep their first numbers. */
+export const VRM_IDS = ["vrm-2", "vrm-3", "vrm-6", "vrm-7", "vrm-12"] as const;
 export type VrmId = (typeof VRM_IDS)[number];
+/** The bundled character a VRM look falls back to when it names none, or one no longer bundled. */
+export const DEFAULT_VRM_ID: VrmId = "vrm-2";
 
 /** URI marker referencing a user-uploaded .vrm binary stored locally in IndexedDB. */
 export const LOCAL_VRM_URI = "idb://custom-avatar" as const;
 
-/** Body styles selectable in Appearance Studio: 12 curated CC0 rigs and custom VRM/GLB, and the site's own Tripo walker. */
+/** Body styles selectable in Appearance Studio: 5 curated CC0 rigs and custom VRM/GLB, and the site's own Tripo walker. */
 export const STUDIO_BODY_IDS = ["vrm", "tripo"] as const;
 export type StudioBodyId = (typeof STUDIO_BODY_IDS)[number];
 
@@ -194,19 +184,12 @@ function preset(
   };
 }
 
-/** 12 curated CC0 starter characters (6 Kenney chibi figurines + 6 Quaternius modern cartoon characters), then the site's own walker. */
+/** 5 curated CC0 starter characters (3 Kenney chibi figurines, a Quaternius robot and a Quaternius modern cartoon character), then the site's own walker. */
 export const CHARACTER_PRESETS: readonly CharacterPreset[] = [
-  preset("campusBoy", "vrm-1", "sweep", "crew", "trousers", [1, 0, 1, 2, 0]),
   preset("bobaGirl", "vrm-2", "ponytail", "jacket", "skirt", [5, 12, 3, 5, 12]),
   preset("artGirl", "vrm-3", "longwave", "cardigan", "skirt", [2, 15, 5, 3, 15]),
-  preset("streetCrew", "vrm-4", "bob", "jacket", "shorts", [3, 13, 0, 1, 14]),
-  preset("chibiPal", "vrm-5", "buns", "cardigan", "skirt", [0, 12, 6, 13, 12]),
   preset("voxelMaker", "vrm-6", "curls", "jacket", "shorts", [2, 14, 4, 0, 15]),
   preset("cyberBot", "vrm-7", "crop", "jacket", "trousers", [1, 14, 1, 1, 14]),
-  preset("techLab", "vrm-8", "crop", "jacket", "trousers", [4, 4, 1, 4, 14]),
-  preset("curlyScholar", "vrm-9", "curls", "cardigan", "trousers", [6, 6, 2, 0, 6]),
-  preset("hoodieBoy", "vrm-10", "crop", "crew", "trousers", [1, 1, 0, 3, 14]),
-  preset("streetGirl", "vrm-11", "sweep", "jacket", "trousers", [3, 5, 12, 1, 12]),
   preset("sunnyScholar", "vrm-12", "sweep", "crew", "shorts", [0, 7, 1, 2, 7]),
   // The site's own walker (models/walker-tripo.glb, the visitor's figure before the CC0 rigs), kept as a choice; the CC0 characters stay first.
   { id: "campusWalker", appearance: { ...defaultAppearance, bodyId: "tripo", backId: "", entityKind: "person" } },
@@ -302,7 +285,7 @@ export function parseAppearance(input: unknown): Appearance {
 
   const vrmId = (VRM_IDS as readonly unknown[]).includes(value.vrmId) ? (value.vrmId as VrmId) : undefined;
   if (out.bodyId === "vrm") {
-    out.vrmId = vrmId ?? "vrm-1";
+    out.vrmId = vrmId ?? DEFAULT_VRM_ID;
   } else if (vrmId) {
     out.vrmId = vrmId;
   }
@@ -328,7 +311,7 @@ export function parseAppearance(input: unknown): Appearance {
 export function normalizeStudioAppearance(a: Appearance): Appearance {
   const { handPropId: _retiredProp, ...rest } = a;
   if (rest.entityKind !== "org" && !(STUDIO_BODY_IDS as readonly string[]).includes(rest.bodyId)) {
-    return { ...rest, bodyId: "vrm", vrmId: rest.vrmId ?? "vrm-1" };
+    return { ...rest, bodyId: "vrm", vrmId: rest.vrmId ?? DEFAULT_VRM_ID };
   }
   return rest;
 }
@@ -362,7 +345,7 @@ function seededRand(seed: number): () => number {
   };
 }
 
-/** Generates a varied combinatorial person/agent appearance (12 curated CC0 characters + non-conflicting props). */
+/** Generates a varied combinatorial person/agent appearance (the bundled CC0 characters + non-conflicting props). */
 export function randomPersonAppearance(seed = Math.floor(Math.random() * 1_000_000)): Appearance {
   const r = seededRand(seed);
   const pick = <T>(arr: readonly T[]): T => arr[Math.floor(r() * arr.length)]!;

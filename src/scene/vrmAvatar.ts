@@ -17,7 +17,7 @@ import {
 } from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pixiv/three-vrm";
-import { LOCAL_VRM_URI, sanitizeVrmUrl, type Appearance } from "../shared/appearance.ts";
+import { DEFAULT_VRM_ID, LOCAL_VRM_URI, sanitizeVrmUrl, type Appearance } from "../shared/appearance.ts";
 import { MAX_VRM_BYTES, loadLocalVrm, validateVrmBuffer } from "../app/vrmStorage.ts";
 import { DECK } from "./rides.ts";
 import type { StylizedRig } from "./stylizedFigures.ts";
@@ -74,7 +74,7 @@ function builtinAvatarDir(): string {
 }
 
 function builtinAvatarUrl(look: Appearance): string {
-  return `${builtinAvatarDir()}${look.vrmId ?? "vrm-1"}.glb`;
+  return `${builtinAvatarDir()}${look.vrmId ?? DEFAULT_VRM_ID}.glb`;
 }
 
 async function resolveVrmBuffer(look: Appearance): Promise<{ buffer: ArrayBuffer; resourcePath: string }> {

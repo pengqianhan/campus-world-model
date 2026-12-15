@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   BOOTH_PALETTES,
   CHARACTER_PRESETS,
+  DEFAULT_VRM_ID,
   HUMAN_PALETTES,
   LOCAL_VRM_URI,
   STUDIO_BODY_IDS,
@@ -161,7 +162,8 @@ describe("local appearance v1", () => {
     expect(catalogue.hairId).toEqual(["sweep", "crop", "bob", "ponytail", "longwave", "buns", "curls"]);
     expect(catalogue.topId).toEqual(["crew", "jacket", "cardigan"]);
     expect(catalogue.bottomId).toEqual(["trousers", "skirt", "shorts"]);
-    expect(VRM_IDS).toHaveLength(12);
+    expect(VRM_IDS).toEqual(["vrm-2", "vrm-3", "vrm-6", "vrm-7", "vrm-12"]);
+    expect(VRM_IDS).toContain(DEFAULT_VRM_ID);
     expect(HUMAN_PALETTES).toHaveLength(16);
 
     for (const bodyId of catalogue.bodyId) {
@@ -177,7 +179,7 @@ describe("local appearance v1", () => {
               palette: { skin: 7, clothes: 12, hair: 13, bottom: 14, accent: 15 },
             });
             expect(parsed.bodyId).toBe(bodyId);
-            if (bodyId === "vrm") expect(parsed.vrmId).toBe("vrm-1");
+            if (bodyId === "vrm") expect(parsed.vrmId).toBe(DEFAULT_VRM_ID);
             expect(parsed.hairId).toBe(hairId);
             expect(parsed.topId).toBe(topId);
             expect(parsed.bottomId).toBe(bottomId);
@@ -222,16 +224,17 @@ describe("local appearance v1", () => {
     for (const retired of ["student", "feminine", "chibi", "bot", "voxel"] as const) {
       const upgraded = normalizeStudioAppearance({ ...defaultAppearance, bodyId: retired });
       expect(upgraded.bodyId).toBe("vrm");
-      expect(upgraded.vrmId).toBe("vrm-1");
+      expect(upgraded.vrmId).toBe(DEFAULT_VRM_ID);
     }
+    // A look saved with a character no longer bundled falls back to the default one.
+    expect(parseAppearance({ ...defaultAppearance, bodyId: "vrm", vrmId: "vrm-4" }).vrmId).toBe(DEFAULT_VRM_ID);
     const orgKept = normalizeStudioAppearance({ ...defaultAppearance, bodyId: "student", entityKind: "org" });
     expect(orgKept.bodyId).toBe("student");
   });
 
-  it("exposes 12 unique CC0 starter character presets and the site's own walker, all round-tripping cleanly through parseAppearance", () => {
-    expect(CHARACTER_PRESETS).toHaveLength(13);
+  it("exposes 5 unique CC0 starter character presets and the site's own walker, all round-tripping cleanly through parseAppearance", () => {
+    expect(CHARACTER_PRESETS).toHaveLength(6);
     const ids = CHARACTER_PRESETS.map((p) => p.id);
-    expect(new Set(ids).size).toBe(13);
     const own = CHARACTER_PRESETS.at(-1)!;
     expect(own.id).toBe("campusWalker");
     expect(own.appearance.bodyId).toBe("tripo");
@@ -239,7 +242,7 @@ describe("local appearance v1", () => {
     const cc0 = CHARACTER_PRESETS.slice(0, -1);
     const vrmIds = cc0.map((p) => p.appearance.vrmId);
     expect(new Set(vrmIds)).toEqual(new Set(VRM_IDS));
-    expect(ids).toEqual(expect.arrayContaining(["campusBoy", "bobaGirl", "artGirl", "cyberBot", "hoodieBoy", "streetGirl", "sunnyScholar"]));
+    expect(ids).toEqual(["bobaGirl", "artGirl", "voxelMaker", "cyberBot", "sunnyScholar", "campusWalker"]);
     for (const preset of cc0) expect(preset.appearance.bodyId).toBe("vrm");
     for (const preset of CHARACTER_PRESETS) {
       expect(parseAppearance(preset.appearance)).toEqual(preset.appearance);
@@ -282,14 +285,14 @@ describe("local appearance v1", () => {
     }
   });
 
-  it("validates all 12 bundled CC0 avatar GLBs, synthetic VRM binaries, and ATTRIBUTION.json integrity", () => {
+  it("validates all 5 bundled CC0 avatar GLBs, synthetic VRM binaries, and ATTRIBUTION.json integrity", () => {
     const dir = resolve("public/models/avatars");
     const attr = JSON.parse(readFileSync(resolve(dir, "ATTRIBUTION.json"), "utf8")) as {
       license: string;
       models: { id: string; file: string; license: string; bytes: number }[];
     };
     expect(attr.license).toBe("CC0-1.0");
-    expect(attr.models).toHaveLength(12);
+    expect(attr.models.map((m) => m.id)).toEqual([...VRM_IDS]);
     for (const item of attr.models) {
       expect(item.license).toBe("CC0-1.0");
       const fullPath = resolve(dir, item.file);

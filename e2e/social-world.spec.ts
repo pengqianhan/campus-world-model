@@ -281,7 +281,7 @@ test("redesigned 12-character 1-screen Studio & in-world campus vehicles with [F
   const studio = page.locator(".identity-wizard");
   await expect(studio).toBeVisible();
 
-  await expect(studio.locator(".studio-preset-card")).toHaveCount(13);
+  await expect(studio.locator(".studio-preset-card")).toHaveCount(6);
   await expect(studio.getByRole("button", { name: "Classic Male", exact: true })).toHaveCount(0);
   await expect(studio.getByRole("button", { name: "Slim Female", exact: true })).toHaveCount(0);
   await expect(studio.getByRole("button", { name: "Cute Chibi", exact: true })).toHaveCount(0);

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Fetches 12 curated CC0-1.0 open-source characters (6 Kenney Mini Characters + 6 Quaternius
- * Animated Characters) into `public/models/avatars/vrm-1.glb` .. `vrm-12.glb` and records exact
+ * Fetches 5 curated CC0-1.0 open-source characters (3 Kenney Mini Characters + 2 Quaternius
+ * Animated Characters) into `public/models/avatars/vrm-<n>.glb` (n = 2, 3, 6, 7, 12: the numbers of
+ * the original twelve, of which these five were kept) and records exact
  * attribution, hashes, sizes, and source URLs in `public/models/avatars/ATTRIBUTION.json`.
  *
  * Polite fetch: explicit User-Agent, >= 1150 ms delay between requests, no parallel scraping.
@@ -28,17 +29,6 @@ const KENNEY_COLORMAP_URL =
 const SLOTS = [
   // Direction 1: Chibi toy figures (Kenney Mini Characters 1, CC0-1.0)
   {
-    id: "vrm-1",
-    preset: "campusBoy",
-    style: "chibi",
-    sourceName: "Mini Character Male A",
-    collection: "Kenney Mini Characters 1",
-    creator: "Kenney (kenney.nl)",
-    upstreamUrl: "https://kenney.nl/assets/mini-characters",
-    url: "https://raw.githubusercontent.com/shorepine/kenney/main/3d/mini-characters/character-male-a.glb",
-    embedColormap: true,
-  },
-  {
     id: "vrm-2",
     preset: "bobaGirl",
     style: "chibi",
@@ -58,28 +48,6 @@ const SLOTS = [
     creator: "Kenney (kenney.nl)",
     upstreamUrl: "https://kenney.nl/assets/mini-characters",
     url: "https://raw.githubusercontent.com/shorepine/kenney/main/3d/mini-characters/character-female-b.glb",
-    embedColormap: true,
-  },
-  {
-    id: "vrm-4",
-    preset: "streetCrew",
-    style: "chibi",
-    sourceName: "Mini Character Male B",
-    collection: "Kenney Mini Characters 1",
-    creator: "Kenney (kenney.nl)",
-    upstreamUrl: "https://kenney.nl/assets/mini-characters",
-    url: "https://raw.githubusercontent.com/shorepine/kenney/main/3d/mini-characters/character-male-b.glb",
-    embedColormap: true,
-  },
-  {
-    id: "vrm-5",
-    preset: "chibiPal",
-    style: "chibi",
-    sourceName: "Mini Character Female D",
-    collection: "Kenney Mini Characters 1",
-    creator: "Kenney (kenney.nl)",
-    upstreamUrl: "https://kenney.nl/assets/mini-characters",
-    url: "https://raw.githubusercontent.com/shorepine/kenney/main/3d/mini-characters/character-female-d.glb",
     embedColormap: true,
   },
   {
@@ -104,50 +72,6 @@ const SLOTS = [
     creator: "Quaternius (quaternius.com)",
     upstreamUrl: "https://quaternius.com",
     url: "https://huggingface.co/datasets/codepawl/quaternius-glb/resolve/main/engine/animatedrobot__Robot/animatedrobot__Robot.glb",
-    embedColormap: false,
-  },
-  {
-    id: "vrm-8",
-    preset: "techLab",
-    style: "modern",
-    sourceName: "Smooth Female Sporty",
-    collection: "Quaternius Animated Women Pack",
-    creator: "Quaternius (quaternius.com)",
-    upstreamUrl: "https://quaternius.com",
-    url: "https://huggingface.co/datasets/codepawl/quaternius-glb/resolve/main/engine/animatedwomen__Smooth_Female_TankTop/animatedwomen__Smooth_Female_TankTop.glb",
-    embedColormap: false,
-  },
-  {
-    id: "vrm-9",
-    preset: "curlyScholar",
-    style: "modern",
-    sourceName: "Smooth Female Casual",
-    collection: "Quaternius Animated Women Pack",
-    creator: "Quaternius (quaternius.com)",
-    upstreamUrl: "https://quaternius.com",
-    url: "https://huggingface.co/datasets/codepawl/quaternius-glb/resolve/main/engine/animatedwomen__Smooth_Female_Casual/animatedwomen__Smooth_Female_Casual.glb",
-    embedColormap: false,
-  },
-  {
-    id: "vrm-10",
-    preset: "hoodieBoy",
-    style: "modern",
-    sourceName: "Smooth Male LongSleeve",
-    collection: "Quaternius Animated Men Pack",
-    creator: "Quaternius (quaternius.com)",
-    upstreamUrl: "https://quaternius.com",
-    url: "https://huggingface.co/datasets/codepawl/quaternius-glb/resolve/main/engine/animatedmen__Smooth_Male_LongSleeve/animatedmen__Smooth_Male_LongSleeve.glb",
-    embedColormap: false,
-  },
-  {
-    id: "vrm-11",
-    preset: "streetGirl",
-    style: "modern",
-    sourceName: "Smooth Female Alternative",
-    collection: "Quaternius Animated Women Pack",
-    creator: "Quaternius (quaternius.com)",
-    upstreamUrl: "https://quaternius.com",
-    url: "https://huggingface.co/datasets/codepawl/quaternius-glb/resolve/main/engine/animatedwomen__Smooth_Female_Alternative/animatedwomen__Smooth_Female_Alternative.glb",
     embedColormap: false,
   },
   {

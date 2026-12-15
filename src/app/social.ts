@@ -2,6 +2,7 @@
 import { computed, signal } from "@preact/signals";
 import type { CampusScene } from "../scene/CampusScene.ts";
 import {
+  DEFAULT_VRM_ID,
   appearanceKey,
   normalizeStudioAppearance,
   parseAppearance,
@@ -815,7 +816,7 @@ function compactAppearanceForPrompt(look: Appearance): Record<string, unknown> {
   const out: Record<string, unknown> = {
     version: 1,
     bodyId: "vrm",
-    vrmId: look.vrmId ?? "vrm-1",
+    vrmId: look.vrmId ?? DEFAULT_VRM_ID,
     palette,
     entityKind: look.entityKind ?? "person",
   };

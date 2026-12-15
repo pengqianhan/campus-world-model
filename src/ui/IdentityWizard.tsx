@@ -20,6 +20,7 @@ import {
 } from "../app/vrmStorage.ts";
 import {
   BOOTH_PALETTES,
+  DEFAULT_VRM_ID,
   CHARACTER_PRESETS,
   HUMAN_PALETTES,
   LOCAL_VRM_URI,
@@ -48,7 +49,7 @@ function matchPresetId(a: Appearance): string | undefined {
   return CHARACTER_PRESETS.find((preset) => {
     const p = preset.appearance;
     if (a.bodyId === "vrm" && p.bodyId === "vrm") {
-      return !a.vrmUrl && (a.vrmId ?? "vrm-1") === p.vrmId;
+      return !a.vrmUrl && (a.vrmId ?? DEFAULT_VRM_ID) === p.vrmId;
     }
     // The Tripo walker is one fixed figure, so it stays chosen whatever it wears.
     if (p.bodyId === "tripo") return a.bodyId === "tripo";
@@ -182,7 +183,7 @@ export function IdentityWizard() {
   };
 
   const setVrmBody = (vrmUrl: string) =>
-    setAppearance((prev) => ({ ...prev, bodyId: "vrm", vrmId: prev.vrmId ?? "vrm-1", vrmUrl }));
+    setAppearance((prev) => ({ ...prev, bodyId: "vrm", vrmId: prev.vrmId ?? DEFAULT_VRM_ID, vrmUrl }));
 
   const handleVrmFile = async (file: File | undefined | null) => {
     if (!file) return;
