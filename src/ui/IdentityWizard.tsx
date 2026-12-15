@@ -51,8 +51,8 @@ function matchPresetId(a: Appearance): string | undefined {
     if (a.bodyId === "vrm" && p.bodyId === "vrm") {
       return !a.vrmUrl && (a.vrmId ?? DEFAULT_VRM_ID) === p.vrmId;
     }
-    // The Tripo walker and the two costume students are fixed figures, so each stays chosen whatever it wears.
-    if (p.bodyId === "tripo" || p.bodyId === "hanfu" || p.bodyId === "scholar") return a.bodyId === p.bodyId;
+    // The Tripo walker and the four drawn students are fixed figures, so each stays chosen whatever it wears.
+    if (p.bodyId !== "vrm") return a.bodyId === p.bodyId;
     return (
       a.bodyId === p.bodyId &&
       a.hairId === p.hairId &&

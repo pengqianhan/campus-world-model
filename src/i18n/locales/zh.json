@@ -1135,7 +1135,7 @@
     },
     "groups": {
       "presets": "快捷角色方案",
-      "presetsHint": "5 款 CC0 角色、本站原创的漫步者，以及两位用代码画的古装学生",
+      "presetsHint": "5 款 CC0 角色、本站原创的漫步者，以及四位用代码画的原创学生",
       "gear": "配饰",
       "boothDesign": "摊位外观",
       "profile": "资料名片"
@@ -1153,10 +1153,14 @@
       "sunnyScholarTag": "现代卡通 · 晴空短T",
       "campusWalker": "校园漫步者",
       "campusWalkerTag": "原创 · 本站自制角色",
-      "hanfuClub": "汉服社学姐",
-      "hanfuClubTag": "原创 · 古风齐胸襦裙",
-      "poetryClub": "诗社学长",
-      "poetryClubTag": "原创 · 古风圆领袍"
+      "hanfuGirl": "汉服少女",
+      "hanfuGirlTag": "原创 · 古风齐胸襦裙",
+      "scholarBoy": "书生少年",
+      "scholarBoyTag": "原创 · 古风圆领袍",
+      "hoodieGirl": "卫衣少女",
+      "hoodieGirlTag": "原创 · 现代街头卫衣",
+      "varsityBoy": "棒球服少年",
+      "varsityBoyTag": "原创 · 现代棒球夹克"
     },
     "fields": {
       "hatId": "帽子",

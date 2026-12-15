@@ -65,15 +65,15 @@ export const DEFAULT_VRM_ID: VrmId = "vrm-2";
 /** URI marker referencing a user-uploaded .vrm binary stored locally in IndexedDB. */
 export const LOCAL_VRM_URI = "idb://custom-avatar" as const;
 
-/** Body styles selectable in Appearance Studio: 5 curated CC0 rigs and custom VRM/GLB, the site's own Tripo walker, and the two ancient-costume students drawn from code. */
-export const STUDIO_BODY_IDS = ["vrm", "tripo", "hanfu", "scholar"] as const;
+/** Body styles selectable in Appearance Studio: 5 curated CC0 rigs and custom VRM/GLB, the site's own Tripo walker, and four students drawn from code (two in ancient costume, two in modern clothes). */
+export const STUDIO_BODY_IDS = ["vrm", "tripo", "hanfu", "scholar", "hoodie", "varsity"] as const;
 export type StudioBodyId = (typeof STUDIO_BODY_IDS)[number];
 
 /** Eight distinct accessory colour palette indices (excludes duplicate skin/uniform swatches). */
 export const STUDIO_ACCENT_INDICES = [0, 3, 6, 12, 13, 14, 15, 2] as const;
 
 export const catalogue = {
-  bodyId: ["vrm", "student", "feminine", "tripo", "bot", "chibi", "voxel", "hanfu", "scholar"],
+  bodyId: ["vrm", "student", "feminine", "tripo", "bot", "chibi", "voxel", "hanfu", "scholar", "hoodie", "varsity"],
   hairId: ["sweep", "crop", "bob", "ponytail", "longwave", "buns", "curls"],
   topId: ["crew", "jacket", "cardigan"],
   bottomId: ["trousers", "skirt", "shorts"],
@@ -193,9 +193,12 @@ export const CHARACTER_PRESETS: readonly CharacterPreset[] = [
   preset("sunnyScholar", "vrm-12", "sweep", "crew", "shorts", [0, 7, 1, 2, 7]),
   // The site's own walker (models/walker-tripo.glb, the visitor's figure before the CC0 rigs), kept as a choice; the CC0 characters stay first.
   { id: "campusWalker", appearance: { ...defaultAppearance, bodyId: "tripo", backId: "", entityKind: "person" } },
-  // Two original ancient-costume students drawn from code (src/scene/hanfuFigure.ts): fixed designs, like the walker.
-  { id: "hanfuClub", appearance: { ...defaultAppearance, bodyId: "hanfu", backId: "", entityKind: "person" } },
-  { id: "poetryClub", appearance: { ...defaultAppearance, bodyId: "scholar", backId: "", entityKind: "person" } },
+  // Four original students drawn from code (src/scene/chibiStudents.ts), fixed designs like the walker:
+  // two in ancient costume, two in modern clothes.
+  { id: "hanfuGirl", appearance: { ...defaultAppearance, bodyId: "hanfu", backId: "", entityKind: "person" } },
+  { id: "scholarBoy", appearance: { ...defaultAppearance, bodyId: "scholar", backId: "", entityKind: "person" } },
+  { id: "hoodieGirl", appearance: { ...defaultAppearance, bodyId: "hoodie", backId: "", entityKind: "person" } },
+  { id: "varsityBoy", appearance: { ...defaultAppearance, bodyId: "varsity", backId: "", entityKind: "person" } },
 ];
 
 function validColor(n: unknown, max: number, fallback = 0): number {

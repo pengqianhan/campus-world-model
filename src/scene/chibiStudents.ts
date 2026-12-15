@@ -1,6 +1,8 @@
-// Two chibi students in ancient costume, drawn from code alone and facing -Z with feet at y = 0:
-// "ruqun", the Hanfu Club student in a chest-high ruqun, and "scholar", the Poetry Club student in a
-// round-collar robe and futou. They share one skeleton, face painter and gait; clothes and hair differ.
+// Four chibi students drawn from code alone, facing -Z with feet at y = 0. Two in ancient costume: "ruqun",
+// the Hanfu Girl in a chest-high ruqun, and "scholar", the Scholar Boy in a round-collar robe and futou.
+// Two in modern clothes: "hoodie", the Hoodie Girl in an oversized hoodie and cargo trousers, and
+// "varsity", the Varsity Boy in a plain varsity jacket and jeans. They share one skeleton, face painter
+// and gait; clothes and hair differ.
 // The build follows the maintainer's own procedural characters (open-sky-mirage-world, MIT): smooth lofted
 // garments, flat ribbon locks, a face painted onto the head. Their WebGPU node materials become WebGL
 // Lambert materials here, with the face, hair sheen and hem embroidery painted into small canvases.
@@ -34,10 +36,10 @@ const TAU = Math.PI * 2;
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
-export type HanfuKind = "ruqun" | "scholar";
+export type StudentKind = "ruqun" | "scholar" | "hoodie" | "varsity";
 
 // Three heads tall, in character units; the model scale brings the crown to about 1.5 m (about 1.65 m to the top of the futou).
-const MODEL_SCALE: Record<HanfuKind, number> = { ruqun: 1.07, scholar: 1.05 };
+const MODEL_SCALE: Record<StudentKind, number> = { ruqun: 1.07, scholar: 1.05, hoodie: 1.07, varsity: 1.08 };
 const HIPS_Y = 0.5, NECK_Y = 0.365, HEAD_HEIGHT = 0.54, HEAD_MID = HEAD_HEIGHT / 2, HEAD_SCALE = 0.9;
 const SHOULDER_Y = 0.27;
 const THIGH = 0.24, SHIN = 0.26, TOE = 0.136, HEEL = 0.076;
@@ -83,7 +85,44 @@ const M = {
   hairLight: "#77707c",
 };
 
+// The Hoodie Girl: oversized lilac hoodie, khaki wide-leg cargo trousers, chunky white sneakers, mint scrunchie.
+const H = {
+  skin: "#f9d8c4",
+  hoodie: "#c3b1e1",
+  hoodieDeep: "#a896cc",
+  rib: "#b3a1d8",
+  string: "#f6f3ec",
+  cargo: "#c9b48c",
+  cargoDeep: "#a99569",
+  sneaker: "#f6f4ef",
+  sole: "#e1dbd0",
+  accent: "#7fd1b9",
+  hair: "#3b2a25",
+  hairDeep: "#22171a",
+  hairLight: "#9a7f74",
+};
+
+// The Varsity Boy: navy varsity jacket with cream sleeves (no lettering), white tee, light jeans, white sneakers.
+const V = {
+  skin: "#efc6a6",
+  jacket: "#2f3f68",
+  jacketDeep: "#222e4c",
+  sleeve: "#eee4cf",
+  cream: "#efe6d2",
+  snap: "#d8d2c4",
+  tee: "#f7f6f2",
+  jeans: "#7f9fc6",
+  jeansDeep: "#62819f",
+  sneaker: "#f5f4ef",
+  sole: "#e1dbd0",
+  patch: "#d9a441",
+  hair: "#2b211d",
+  hairDeep: "#16100d",
+  hairLight: "#80706a",
+};
+
 interface Pal { skin: string; hair: string; hairDeep: string; hairLight: string }
+const PALS: Record<StudentKind, Pal> = { ruqun: C, scholar: M, hoodie: H, varsity: V };
 
 /** What tells the two faces apart. */
 interface FaceLook {
@@ -96,9 +135,11 @@ interface FaceLook {
   flick: number;
   huadian: boolean;
 }
-const FACE: Record<HanfuKind, FaceLook> = {
+const FACE: Record<StudentKind, FaceLook> = {
   ruqun: { blush: 0.5, eyeRy: 0.066, iris: ["#3d2218", "#5b3524", "#e0a56c"], browWidth: 0.0085, browArch: 0.014, browY: 0.302, flick: 1, huadian: true },
   scholar: { blush: 0.18, eyeRy: 0.058, iris: ["#241c18", "#3f2e24", "#b98d5e"], browWidth: 0.012, browArch: 0.006, browY: 0.292, flick: 0.4, huadian: false },
+  hoodie: { blush: 0.42, eyeRy: 0.066, iris: ["#2c1f2a", "#4f3346", "#c58fa3"], browWidth: 0.009, browArch: 0.012, browY: 0.3, flick: 0.9, huadian: false },
+  varsity: { blush: 0.15, eyeRy: 0.056, iris: ["#1f1814", "#3b2a20", "#a57b52"], browWidth: 0.0125, browArch: 0.004, browY: 0.29, flick: 0.35, huadian: false },
 };
 
 /** Hip height that keeps the lower sole on the ground. */
@@ -244,7 +285,7 @@ function withRim(m: MeshLambertMaterial, tint: string, strength: number): MeshLa
         "outgoingLight += uRim * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.8);\n#include <opaque_fragment>",
       );
   };
-  m.customProgramCacheKey = () => `hanfu-rim-${rim.getHexString()}`;
+  m.customProgramCacheKey = () => `student-rim-${rim.getHexString()}`;
   return m;
 }
 
@@ -482,9 +523,9 @@ function paintSkirt(topColour: string, hemColour: string, band: string, thread: 
 
 // ---- The rig -----------------------------------------------------------------------------------
 
-/** Builds one of the two students. Colours are part of each design, so the studio palette does not change them. */
-export function createHanfuRig(kind: HanfuKind = "ruqun"): StylizedRig {
-  const P: Pal = kind === "ruqun" ? C : M;
+/** Builds one of the four students. Colours are part of each design, so the studio palette does not change them. */
+export function createStudentRig(kind: StudentKind): StylizedRig {
+  const P = PALS[kind];
   const geos: BufferGeometry[] = [];
   const mats: Material[] = [];
   const texs: Texture[] = [];
@@ -534,7 +575,7 @@ export function createHanfuRig(kind: HanfuKind = "ruqun"): StylizedRig {
   // ---- Skeleton --------------------------------------------------------------------------------
   const root = new Group();
   root.name = "stylized-rig";
-  const model = joint(root, "hanfu-model", [0, 0, 0]);
+  const model = joint(root, "student-model", [0, 0, 0]);
   model.rotation.y = Math.PI; // built facing +Z like its source; the site's figures face -Z
   model.scale.setScalar(MODEL_SCALE[kind]);
   const motion = joint(model, "motion", [0, 0, 0]);
@@ -542,7 +583,9 @@ export function createHanfuRig(kind: HanfuKind = "ruqun"): StylizedRig {
   const torso = joint(hips, "Spine", [0, 0, 0]);
   const chestOut: [number, number, number] = [0, 0.12, 0];
 
-  const top = kind === "ruqun" ? C.ru : M.robe;
+  // The torso under everything, and the upper sleeves.
+  const top = { ruqun: C.ru, scholar: M.robe, hoodie: H.hoodie, varsity: V.tee }[kind];
+  const upperSleeve = kind === "varsity" ? V.sleeve : top;
   solid(torso, loft([[0.355, 0.03, 0.03], [0.33, 0.08, 0.07], [0.285, 0.142, 0.1], [0.2, 0.158, 0.116], [0.1, 0.15, 0.115], [0, 0.138, 0.108], [-0.05, 0.138, 0.108]]), top);
   solid(torso, loft([[0.42, 0.05, 0.05], [0.3, 0.058, 0.056]], { segments: 18 }), P.skin);
 
@@ -551,10 +594,27 @@ export function createHanfuRig(kind: HanfuKind = "ruqun"): StylizedRig {
   const legs: Leg[] = [], arms: Arm[] = [];
   for (const sign of [-1, 1]) {
     const thigh = joint(hips, sign > 0 ? "left-thigh" : "right-thigh", [sign * 0.078, 0, 0]);
-    const legColour = kind === "ruqun" ? C.inner : M.trousers;
-    solid(thigh, loft([[0.02, 0.066, 0.066], [-0.12, 0.062, 0.064], [-0.25, 0.052, 0.054]], { segments: 18 }), legColour);
     const knee = joint(thigh, "knee", [0, -0.24, 0]);
-    if (kind === "ruqun") {
+    if (kind === "ruqun" || kind === "scholar") {
+      solid(thigh, loft([[0.02, 0.066, 0.066], [-0.12, 0.062, 0.064], [-0.25, 0.052, 0.054]], { segments: 18 }), kind === "ruqun" ? C.inner : M.trousers);
+    }
+    if (kind === "hoodie") {
+      // Wide-leg cargo trousers with a patch pocket on each thigh, over chunky sneakers.
+      solid(thigh, loft([[0.02, 0.072, 0.072], [-0.12, 0.07, 0.072], [-0.25, 0.068, 0.07]], { segments: 18 }), H.cargo);
+      orb(thigh, [sign * 0.068, -0.13, 0.0], [0.009, 0.04, 0.034], H.cargoDeep);
+      solid(knee, loft([[0.0, 0.068, 0.07], [-0.1, 0.072, 0.074], [-0.18, 0.078, 0.08]], { segments: 18 }), H.cargo);
+      orb(knee, [0, -0.212, 0.03], [0.066, 0.048, 0.106], H.sneaker);
+      orb(knee, [0, -0.247, 0.03], [0.073, 0.02, 0.112], H.sole);
+      orb(knee, [0, -0.2, -0.062], [0.02, 0.022, 0.01], H.accent);
+    } else if (kind === "varsity") {
+      // Straight light jeans with a rolled cuff, over low white sneakers.
+      solid(thigh, loft([[0.02, 0.066, 0.066], [-0.12, 0.062, 0.064], [-0.25, 0.055, 0.056]], { segments: 18 }), V.jeans);
+      solid(knee, loft([[0.0, 0.055, 0.056], [-0.1, 0.053, 0.054], [-0.17, 0.056, 0.058]], { segments: 18 }), V.jeans);
+      solid(knee, loft([[-0.16, 0.06, 0.062], [-0.185, 0.06, 0.062]], { segments: 18, perSpan: 1 }), V.jeansDeep);
+      orb(knee, [0, -0.212, 0.03], [0.064, 0.044, 0.102], V.sneaker);
+      orb(knee, [0, -0.245, 0.03], [0.069, 0.015, 0.106], V.sole);
+      orb(knee, [sign * 0.058, -0.214, 0.03], [0.008, 0.013, 0.058], V.jacket);
+    } else if (kind === "ruqun") {
       solid(knee, loft([[0.0, 0.052, 0.054], [-0.1, 0.05, 0.052], [-0.2, 0.05, 0.054]], { segments: 18 }), C.inner);
       // Cloud-toe shoes: a rounded slipper with an upturned curl at the toe.
       orb(knee, [0, -0.214, 0.03], [0.062, 0.04, 0.1], C.sash);
@@ -570,17 +630,26 @@ export function createHanfuRig(kind: HanfuKind = "ruqun"): StylizedRig {
     legs.push({ sign, thigh, knee });
 
     const arm = joint(torso, sign > 0 ? "left-shoulder" : "right-shoulder", [sign * 0.158, SHOULDER_Y, 0]);
-    orb(arm, [0, -0.006, 0], [0.066, 0.064, 0.066], top);
-    solid(arm, loft([[0.01, 0.063, 0.063], [-0.08, 0.064, 0.064], [-0.17, 0.064, 0.066]], { segments: 20 }), top);
+    orb(arm, [0, -0.006, 0], [0.066, 0.064, 0.066], upperSleeve);
+    solid(arm, loft([[0.01, 0.063, 0.063], [-0.08, 0.064, 0.064], [-0.17, 0.064, 0.066]], { segments: 20 }), upperSleeve);
     const elbow = joint(arm, "elbow", [0, -0.15, 0]);
     if (kind === "ruqun") {
       // Wide hanging sleeves (guangxiu) that deepen toward the back, with a teal cuff.
       solid(elbow, loft([[0.03, 0.064, 0.068], [-0.08, 0.08, 0.11, -0.02], [-0.17, 0.088, 0.15, -0.045], [-0.21, 0.09, 0.155, -0.05]], { segments: 24 }), C.ruDeep);
       solid(elbow, loft([[-0.18, 0.091, 0.153, -0.046], [-0.215, 0.093, 0.158, -0.05]], { segments: 24, perSpan: 1 }), C.trim);
-    } else {
+    } else if (kind === "scholar") {
       // Narrow sleeves gathered at a darker cuff.
       solid(elbow, loft([[0.03, 0.062, 0.062], [-0.08, 0.06, 0.06], [-0.15, 0.054, 0.055]], { segments: 20 }), M.robe);
       solid(elbow, loft([[-0.14, 0.057, 0.058], [-0.178, 0.055, 0.056]], { segments: 20, perSpan: 1 }), M.robeDeep);
+    } else if (kind === "hoodie") {
+      // Long, loose sleeves that reach over the wrists into ribbed cuffs.
+      solid(elbow, loft([[0.03, 0.064, 0.066], [-0.08, 0.066, 0.068], [-0.15, 0.062, 0.064]], { segments: 20 }), H.hoodie);
+      solid(elbow, loft([[-0.14, 0.052, 0.054], [-0.185, 0.049, 0.051]], { segments: 20, perSpan: 1 }), H.rib);
+    } else {
+      // Cream sleeves into navy knit cuffs with a cream stripe.
+      solid(elbow, loft([[0.03, 0.062, 0.062], [-0.08, 0.06, 0.06], [-0.14, 0.056, 0.057]], { segments: 20 }), V.sleeve);
+      solid(elbow, loft([[-0.135, 0.052, 0.053], [-0.178, 0.05, 0.051]], { segments: 20, perSpan: 1 }), V.jacketDeep);
+      solid(elbow, loft([[-0.15, 0.0528, 0.0538], [-0.158, 0.0528, 0.0538]], { segments: 20, perSpan: 1 }), V.cream);
     }
     const hand = joint(elbow, sign > 0 ? "LeftHand" : "RightHand", [0, -0.195, 0]);
     orb(hand, [0, -0.012, 0.003], [0.042, 0.048, 0.038], P.skin);
@@ -630,7 +699,7 @@ export function createHanfuRig(kind: HanfuKind = "ruqun"): StylizedRig {
   orb(torso, [0.066, 0.004, 0.176], [0.016, 0.02, 0.008], C.jade);
   // The shawl crosses behind the back from shoulder to shoulder.
   add(torso, tinted(ribbon([[0.17, 0.3, 0.0], [0.12, 0.24, -0.11], [0, 0.2, -0.14], [-0.12, 0.24, -0.11], [-0.17, 0.3, 0.0]], { width: 0.034, thick: 0.004, outFrom: [0, 0.2, 0], taper: false, rootShade: 1 }), C.shawl), gauze);
-  } else {
+  } else if (kind === "scholar") {
     // Round-collar robe (yuanlingpao): one piece from the shoulders to the boots, a slit at each side.
     const HEM = 0.43;
     add(skirt, loft([[0, 0.15, 0.116], [-HEM * 0.35, 0.17, 0.136], [-HEM * 0.72, 0.19, 0.155], [-HEM, 0.205, 0.168]], { segments: 96, pleats: 0.035, pleatCount: 9 }), skirtMat);
@@ -650,6 +719,35 @@ export function createHanfuRig(kind: HanfuKind = "ruqun"): StylizedRig {
     orb(hips, [0, 0.033, 0.134], [0.022, 0.016, 0.008], M.gold);
     for (const x of [-0.11, -0.135]) strap(hips, [[x, 0.02, 0.09], [x - 0.004, -0.04, 0.104], [x - 0.006, -0.09, 0.112]], 0.004, 0.002, M.belt, [0, 0, 0]);
     solid(hips, placed(loft([[0.0, 0.018, 0.01], [-0.03, 0.03, 0.016], [-0.06, 0.028, 0.015], [-0.07, 0.012, 0.006]], { segments: 14 }), [-0.128, -0.085, 0.118], [1, 1, 1]), M.belt);
+  } else if (kind === "hoodie") {
+    // Oversized hoodie: a roomy body to below the hips, a ribbed hem, a kangaroo pocket.
+    solid(torso, loft([[0.33, 0.1, 0.085], [0.28, 0.168, 0.128], [0.18, 0.18, 0.136], [0.08, 0.175, 0.134], [-0.01, 0.168, 0.13]]), H.hoodie);
+    solid(torso, loft([[0.11, 0.18, 0.14], [0.02, 0.176, 0.138]], { segments: 18, start: -0.62, arc: 1.24, perSpan: 2 }), H.hoodieDeep);
+    solid(skirt, loft([[0.0, 0.17, 0.132], [-0.05, 0.174, 0.136], [-0.07, 0.172, 0.134]], { segments: 48 }), H.hoodie);
+    solid(skirt, loft([[-0.06, 0.175, 0.137], [-0.095, 0.17, 0.132]], { segments: 48, perSpan: 1 }), H.rib);
+    // The hood falls in a soft roll behind the neck; two drawstrings hang in front.
+    ring(torso, [0, 0.33, -0.035], 0.085, 0.03, H.hoodieDeep, [Math.PI / 2 - 0.45, 0, 0]);
+    orb(torso, [0, 0.3, -0.125], [0.12, 0.085, 0.065], H.hoodie);
+    for (const sgn of [-1, 1]) {
+      strap(torso, [[sgn * 0.035, 0.335, 0.08], [sgn * 0.038, 0.28, 0.122], [sgn * 0.042, 0.22, 0.14]], 0.004, 0.003, H.string, chestOut);
+      orb(torso, [sgn * 0.042, 0.212, 0.141], [0.006, 0.012, 0.006], H.string);
+    }
+  } else {
+    // Plain varsity jacket, open over a white tee: knit collar, hem and cuffs, snaps down both edges.
+    solid(torso, loft([[0.335, 0.088, 0.078], [0.285, 0.152, 0.11], [0.2, 0.168, 0.126], [0.1, 0.16, 0.125], [0.0, 0.148, 0.118], [-0.03, 0.148, 0.118]], { segments: 48, start: 0.32, arc: TAU - 0.64 }), V.jacket);
+    solid(torso, loft([[0.345, 0.07, 0.066], [0.318, 0.088, 0.08], [0.3, 0.1, 0.086]], { segments: 36, start: 0.5, arc: TAU - 1.0, perSpan: 2 }), V.jacketDeep);
+    solid(torso, loft([[0.327, 0.081, 0.075], [0.32, 0.086, 0.079]], { segments: 36, start: 0.5, arc: TAU - 1.0, perSpan: 1 }), V.cream);
+    for (const sgn of [-1, 1]) {
+      const a = sgn * 0.34;
+      for (const y of [0.25, 0.18, 0.11, 0.04]) orb(torso, [Math.sin(a) * 0.168, y, Math.cos(a) * 0.129], [0.008, 0.008, 0.005], V.snap);
+    }
+    // A small plain round patch on the left chest.
+    orb(torso, [0.09, 0.2, 0.124], [0.022, 0.022, 0.006], V.cream);
+    orb(torso, [0.09, 0.2, 0.129], [0.011, 0.011, 0.004], V.patch);
+    solid(skirt, loft([[0.0, 0.152, 0.12], [-0.05, 0.154, 0.122]], { segments: 48 }), V.tee);
+    solid(skirt, loft([[0.0, 0.158, 0.126], [-0.03, 0.16, 0.128]], { segments: 48, start: 0.32, arc: TAU - 0.64 }), V.jacket);
+    solid(skirt, loft([[-0.025, 0.162, 0.13], [-0.065, 0.158, 0.126]], { segments: 48, start: 0.32, arc: TAU - 0.64, perSpan: 1 }), V.jacketDeep);
+    solid(skirt, loft([[-0.04, 0.1625, 0.1305], [-0.048, 0.1625, 0.1305]], { segments: 48, start: 0.32, arc: TAU - 0.64, perSpan: 1 }), V.cream);
   }
 
   // ---- Head and painted face -------------------------------------------------------------------
@@ -757,7 +855,7 @@ export function createHanfuRig(kind: HanfuKind = "ruqun"): StylizedRig {
     strap(beads, [[x, 0, 0], [x, -0.04, 0], [x, -0.075 - k * 0.012, 0]], 0.0016, 0.0016, C.gold, [x, -0.04, -1]);
     orb(beads, [x, -0.08 - k * 0.012, 0], [0.008, 0.009, 0.008], k === 1 ? C.jade : C.gold);
   }
-  } else {
+  } else if (kind === "scholar") {
     // Short side-swept fringe and sideburns below the futou.
     const fringeLock = (a0: number, a1: number, tipY: number, width: number): void =>
       lock(head, [skull(a0, 0.43, 0.034), skull(lerp(a0, a1, 0.5), 0.4, 0.033), skull(a1, tipY, 0.024)], { width, thick: 0.012 });
@@ -778,13 +876,42 @@ export function createHanfuRig(kind: HanfuKind = "ruqun"): StylizedRig {
     for (const s of [-1, 1]) {
       solid(tails, ribbon([[s * 0.02, 0, 0], [s * 0.06, -0.06, -0.04], [s * 0.09, -0.2, -0.06], [s * 0.1, -0.38, -0.05], [s * 0.1, -0.52, -0.02]], { width: 0.034, thick: 0.005, outFrom: [s * 0.04, -0.1, 1], rootWidth: 1, rootShade: 0.9, tipStart: 0.85, tipPower: 0.8 }), M.futou);
     }
+  } else if (kind === "hoodie") {
+    // Curtain bangs parted in the middle, a wisp by each cheek, and a high ponytail in a mint scrunchie.
+    const fringeLock = (a0: number, a1: number, tipY: number, width: number): void =>
+      lock(head, [skull(a0 * 0.4, HEAD_HEIGHT - 0.012, 0.03), skull(lerp(a0, a1, 0.3), 0.47, 0.032), skull(lerp(a0, a1, 0.72), 0.38, 0.031), skull(a1, tipY, 0.022)], { width, thick: 0.013 });
+    for (const s of [-1, 1]) {
+      fringeLock(s * 0.05, s * 0.36, 0.31, 0.056);
+      fringeLock(s * 0.2, s * 0.62, 0.27, 0.052);
+      lock(head, [skull(s * 0.6, 0.48, 0.03), skull(s * 0.98, 0.33, 0.032), [Math.sin(s * 1.04) * (RX + 0.022), 0.16, Math.cos(s * 1.04) * (RZ + 0.026)], [Math.sin(s * 1.04) * (RX + 0.012), 0.08, Math.cos(s * 1.04) * (RZ + 0.014)]], { width: 0.024, thick: 0.009 });
+    }
+    orb(head, [0, 0.555, -0.19], [0.056, 0.05, 0.052], H.hair);
+    ring(head, [0, 0.55, -0.205], 0.046, 0.018, H.accent, [0.4, 0, 0]);
+    const tail = joint(head, "ponytail", [0, 0.55, -0.21]);
+    sway.push(tail);
+    [-0.045, -0.015, 0.015, 0.045].forEach((x, k) => lock(tail, [
+      [x * 0.25, 0, 0], [x * 0.7, 0.04, -0.08], [x * 1.2, -0.03, -0.16], [x * 1.25, -0.36, -0.19], [x * 0.7, -0.68 + (k % 2) * 0.04, -0.13],
+    ], { width: 0.058, thick: 0.04, outFrom: [0, -0.15, 0.35], rootWidth: 0.6, rootShade: 0.78 }, hairFlow));
+  } else {
+    // Short, tousled hair: a side-swept fringe, tufts on the crown, sideburns and a tidy nape.
+    const fringeLock = (a0: number, a1: number, tipY: number, width: number): void =>
+      lock(head, [skull(a0 * 0.4, HEAD_HEIGHT - 0.012, 0.034), skull(lerp(a0, a1, 0.35), 0.47, 0.036), skull(lerp(a0, a1, 0.75), 0.4, 0.033), skull(a1, tipY, 0.024)], { width, thick: 0.016 });
+    [-0.62, -0.34, -0.08, 0.18, 0.44].forEach((a, i) => fringeLock(a * 0.6, a * 1.15 + 0.12, 0.345 + (i % 2) * 0.016, 0.056));
+    for (const a of [-0.9, -0.3, 0.35, 0.95, 2.3, 3.0, -2.4]) {
+      lock(head, [skull(a, 0.45, 0.032), skull(a * 0.85, 0.52, 0.045), [Math.sin(a) * 0.1, 0.575, Math.cos(a) * 0.085]], { width: 0.07, thick: 0.022, outFrom: [0, 0.3, 0], tipStart: 0.5 });
+    }
+    for (const s of [-1, 1]) lock(head, [skull(s * 0.85, 0.43, 0.03), skull(s * 1.0, 0.3, 0.03), skull(s * 1.05, 0.17, 0.022)], { width: 0.03, thick: 0.011 });
+    for (let k = 0; k < 7; k++) {
+      const a = Math.PI + ((k / 6) * 2 - 1) * 1.2;
+      lock(head, [skull(a, 0.34, 0.03), skull(a, 0.2, 0.032), skull(a * 0.98 + Math.PI * 0.02, 0.1, 0.022)], { width: 0.056, thick: 0.014 });
+    }
   }
 
   // ---- Merge: one mesh per joint and material ----------------------------------------------------
   for (const [parent, byMat] of batches) {
     for (const [m, parts] of byMat) {
       const g = parts.length === 1 ? parts[0] : mergeGeometries(parts);
-      if (!g) throw new Error("the Hanfu figure did not merge");
+      if (!g) throw new Error(`the ${kind} student did not merge`);
       if (parts.length > 1) for (const p of parts) p.dispose();
       geos.push(g);
       const mesh = new Mesh(g, m);
@@ -867,9 +994,10 @@ export function createHanfuRig(kind: HanfuKind = "ruqun"): StylizedRig {
       }
     }
 
-    // The bell gives the striding knees room and sways a little.
-    const sz = onScooter ? 1.2 : lerp(1, lerp(1.36, 1.5, runK), m);
-    skirt.scale.set(onScooter ? 1.15 : 1, onScooter ? 0.8 : 1, sz);
+    // A bell skirt or robe gives the striding knees room and sways a little; a jacket or hoodie hem only sways.
+    const bell = kind === "ruqun" || kind === "scholar";
+    const sz = !bell ? 1 : onScooter ? 1.2 : lerp(1, lerp(1.36, 1.5, runK), m);
+    skirt.scale.set(bell && onScooter ? 1.15 : 1, bell && onScooter ? 0.8 : 1, sz);
     skirt.rotation.set(runK * m * 0.04 + (m > 0.02 ? Math.sin(phase * 2) * 0.018 : Math.sin(t * 1.7) * 0.006), 0, -m * Math.sin(phase) * 0.03);
 
     sway.forEach((p, i) => {

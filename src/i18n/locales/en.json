@@ -1135,7 +1135,7 @@
     },
     "groups": {
       "presets": "Quick characters",
-      "presetsHint": "5 CC0 characters, this site’s own walker and two students in ancient costume drawn from code",
+      "presetsHint": "5 CC0 characters, this site’s own walker and four original students drawn from code",
       "gear": "Accessories",
       "boothDesign": "Booth look",
       "profile": "Profile card"
@@ -1153,10 +1153,14 @@
       "sunnyScholarTag": "Cartoon · Light Tee",
       "campusWalker": "Campus Walker",
       "campusWalkerTag": "Original · This site’s own",
-      "hanfuClub": "Hanfu Club",
-      "hanfuClubTag": "Original · Ancient costume",
-      "poetryClub": "Poetry Club",
-      "poetryClubTag": "Original · Round-collar robe"
+      "hanfuGirl": "Hanfu Girl",
+      "hanfuGirlTag": "Original · Ancient costume",
+      "scholarBoy": "Scholar Boy",
+      "scholarBoyTag": "Original · Round-collar robe",
+      "hoodieGirl": "Hoodie Girl",
+      "hoodieGirlTag": "Original · Streetwear",
+      "varsityBoy": "Varsity Boy",
+      "varsityBoyTag": "Original · Varsity jacket"
     },
     "fields": {
       "hatId": "Hat",

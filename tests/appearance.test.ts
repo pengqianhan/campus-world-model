@@ -158,8 +158,8 @@ describe("local appearance v1", () => {
     expect(b1.booth).not.toEqual(b2.booth);
   });
 
-  it("supports all 9 body styles, 7 hairstyles, 3 tops, 3 bottom styles, and 16 palettes through parseAppearance", () => {
-    expect(catalogue.bodyId).toEqual(["vrm", "student", "feminine", "tripo", "bot", "chibi", "voxel", "hanfu", "scholar"]);
+  it("supports all 11 body styles, 7 hairstyles, 3 tops, 3 bottom styles, and 16 palettes through parseAppearance", () => {
+    expect(catalogue.bodyId).toEqual(["vrm", "student", "feminine", "tripo", "bot", "chibi", "voxel", "hanfu", "scholar", "hoodie", "varsity"]);
     expect(catalogue.hairId).toEqual(["sweep", "crop", "bob", "ponytail", "longwave", "buns", "curls"]);
     expect(catalogue.topId).toEqual(["crew", "jacket", "cardigan"]);
     expect(catalogue.bottomId).toEqual(["trousers", "skirt", "shorts"]);
@@ -233,23 +233,19 @@ describe("local appearance v1", () => {
     expect(orgKept.bodyId).toBe("student");
   });
 
-  it("exposes 5 unique CC0 starter character presets, the site's own walker and the two costume students, all round-tripping cleanly through parseAppearance", () => {
-    expect(CHARACTER_PRESETS).toHaveLength(8);
+  it("exposes 5 unique CC0 starter character presets, the site's own walker and the four drawn students, all round-tripping cleanly through parseAppearance", () => {
+    expect(CHARACTER_PRESETS).toHaveLength(10);
     const ids = CHARACTER_PRESETS.map((p) => p.id);
-    const [own, hanfu, poetry] = CHARACTER_PRESETS.slice(-3);
+    const [own, ...drawn] = CHARACTER_PRESETS.slice(-5);
     expect(own!.id).toBe("campusWalker");
     expect(own!.appearance.bodyId).toBe("tripo");
-    expect(hanfu!.id).toBe("hanfuClub");
-    expect(hanfu!.appearance.bodyId).toBe("hanfu");
-    expect(poetry!.id).toBe("poetryClub");
-    expect(poetry!.appearance.bodyId).toBe("scholar");
-    expect(STUDIO_BODY_IDS).toContain("hanfu");
-    expect(STUDIO_BODY_IDS).toContain("scholar");
+    expect(drawn.map((p) => p.appearance.bodyId)).toEqual(["hanfu", "scholar", "hoodie", "varsity"]);
+    for (const p of drawn) expect(STUDIO_BODY_IDS).toContain(p.appearance.bodyId);
     expect(CHARACTER_PRESETS[0]!.appearance.bodyId).toBe("vrm");
-    const cc0 = CHARACTER_PRESETS.slice(0, -3);
+    const cc0 = CHARACTER_PRESETS.slice(0, -5);
     const vrmIds = cc0.map((p) => p.appearance.vrmId);
     expect(new Set(vrmIds)).toEqual(new Set(VRM_IDS));
-    expect(ids).toEqual(["bobaGirl", "artGirl", "voxelMaker", "cyberBot", "sunnyScholar", "campusWalker", "hanfuClub", "poetryClub"]);
+    expect(ids).toEqual(["bobaGirl", "artGirl", "voxelMaker", "cyberBot", "sunnyScholar", "campusWalker", "hanfuGirl", "scholarBoy", "hoodieGirl", "varsityBoy"]);
     for (const preset of cc0) expect(preset.appearance.bodyId).toBe("vrm");
     for (const preset of CHARACTER_PRESETS) {
       expect(parseAppearance(preset.appearance)).toEqual(preset.appearance);
@@ -376,7 +372,7 @@ describe("local appearance v1", () => {
     }
   });
 
-  it.each(["hanfu", "scholar"] as const)("builds the %s costume student as a posable rig with the usual mounts, without a DOM for its painted textures", (bodyId) => {
+  it.each(["hanfu", "scholar", "hoodie", "varsity"] as const)("builds the %s student as a posable rig with the usual mounts, without a DOM for its painted textures", (bodyId) => {
     const rig = createStylizedRig(parseAppearance({ ...defaultAppearance, bodyId }));
     expect(rig.root.getObjectByName("Hips")).toBe(rig.hips);
     expect(rig.root.getObjectByName("Head")).toBe(rig.head);
