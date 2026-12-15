@@ -78,7 +78,11 @@ export class Scooter {
   readonly root = new Group();
   private wheels: Mesh[] = [];
 
-  constructor() {
+  /**
+   * The stem adjusts, as a real one does: `barY`, metres above the ground, is where the grips stand,
+   * GRIP.y for the full-sized walker and lower for a shorter figure (Figure.fitScooter).
+   */
+  constructor(readonly barY: number = GRIP.y) {
     const frame = marked(new MeshStandardMaterial({ color: 0x2c3237, roughness: 0.45, metalness: 0.6 }));
     const rubber = marked(new MeshStandardMaterial({ color: 0x141618, roughness: 0.9 }));
     const tape = marked(new MeshStandardMaterial({ color: 0x1d2125, roughness: 0.95 }));
@@ -103,7 +107,7 @@ export class Scooter {
     this.root.add(guard);
     // The stem, from the front axle up to the handlebar, raked back a little.
     const foot = { y: r, z: -0.43 };
-    const head = { y: GRIP.y, z: GRIP.z };
+    const head = { y: barY, z: GRIP.z };
     const len = Math.hypot(head.y - foot.y, head.z - foot.z);
     const stem = part(new CylinderGeometry(0.02, 0.024, len, 12), frame, 0, (foot.y + head.y) / 2, (foot.z + head.z) / 2);
     stem.rotation.x = Math.atan2(head.z - foot.z, head.y - foot.y);
@@ -114,11 +118,11 @@ export class Scooter {
     // The handlebar and its grips.
     const bar = new CylinderGeometry(0.014, 0.014, 2 * GRIP.x + 0.04, 10);
     bar.rotateZ(Math.PI / 2);
-    this.root.add(part(bar, frame, 0, GRIP.y, GRIP.z));
+    this.root.add(part(bar, frame, 0, barY, GRIP.z));
     const grip = new CylinderGeometry(0.019, 0.019, 0.1, 10);
     grip.rotateZ(Math.PI / 2);
-    for (const x of [-GRIP.x, GRIP.x]) this.root.add(part(grip, rubber, x, GRIP.y, GRIP.z));
-    const light = part(new BoxGeometry(0.05, 0.03, 0.02), lamp, 0, GRIP.y - 0.08, GRIP.z - 0.035);
+    for (const x of [-GRIP.x, GRIP.x]) this.root.add(part(grip, rubber, x, barY, GRIP.z));
+    const light = part(new BoxGeometry(0.05, 0.03, 0.02), lamp, 0, barY - 0.08, GRIP.z - 0.035);
     light.castShadow = false;
     this.root.add(light);
     this.root.userData.noPick = true;

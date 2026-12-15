@@ -498,6 +498,7 @@ export class Figure {
       this.seat.rotation.x = 0;
       this.sway = { x: 0, vx: 0, z: 0, vz: 0 };
       this.pose(0, 0, this.stance.t);
+      this.fitScooter();
       this.changed = true;
     }
     if (on && this.scooter && dt > 0) {
@@ -526,6 +527,7 @@ export class Figure {
     if (this.stylized) this.stylized.pose(this.stance.moving, this.stance.speed, this.stance.t, active);
     if (this.vrmRig) this.vrmRig.pose(this.stance.moving, this.stance.speed, this.stance.t, active);
     this.root.visible = ride === "walk" || ride === "scooter";
+    this.fitScooter();
     if (!active) this.seat.rotation.z = 0;
     this.seat.rotation.x = 0;
     this.sway = { x: 0, vx: 0, z: 0, vz: 0 };
@@ -1181,7 +1183,36 @@ uniform vec4 uTrailCol[${n * 2}];
     rig.setHeadVisible(this.headVisible);
     this.markStencil();
     rig.pose(this.stance.moving, this.stance.speed, this.stance.t, onScooter);
+    this.fitScooter();
     this.changed = true;
+  }
+
+  /**
+   * Brings the handlebar to the rider's hands. The full-sized walker reaches down to GRIP (holdBars);
+   * a drawn or custom figure holds its arms out as its rig poses them, and a shorter one would
+   * otherwise grip the air under the bars. Rebuilds the scooter only when the height moves.
+   */
+  private fitScooter(): void {
+    if (!this.scooter || !(this.ride === "scooter" || this.gameScooter)) return;
+    let barY: number = GRIP.y;
+    const hand = !this.body && (this.stylized ?? this.vrmRig)?.root.getObjectByName("RightHand");
+    if (hand) {
+      this.root.updateMatrixWorld(true);
+      barY = Math.min(GRIP.y, Math.max(0.55, this.seat.worldToLocal(hand.getWorldPosition(new Vector3())).y));
+    }
+    if (Math.abs(barY - this.scooter.barY) < 0.02) return;
+    const old = this.scooter;
+    this.scooter = new Scooter(barY);
+    this.scooter.root.visible = old.root.visible;
+    old.root.removeFromParent();
+    old.dispose();
+    this.seat.add(this.scooter.root);
+    this.changed = true;
+  }
+
+  /** Metres above the ground at which the scooter's grips stand, while it has one. */
+  get scooterBarY(): number | undefined {
+    return this.scooter?.barY;
   }
 
   private async loadVrmBody(vrmKey: string): Promise<void> {

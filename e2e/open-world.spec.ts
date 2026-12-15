@@ -134,6 +134,7 @@ test("?walk=1&view=follow&game=1 drops straight into open-campus GTA play: drive
       walkers: {
         figure(n: string): {
           isGameScooter: boolean;
+          scooterBarY: number;
           root: {
             position: { clone(): { x: number; y: number; z: number } };
             getObjectByName(n: string): { getWorldPosition(v: unknown): unknown } | undefined;
@@ -149,11 +150,14 @@ test("?walk=1&view=follow&game=1 drops straight into open-campus GTA play: drive
       b.getWorldPosition(v);
       return fig.root.worldToLocal(v);
     };
-    return { isGameScooter: fig.isGameScooter, r: sample("RightHand"), l: sample("LeftHand") };
+    return { isGameScooter: fig.isGameScooter, barY: fig.scooterBarY, r: sample("RightHand"), l: sample("LeftHand") };
   });
   expect(scooterGrip.isGameScooter).toBe(true);
-  expect(scooterGrip.r.y).toBeGreaterThan(1.0);
-  expect(scooterGrip.l.y).toBeGreaterThan(1.0);
+  // Both hands on the grips: the stem adjusts to the rider (Figure.fitScooter), so a shorter drawn
+  // figure has its bars lower, and the hands stand at the bars whatever the figure.
+  expect(scooterGrip.barY).toBeGreaterThan(0.55);
+  expect(Math.abs(scooterGrip.r.y - scooterGrip.barY)).toBeLessThan(0.1);
+  expect(Math.abs(scooterGrip.l.y - scooterGrip.barY)).toBeLessThan(0.1);
   expect(scooterGrip.r.z).toBeLessThan(-0.2);
   expect(scooterGrip.l.z).toBeLessThan(-0.2);
   await page.keyboard.press("f");

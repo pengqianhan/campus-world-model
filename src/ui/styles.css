@@ -581,7 +581,8 @@ a.btn {
 
 .brand-group .status-toggle {
   min-width: 0;
-  max-width: 240px;
+  /* Room for the longest campus name (Ardmore Research Station) in a wider fallback font, as on Linux. */
+  max-width: 320px;
   padding: 0 12px 0 11px;
   border-left: 1px solid var(--glass-line);
   border-radius: 0 999px 999px 0;

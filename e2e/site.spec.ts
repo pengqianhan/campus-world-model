@@ -377,25 +377,20 @@ test("10. the building list and a building's page are plain HTML, and a room on 
   await expectRealRender(page);
 });
 
-test("the top bar links straight to the source code on GitHub, beside Search", async ({ page }) => {
-  await open(page, "?light=day");
-  const link = page.locator(".topbar").getByRole("link", { name: "Source code on GitHub" });
-  await expect(link).toBeVisible();
-  await expect(link).toHaveAttribute("href", "https://github.com/pengqianhan/campus-world-model");
-  await expect(link).toHaveAttribute("target", "_blank");
-  await expect(link).toHaveAttribute("rel", /noopener/);
-  // The mark is drawn, not an empty box.
-  const markWidth = await link.locator("svg path").evaluate((el) => (el as SVGPathElement).getBBox().width);
-  expect(markWidth).toBeGreaterThan(20);
-  const here = (await link.boundingBox())!;
-  const search = (await page.locator("#search-button").boundingBox())!;
-  expect(Math.abs(here.y + here.height / 2 - (search.y + search.height / 2))).toBeLessThan(2);
-  expect(search.x - (here.x + here.width)).toBeGreaterThanOrEqual(0);
-  expect(search.x - (here.x + here.width)).toBeLessThan(16);
-
-  // It is still there inside a building.
-  await open(page, "?light=day&building=260");
-  await expect(link).toBeVisible();
+test("Settings links straight to the source code on GitHub, on the map and inside a building", async ({ page }) => {
+  for (const query of ["?light=day", "?light=day&building=260"]) {
+    await open(page, query);
+    await page.locator("#settings-button").click();
+    const link = page.locator("#settings-menu #repo-link");
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("href", "https://github.com/pengqianhan/campus-world-model");
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", /noopener/);
+    // The mark is drawn, not an empty box.
+    const markWidth = await link.locator("svg path").first().evaluate((el) => (el as SVGPathElement).getBBox().width);
+    expect(markWidth).toBeGreaterThan(8);
+    await page.locator("#settings-close").click();
+  }
 });
 
 test("the campus panel starts shut, as the campus's name beside the site name in the top-left capsule, and opens and shuts from there or with Escape", async ({ page }) => {

@@ -169,7 +169,9 @@ test("a walk to a room goes into its building, up to its floor and into the room
   const st = ((await walker(page, "list")) as { walkers: { height: number; indoor: { floor: number } }[] }).walkers[0]!;
   expect(st.indoor.floor).toBe(30);
   // The panels keep clear of the floor list and the building's dock.
+  // The toolbar is drawn only in the game, with the HUD hidden or beside the compact social panel (WalkerPanel.tsx).
   for (const part of [".hud-toolbar", ".walker-moves"]) {
+    if ((await page.locator(part).count()) === 0) continue;
     const panel = (await page.locator(part).boundingBox())!;
     for (const other of [".floors", ".dock"]) {
       const box = await page.locator(other).first().boundingBox();
