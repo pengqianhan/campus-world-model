@@ -1135,7 +1135,7 @@
     },
     "groups": {
       "presets": "Quick characters",
-      "presetsHint": "12 curated CC0 chibi & cartoon characters",
+      "presetsHint": "12 CC0 characters and this site’s own walker",
       "gear": "Accessories",
       "boothDesign": "Booth look",
       "profile": "Profile card"
@@ -1164,7 +1164,9 @@
       "streetGirl": "Indie Magenta",
       "streetGirlTag": "Cartoon · Street Style",
       "sunnyScholar": "Quad Casual",
-      "sunnyScholarTag": "Cartoon · Light Tee"
+      "sunnyScholarTag": "Cartoon · Light Tee",
+      "campusWalker": "Campus Walker",
+      "campusWalkerTag": "Original · This site’s own"
     },
     "fields": {
       "hatId": "Hat",

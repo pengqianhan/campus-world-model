@@ -75,8 +75,8 @@ export type VrmId = (typeof VRM_IDS)[number];
 /** URI marker referencing a user-uploaded .vrm binary stored locally in IndexedDB. */
 export const LOCAL_VRM_URI = "idb://custom-avatar" as const;
 
-/** Body styles selectable by visitors and Personal Agents in Appearance Studio (12 curated CC0 rigs + custom VRM/GLB). */
-export const STUDIO_BODY_IDS = ["vrm"] as const;
+/** Body styles selectable in Appearance Studio: 12 curated CC0 rigs and custom VRM/GLB, and the site's own Tripo walker. */
+export const STUDIO_BODY_IDS = ["vrm", "tripo"] as const;
 export type StudioBodyId = (typeof STUDIO_BODY_IDS)[number];
 
 /** Eight distinct accessory colour palette indices (excludes duplicate skin/uniform swatches). */
@@ -194,7 +194,7 @@ function preset(
   };
 }
 
-/** 12 curated CC0 starter characters: 6 Kenney chibi figurines + 6 Quaternius modern cartoon characters. */
+/** 12 curated CC0 starter characters (6 Kenney chibi figurines + 6 Quaternius modern cartoon characters), then the site's own walker. */
 export const CHARACTER_PRESETS: readonly CharacterPreset[] = [
   preset("campusBoy", "vrm-1", "sweep", "crew", "trousers", [1, 0, 1, 2, 0]),
   preset("bobaGirl", "vrm-2", "ponytail", "jacket", "skirt", [5, 12, 3, 5, 12]),
@@ -208,6 +208,8 @@ export const CHARACTER_PRESETS: readonly CharacterPreset[] = [
   preset("hoodieBoy", "vrm-10", "crop", "crew", "trousers", [1, 1, 0, 3, 14]),
   preset("streetGirl", "vrm-11", "sweep", "jacket", "trousers", [3, 5, 12, 1, 12]),
   preset("sunnyScholar", "vrm-12", "sweep", "crew", "shorts", [0, 7, 1, 2, 7]),
+  // The site's own walker (models/walker-tripo.glb, the visitor's figure before the CC0 rigs), kept as a choice; the CC0 characters stay first.
+  { id: "campusWalker", appearance: { ...defaultAppearance, bodyId: "tripo", backId: "", entityKind: "person" } },
 ];
 
 function validColor(n: unknown, max: number, fallback = 0): number {

@@ -1135,7 +1135,7 @@
     },
     "groups": {
       "presets": "快捷角色方案",
-      "presetsHint": "精选 12 款 CC0 潮玩 Q 版与现代卡通角色",
+      "presetsHint": "12 款 CC0 角色，以及本站原创的漫步者",
       "gear": "配饰",
       "boothDesign": "摊位外观",
       "profile": "资料名片"
@@ -1164,7 +1164,9 @@
       "streetGirl": "撞色潮流女生",
       "streetGirlTag": "现代卡通 · 粉紫短发",
       "sunnyScholar": "阳光短袖男生",
-      "sunnyScholarTag": "现代卡通 · 晴空短T"
+      "sunnyScholarTag": "现代卡通 · 晴空短T",
+      "campusWalker": "校园漫步者",
+      "campusWalkerTag": "原创 · 本站自制角色"
     },
     "fields": {
       "hatId": "帽子",

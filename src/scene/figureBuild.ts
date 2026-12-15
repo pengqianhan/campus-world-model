@@ -1,5 +1,5 @@
 // The base body, all garments and all rig instances use the same bind transforms.
-import { AnimationMixer, Bone, Box3, BufferAttribute, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry,
+import { AnimationMixer, Bone, BufferAttribute, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry,
   DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D,
   RingGeometry, SkinnedMesh, SphereGeometry, type Texture, Vector3, type AnimationClip } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -52,27 +52,6 @@ export function loadTripoBody(): Promise<BodyAsset> {
       }
     });
     if (!first) throw new Error("walker-tripo.glb has no SkinnedMesh");
-    const idleClip = gltf.animations.find(c => c.name === "idle");
-    if (idleClip) {
-      const mixer = new AnimationMixer(gltf.scene);
-      const act = mixer.clipAction(idleClip);
-      act.play();
-      mixer.update(0);
-      gltf.scene.updateMatrixWorld(true);
-      first.computeBoundingBox();
-      const box = new Box3().setFromObject(gltf.scene);
-      const rawHeight = box.max.y - box.min.y;
-      if (rawHeight > 0.5) {
-        gltf.scene.scale.multiplyScalar(1.72 / rawHeight);
-        gltf.scene.updateMatrixWorld(true);
-        first.computeBoundingBox();
-        const fitted = new Box3().setFromObject(gltf.scene);
-        if (Math.abs(fitted.min.y) > 0.005) {
-          gltf.scene.position.y -= fitted.min.y;
-        }
-      }
-      mixer.stopAllAction();
-    }
     const atlas = (first.material as MeshLambertMaterial).map!;
     return { scene: gltf.scene, atlas, clips: gltf.animations, parts };
   }).catch(error => { tripoBody = undefined; throw error; });
@@ -96,13 +75,11 @@ export function applyAppearance(asset: BodyAsset, mesh: SkinnedMesh, look: Appea
   if (!asset.parts.has("face")) {
     const unified = asset.parts.get("body");
     if (unified) mesh.geometry = unified;
-    const clothesIdx = paletteIndex(look.palette.clothes, 0);
-    const tripoKey = `walker-tripo:${clothesIdx}`;
-    let material = materials.get(tripoKey);
+    // Drawn as it was made, at its own size and colours.
+    let material = materials.get("walker-tripo");
     if (!material) {
-      const tint = new Color(0xffffff).lerp(new Color(HUMAN_PALETTES[clothesIdx]!.top), 0.3);
-      material = new MeshLambertMaterial({ map: asset.atlas, color: tint });
-      materials.set(tripoKey, material);
+      material = new MeshLambertMaterial({ map: asset.atlas });
+      materials.set("walker-tripo", material);
     }
     mesh.material = material;
     return;

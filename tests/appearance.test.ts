@@ -212,10 +212,14 @@ describe("local appearance v1", () => {
       }
     }
 
-    expect(bodies).toEqual(new Set(STUDIO_BODY_IDS));
+    // Random looks draw from the CC0 rigs only; the site's own walker is a preset to choose.
+    expect(bodies).toEqual(new Set(["vrm"]));
+    expect(STUDIO_BODY_IDS).toContain("tripo");
     expect(vrmIds).toEqual(new Set(VRM_IDS));
 
-    for (const retired of ["student", "feminine", "chibi", "tripo", "bot", "voxel"] as const) {
+    const own = { ...defaultAppearance, bodyId: "tripo" as const };
+    expect(normalizeStudioAppearance(own)).toEqual(own);
+    for (const retired of ["student", "feminine", "chibi", "bot", "voxel"] as const) {
       const upgraded = normalizeStudioAppearance({ ...defaultAppearance, bodyId: retired });
       expect(upgraded.bodyId).toBe("vrm");
       expect(upgraded.vrmId).toBe("vrm-1");
@@ -224,15 +228,20 @@ describe("local appearance v1", () => {
     expect(orgKept.bodyId).toBe("student");
   });
 
-  it("exposes 12 unique CC0 starter character presets that round-trip cleanly through parseAppearance", () => {
-    expect(CHARACTER_PRESETS).toHaveLength(12);
+  it("exposes 12 unique CC0 starter character presets and the site's own walker, all round-tripping cleanly through parseAppearance", () => {
+    expect(CHARACTER_PRESETS).toHaveLength(13);
     const ids = CHARACTER_PRESETS.map((p) => p.id);
-    const vrmIds = CHARACTER_PRESETS.map((p) => p.appearance.vrmId);
-    expect(new Set(ids).size).toBe(12);
+    expect(new Set(ids).size).toBe(13);
+    const own = CHARACTER_PRESETS.at(-1)!;
+    expect(own.id).toBe("campusWalker");
+    expect(own.appearance.bodyId).toBe("tripo");
+    expect(CHARACTER_PRESETS[0]!.appearance.bodyId).toBe("vrm");
+    const cc0 = CHARACTER_PRESETS.slice(0, -1);
+    const vrmIds = cc0.map((p) => p.appearance.vrmId);
     expect(new Set(vrmIds)).toEqual(new Set(VRM_IDS));
     expect(ids).toEqual(expect.arrayContaining(["campusBoy", "bobaGirl", "artGirl", "cyberBot", "hoodieBoy", "streetGirl", "sunnyScholar"]));
+    for (const preset of cc0) expect(preset.appearance.bodyId).toBe("vrm");
     for (const preset of CHARACTER_PRESETS) {
-      expect(preset.appearance.bodyId).toBe("vrm");
       expect(parseAppearance(preset.appearance)).toEqual(preset.appearance);
     }
   });
