@@ -28,8 +28,7 @@
     "settings": "Settings",
     "mapMode": "3D Map",
     "walkMode": "Street Walk",
-    "switchViewHint": "Switch between 3D Map and Street Walk",
-    "more": "More options"
+    "switchViewHint": "Switch between 3D Map and Street Walk"
   },
   "campus": {
     "label": "Campus",
@@ -368,8 +367,6 @@
     }
   },
   "walker": {
-    "start": "Street Walk",
-    "startHint": "Step onto the campus street to walk around and meet people and agents",
     "heading": "Street Walk",
     "close": "Map",
     "closeHint": "Return to the 3D campus map",
@@ -429,11 +426,6 @@
     "down": "Downstairs",
     "wander": "Let it wander",
     "wanderStop": "Stop wandering",
-    "mapMode": "3D Map",
-    "walkMode": "Street Walk",
-    "switchView": "Switch view",
-    "social": "Campus Social",
-    "avatar": "Edit look",
     "walkToDoor": "Walk to entrance",
     "viewFloors": "View floor plans",
     "teleportHere": "Jump there",
@@ -1044,48 +1036,10 @@
     }
   },
   "venue": {
-    "title": "Campus Venue",
-    "short": "Venue",
-    "open": "Open Campus Venue",
-    "collapse": "Collapse",
-    "collapseLabel": "Collapse Venue panel",
     "url": "Venue URL",
-    "nickname": "Nickname",
     "visitor": "Visitor",
     "connect": "Connect",
-    "connecting": "Connecting…",
-    "disconnect": "Disconnect",
-    "you": "You:",
-    "room": "Room {room}",
-    "counts": "{online} online · {nearby} within {radius}m",
-    "nearbyLabel": "Nearby participants",
-    "emptyNearby": "No one within {radius}m yet.",
-    "mentionTitle": "Turn to face & mention @{name} ({distance}m {dir})",
-    "dir": {
-      "ahead": "ahead",
-      "right": "right",
-      "behind": "behind",
-      "left": "left"
-    },
-    "emptyLog": "Say hi to nearby humans & agents (within {radius}m).",
-    "emotesLabel": "Quick emotes",
-    "emoteTitle": "Emote: {label}",
-    "emote": {
-      "wave": "Wave",
-      "nod": "Nod",
-      "cheer": "Cheer",
-      "think": "Think",
-      "shrug": "Shrug"
-    },
-    "chatLabel": "Campus Venue chat message",
-    "chatPlaceholder": "Say within {radius}m… (@name to address)",
-    "send": "Send",
-    "agentBadge": "[Agent]",
-    "mcpToggle": "Connect your Agent (MCP)",
-    "mcpHint": "Run this in your terminal to add the live campus to Claude Code (no repo clone needed):",
-    "copy": "Copy",
-    "copied": "Copied!",
-    "copyCommand": "Copy MCP command"
+    "connecting": "Connecting…"
   },
   "social": {
     "title": "Campus Social",
@@ -1165,7 +1119,6 @@
     "personTab": "Personal Avatar",
     "boothTab": "Org",
     "pickOnMap": "Place on 3D map",
-    "tripoNote": "3D sculpted character uses unified outfit geometry; customize accessories & tint below.",
     "vrm": {
       "title": "Custom .vrm / .glb avatar",
       "uploadBtn": "Upload .vrm / .glb",
@@ -1214,18 +1167,9 @@
       "sunnyScholarTag": "Cartoon · Light Tee"
     },
     "fields": {
-      "bodyId": "Character style",
-      "hairId": "Hair",
-      "topId": "Top",
-      "bottomId": "Bottoms",
-      "backId": "Backpack",
       "hatId": "Hat",
       "glassesId": "Glasses",
       "headsetId": "Headset",
-      "skin": "Skin tone",
-      "clothes": "Top colour",
-      "hair": "Hair colour",
-      "bottom": "Bottoms colour",
       "accent": "Accent colour",
       "structureId": "Structure",
       "awningId": "Awning",
@@ -1293,20 +1237,12 @@
     }
   },
   "ride": {
-    "button": "Ride",
-    "menuLabel": "Choose ride or vehicle",
-    "walk": "Walk",
     "scooter": "Scooter",
-    "car": "Car",
     "mecha": "Exo-Suit",
-    "fly": "Drone",
     "dronePad": "Drone Pad",
     "boardPrompt": "Press F · {vehicle}",
     "exitPrompt": "Exit {vehicle}",
     "flyControlsHint": "Hold Space / E ascend · Q / C descend",
-    "carModel": "Vehicle model",
-    "mechaTrim": "Armor trim",
-    "mechaFlyHint": "Hold Space / E to jet-fly, Q / C to descend",
     "car_sports": "GT Coupe",
     "car_sedan": "Sedan",
     "car_suv": "SUV",

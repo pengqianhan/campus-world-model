@@ -28,8 +28,7 @@
     "settings": "设置",
     "mapMode": "3D 地图",
     "walkMode": "校园漫游",
-    "switchViewHint": "在 3D 地图与校园漫游视角间切换",
-    "more": "更多选项"
+    "switchViewHint": "在 3D 地图与校园漫游视角间切换"
   },
   "campus": {
     "label": "校区",
@@ -368,8 +367,6 @@
     }
   },
   "walker": {
-    "start": "开始漫游",
-    "startHint": "步行漫游校园，偶遇并联系在线的同学、老师和 AI Agent",
     "heading": "校园漫游",
     "close": "地图",
     "closeHint": "返回 3D 校园地图",
@@ -429,11 +426,6 @@
     "down": "下楼",
     "wander": "自由漫步",
     "wanderStop": "停止漫步",
-    "mapMode": "3D 地图",
-    "walkMode": "校园漫游",
-    "switchView": "切换视角",
-    "social": "校园社交",
-    "avatar": "形象装扮",
     "walkToDoor": "走到门口",
     "viewFloors": "进入楼内楼层",
     "teleportHere": "瞬移直达",
@@ -1044,48 +1036,10 @@
     }
   },
   "venue": {
-    "title": "校园会客厅",
-    "short": "会客厅",
-    "open": "打开校园会客厅",
-    "collapse": "收起",
-    "collapseLabel": "收起校园会客厅面板",
     "url": "服务器地址",
-    "nickname": "昵称",
     "visitor": "访客",
     "connect": "连接",
-    "connecting": "连接中…",
-    "disconnect": "断开",
-    "you": "你：",
-    "room": "房间 {room}",
-    "counts": "{online} 人在线 · {radius}米内 {nearby} 人",
-    "nearbyLabel": "附近参与者",
-    "emptyNearby": "{radius}米内暂无人群。",
-    "mentionTitle": "转身面向并 @提及 {name}（{distance}米 {dir}）",
-    "dir": {
-      "ahead": "前方",
-      "right": "右侧",
-      "behind": "后方",
-      "left": "左侧"
-    },
-    "emptyLog": "向附近（{radius}米内）的同学和 Agent 打个招呼吧。",
-    "emotesLabel": "快捷动作",
-    "emoteTitle": "动作：{label}",
-    "emote": {
-      "wave": "挥手",
-      "nod": "点头",
-      "cheer": "欢呼",
-      "think": "思考",
-      "shrug": "耸肩"
-    },
-    "chatLabel": "校园会客厅消息",
-    "chatPlaceholder": "在 {radius} 米内发言…（@名字 私聊/提及）",
-    "send": "发送",
-    "agentBadge": "[Agent]",
-    "mcpToggle": "连接你的 Agent (MCP)",
-    "mcpHint": "在终端运行以下命令即可把实时校园接入 Claude Code（无需克隆仓库）：",
-    "copy": "复制",
-    "copied": "已复制！",
-    "copyCommand": "复制 MCP 命令"
+    "connecting": "连接中…"
   },
   "social": {
     "title": "校园社交广场",
@@ -1165,7 +1119,6 @@
     "personTab": "个人形象",
     "boothTab": "组织",
     "pickOnMap": "在 3D 地图上选点",
-    "tripoNote": "该 3D 雕塑模型自带一体化服装，可在下方继续搭配配饰与色调。",
     "vrm": {
       "title": "自定义 .vrm / .glb 形象",
       "uploadBtn": "上传本地 .vrm / .glb",
@@ -1214,18 +1167,9 @@
       "sunnyScholarTag": "现代卡通 · 晴空短T"
     },
     "fields": {
-      "bodyId": "角色风格",
-      "hairId": "发型",
-      "topId": "上装",
-      "bottomId": "下装",
-      "backId": "背包",
       "hatId": "帽子",
       "glassesId": "眼镜",
       "headsetId": "头戴设备",
-      "skin": "肤色",
-      "clothes": "上装配色",
-      "hair": "发色",
-      "bottom": "下装配色",
       "accent": "点缀配色",
       "structureId": "摊位结构",
       "awningId": "雨棚样式",
@@ -1293,20 +1237,12 @@
     }
   },
   "ride": {
-    "button": "载具",
-    "menuLabel": "选择出行方式与载具",
-    "walk": "步行",
     "scooter": "滑板车",
-    "car": "汽车",
     "mecha": "机甲",
-    "fly": "无人机",
     "dronePad": "无人机起降台",
     "boardPrompt": "按 F 乘坐 · {vehicle}",
     "exitPrompt": "下来 / 停靠{vehicle}",
     "flyControlsHint": "按住 Space / E 升空 · Q / C 下降",
-    "carModel": "车型",
-    "mechaTrim": "机甲涂装",
-    "mechaFlyHint": "按住 Space / E 喷射升空，Q / C 下降",
     "car_sports": "轿跑",
     "car_sedan": "轿车",
     "car_suv": "越野 SUV",

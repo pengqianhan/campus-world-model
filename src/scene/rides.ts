@@ -22,7 +22,6 @@ export const RIDES: readonly Ride[] = ["walk", "scooter", "car", "mecha", "fly"]
 
 export const SOCIAL_CAR_KINDS = ["sports", "sedan", "suv", "pickup", "taxi", "bus"] as const;
 export type SocialCarKind = (typeof SOCIAL_CAR_KINDS)[number];
-export const MECHA_TRIM_COUNT = 4;
 
 /** Metres from the ground to the top of the scooter's deck, where the rider's feet stand. */
 export const DECK = 0.15;

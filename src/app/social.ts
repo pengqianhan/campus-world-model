@@ -349,7 +349,6 @@ function persistState(): void {
 }
 
 let boundScene: CampusScene | undefined;
-let boundWalkCb: ((entity: SocialEntity) => void) | undefined;
 let msgCounter = 0;
 
 function nextId(prefix: string): string {
@@ -447,13 +446,6 @@ export const socialEntities = computed<SocialEntity[]>(() => {
 export const plazaEntities = computed<SocialEntity[]>(() => {
   const selfId = selfEntityId.value;
   return socialEntities.value.filter((e) => !selfId || e.id !== selfId);
-});
-
-/** Currently selected social entity (or null). */
-export const selectedEntity = computed<SocialEntity | null>(() => {
-  const id = selectedEntityId.value;
-  if (!id) return null;
-  return socialEntities.value.find((e) => e.id === id) ?? null;
 });
 
 /** Merged campus feed posts (user-created + built-in club post), newest first. */
@@ -893,13 +885,9 @@ export function buildPairingSnippet(mode: PairingSnippetMode): string {
   }
 }
 
-/** Binds the 3D scene and optional walk callback to the Social store, and auto-joins the multiplayer Venue room. */
-export function bindSocialScene(
-  scene: CampusScene | undefined,
-  walkCb?: (entity: SocialEntity) => void,
-): void {
+/** Binds the 3D scene to the Social store, and auto-joins the multiplayer Venue room. */
+export function bindSocialScene(scene: CampusScene | undefined): void {
   boundScene = scene;
-  boundWalkCb = walkCb;
   notifyPlacementPreview();
   if (scene) {
     connectSocialVenue();
@@ -948,5 +936,4 @@ export function socialWalkToEntity(entityId: string, teleport?: boolean): void {
   batch(() => {
     selectedEntityId.value = entityId;
   });
-  boundWalkCb?.(target);
 }

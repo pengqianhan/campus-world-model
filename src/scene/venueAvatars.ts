@@ -41,7 +41,6 @@ function createAvatarPickMesh(id: string): Mesh {
   mesh.userData.noPick = false;
   mesh.userData.noAO = true;
   mesh.userData.venuePickId = id;
-  mesh.userData.venueEntityId = id;
   return mesh;
 }
 
@@ -107,12 +106,11 @@ function orgBadge(a: Appearance): string {
 function labelMeta(
   kind: ActorKind,
   appearance: Appearance,
-): { className: string; sub?: string; nameLift: number; sayBase: number } {
+): { className: string; sub?: string; sayBase: number } {
   if (appearance.entityKind === "org") {
     return {
       className: "lbl-walker lbl-venue-org",
       sub: orgBadge(appearance),
-      nameLift: 3.3,
       sayBase: 4.15,
     };
   }
@@ -120,14 +118,12 @@ function labelMeta(
     return {
       className: "lbl-walker lbl-venue-agent",
       sub: "[Agent]",
-      nameLift: 2.25,
       sayBase: 3.65,
     };
   }
   return {
     className: "lbl-walker lbl-venue-human",
     sub: undefined,
-    nameLift: 2.25,
     sayBase: 3.35,
   };
 }
@@ -163,12 +159,10 @@ function appearanceSignature(a: Appearance): string {
 function collectBoothPickMeshes(boothGroup: Group, id: string): Object3D[] {
   const pickMeshes: Object3D[] = [];
   boothGroup.userData.venuePickId = id;
-  boothGroup.userData.venueEntityId = id;
   boothGroup.traverse((node) => {
     if (node instanceof Mesh && !node.userData.noPick) {
       node.userData.noPick = false;
       node.userData.venuePickId = id;
-      node.userData.venueEntityId = id;
       pickMeshes.push(node);
     }
   });
@@ -180,7 +174,6 @@ export class VenueAvatars {
   private avatars = new Map<string, RemoteAvatar>();
   private now = 0;
   private dirty = false;
-  private onPickCb?: (id: string) => void;
   /** Bumped whenever labels must be rebuilt (avatar joined, left, renamed, or spoke). */
   labelsVersion = 0;
 
@@ -190,11 +183,6 @@ export class VenueAvatars {
 
   get size(): number {
     return this.avatars.size;
-  }
-
-  /** Registers a callback invoked when a participant's label is clicked. */
-  setOnPick(cb: ((id: string) => void) | undefined): void {
-    this.onPickCb = cb;
   }
 
   /** True when avatar state changed since the last step and needs a frame rendered. */
@@ -438,7 +426,7 @@ export class VenueAvatars {
       sub: meta.sub,
       priority: 8.5e6,
       className: meta.className,
-      onClick: () => (this.onPickCb ?? this.host.onPick)?.(p.id),
+      onClick: () => this.host.onPick?.(p.id),
     };
     const truncated = carriedSpeech ? truncateBubble(carriedSpeech.text) : "";
     const sayLabel: LabelSpec = {
@@ -455,7 +443,6 @@ export class VenueAvatars {
     if (isOrg) {
       const root = new Group();
       root.userData.venuePickId = p.id;
-      root.userData.venueEntityId = p.id;
       const boothGroup = buildBoothMesh(appearance);
       const pickMeshes = collectBoothPickMeshes(boothGroup, p.id);
       root.add(boothGroup);
@@ -495,7 +482,6 @@ export class VenueAvatars {
     const figure = new Figure(ring);
     figure.setAppearance(appearance);
     figure.root.userData.venuePickId = p.id;
-    figure.root.userData.venueEntityId = p.id;
     const pickProxy = createAvatarPickMesh(p.id);
     figure.root.add(pickProxy);
 
@@ -529,7 +515,6 @@ export class VenueAvatars {
     clerk.setAppearance({ ...appearance, entityKind: "person" });
     clerk.root.position.set(0, 0, 0.35);
     clerk.root.userData.venuePickId = id;
-    clerk.root.userData.venueEntityId = id;
     return clerk;
   }
 

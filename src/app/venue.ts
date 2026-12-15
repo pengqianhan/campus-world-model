@@ -262,10 +262,6 @@ function appendMessage(msg: VenueChatMessage): void {
   venueMessages.value = next.length > MAX_MESSAGES ? next.slice(next.length - MAX_MESSAGES) : next;
 }
 
-function syncAvatarsToScene(): void {
-  // Synced reactively by SceneHost from merged socialEntities.
-}
-
 function localWalkerPose(): { at: Pt; heading: number } | undefined {
   const s = boundScene;
   if (!s) return undefined;
@@ -346,7 +342,6 @@ function handleEvent(ev: VenueEvent): void {
     case "join": {
       if (ev.participant) {
         upsertParticipant(ev.participant);
-        syncAvatarsToScene();
         if (ev.participant.id !== selfId) {
           appendMessage({
             id: `ev-${ev.seq}`,
@@ -364,7 +359,6 @@ function handleEvent(ev: VenueEvent): void {
       const id = ev.from?.id;
       if (id) {
         removeParticipant(id);
-        syncAvatarsToScene();
         if (id !== selfId && ev.from) {
           appendMessage({
             id: `ev-${ev.seq}`,
@@ -463,7 +457,6 @@ function handleServerMessage(msg: ServerMessage): void {
         venueParticipants.value = msg.participants;
         venueLimits.value = msg.limits;
       });
-      syncAvatarsToScene();
       appendMessage({
         id: `sys-${++localMsgSeq}`,
         seq: msg.seq,

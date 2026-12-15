@@ -15,9 +15,6 @@ export interface BodyAsset {
   clips: AnimationClip[];
   parts: Map<string, BufferGeometry>;
 }
-/** Switch between the unified Tripo walker ("tripo") and the shared student wardrobe ("student", also used by NPCs). */
-export const WALKER_MODEL: "tripo" | "student" = "student";
-
 let body: Promise<BodyAsset> | undefined;
 let tripoBody: Promise<BodyAsset> | undefined;
 export function loadBody(): Promise<BodyAsset> {
@@ -80,10 +77,6 @@ export function loadTripoBody(): Promise<BodyAsset> {
     return { scene: gltf.scene, atlas, clips: gltf.animations, parts };
   }).catch(error => { tripoBody = undefined; throw error; });
   return tripoBody;
-}
-
-export function loadWalkerBody(): Promise<BodyAsset> {
-  return WALKER_MODEL === "student" ? loadBody() : loadTripoBody();
 }
 
 const outfits = new Map<string, BufferGeometry>();

@@ -207,8 +207,8 @@ class Walker {
   carReqId = 0;
   mechaReqId = 0;
   disposed = false;
-  carMount?: { group: Group; actor: VehicleActor; kind: SocialCarKind; styleIdx: number; wheelSpin: number; reqId: number };
-  mechaMount?: { group: Group; actor: VehicleActor; styleIdx: number; wheelSpin: number; airborne: boolean; reqId: number };
+  carMount?: { group: Group; actor: VehicleActor; kind: SocialCarKind; styleIdx: number; wheelSpin: number };
+  mechaMount?: { group: Group; actor: VehicleActor; styleIdx: number; wheelSpin: number };
   /** A flight it makes by itself: to a height, or to a place. Steering by hand ends it. */
   flight?: Flight;
   /**
@@ -292,7 +292,6 @@ interface ParkedRideEntry {
   scooter?: Scooter;
   drone?: Drone;
   actor?: VehicleActor;
-  reqId: number;
   disposed: boolean;
 }
 
@@ -398,7 +397,7 @@ export class WalkerWorld {
       group.add(actor.root);
       group.visible = w.ride === "car";
       this.group.add(group);
-      w.carMount = { group, actor, kind, styleIdx, wheelSpin: 0, reqId };
+      w.carMount = { group, actor, kind, styleIdx, wheelSpin: 0 };
       this.place(w);
       this.dirty = true;
     };
@@ -412,7 +411,6 @@ export class WalkerWorld {
         w.mechaMount.styleIdx = w.mechaStyle;
         w.mechaMount.actor.setStyle?.(w.mechaStyle);
       }
-      w.mechaMount.airborne = w.mechaAirborne;
       w.mechaMount.group.visible = w.ride === "mecha";
       this.dirty = true;
       return;
@@ -428,7 +426,7 @@ export class WalkerWorld {
       group.add(actor.root);
       group.visible = w.ride === "mecha";
       this.group.add(group);
-      w.mechaMount = { group, actor, styleIdx, wheelSpin: 0, airborne: w.mechaAirborne, reqId };
+      w.mechaMount = { group, actor, styleIdx, wheelSpin: 0 };
       this.place(w);
       this.dirty = true;
     };
@@ -582,7 +580,6 @@ export class WalkerWorld {
         boardRadius,
         group,
         ring,
-        reqId: 1,
         disposed: false,
       };
 
@@ -724,7 +721,6 @@ export class WalkerWorld {
   private clearParkedRides(): void {
     for (const entry of this.parked.values()) {
       entry.disposed = true;
-      entry.reqId++;
       this.parkedGroup.remove(entry.group);
       entry.ring.geometry.dispose();
       (entry.ring.material as MeshBasicMaterial).dispose();
@@ -780,7 +776,6 @@ export class WalkerWorld {
     if (w.drone) w.drone.root.visible = ride === "fly";
     if (w.carMount) w.carMount.group.visible = ride === "car";
     if (w.mechaMount) {
-      w.mechaMount.airborne = false;
       w.mechaMount.group.visible = ride === "mecha";
     }
     if (was === "fly") this.endLift(w);
@@ -1193,7 +1188,6 @@ export class WalkerWorld {
           reversing: signedSpeed < -0.2,
         });
       } else if (w.ride === "mecha" && w.mechaMount) {
-        w.mechaMount.airborne = w.mechaAirborne;
         w.mechaMount.group.rotation.y = (-w.heading * Math.PI) / 180;
         const signedSpeed = w.walk ? w.pace : w.speed !== 0 ? Math.sign(w.speed) * w.pace : 0;
         const steer = Math.max(-0.45, Math.min(0.45, -w.turnRate * 0.004));
@@ -1638,7 +1632,6 @@ export class WalkerWorld {
     } else if (w.ride === "mecha") {
       if (w.mechaAirborne) w.height = w.alt;
       if (w.mechaMount) {
-        w.mechaMount.airborne = w.mechaAirborne;
         w.mechaMount.group.position.set(w.at[0], w.height, -w.at[1]);
         w.mechaMount.group.rotation.y = (-w.heading * Math.PI) / 180;
       }

@@ -1127,22 +1127,6 @@ export function rideAs(want: Ride): void {
   void run("ride", { name: MY_WALKER, ride: want });
 }
 
-/** Picks a vehicle model for the visitor's walker and switches to car driving if needed. */
-export function chooseCarKind(kind: SocialCarKind): void {
-  walkerCarKind.value = kind;
-  if (!walkerOn.value) return;
-  scene?.walkers.setCarKind(MY_WALKER, kind);
-  if (walkerRide.peek() !== "car") rideAs("car");
-}
-
-/** Picks an Exo-Suit armor trim (`0..3`) for the visitor's walker and equips the Exo-Suit if needed. */
-export function chooseMechaStyle(styleIdx: number): void {
-  walkerMechaStyle.value = styleIdx;
-  if (!walkerOn.value) return;
-  scene?.walkers.setMechaStyle(MY_WALKER, styleIdx);
-  if (walkerRide.peek() !== "mecha") rideAs("mecha");
-}
-
 /** Boards the nearest parked campus vehicle/Exo-Suit/drone, or parks and dismounts if currently riding. */
 export function boardOrExitCampusRide(): boolean {
   if (!walkerOn.value || gameOn.peek() || !scene) return false;

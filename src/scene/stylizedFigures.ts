@@ -498,7 +498,7 @@ function buildChibi(b: RigBuilder, look: Appearance, c: PaletteSet): RigJoints {
 
   // Hips + Skirt / Shorts / Trousers pelvis
   const hipsParts: BufferGeometry[] = [
-    paintCorners(sph(0.145, 14, 10, 1.15, 0.72, 0.92, 0, 0.01, 0), look.bottomId === "skirt" ? c.bottom : c.bottom),
+    paintCorners(sph(0.145, 14, 10, 1.15, 0.72, 0.92, 0, 0.01, 0), c.bottom),
   ];
   if (look.bottomId === "skirt") {
     const skirtShade = shade(c.bottom, 0.85);
