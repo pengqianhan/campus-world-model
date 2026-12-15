@@ -53,7 +53,9 @@ test("in Now mode the sky follows Open-Meteo's current weather: rain falls and d
   expect(l.weather!.cloud).toBeGreaterThanOrEqual(0.85);
   expect(l.fog).toBe(false);
   await expect(page.locator("#rain-layer")).toBeVisible();
-  await expect(page.locator(".chip-weather")).toContainText("14°");
+  await page.locator("#settings-button").click();
+  await expect(page.locator("#settings-menu .chip-weather")).toContainText("14°");
+  await page.locator("#settings-close").click();
   await shot(page, "17-weather-rain");
 
   // Fog: no rain, a hazy distance.

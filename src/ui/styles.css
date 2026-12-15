@@ -25,8 +25,8 @@
   --edge-r: max(var(--gap), env(safe-area-inset-right, 0px));
   --edge-b: max(var(--gap), env(safe-area-inset-bottom, 0px));
   --top: 60px;
-  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", "Noto Sans", Arial, sans-serif;
-  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Noto Serif", serif;
+  --font: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif;
+  --font-display: var(--font);
   color-scheme: dark;
 }
 
@@ -78,7 +78,8 @@ button,
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -531,8 +532,8 @@ a.btn {
 }
 
 .brand-name {
-  font: 600 18.5px/38px var(--font-display);
-  letter-spacing: 0.01em;
+  font: 700 16px/38px var(--font);
+  letter-spacing: -0.01em;
 }
 
 .brand-tag {
@@ -600,11 +601,12 @@ a.btn {
   z-index: 40;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel);
-  backdrop-filter: blur(14px);
-  box-shadow: var(--shadow);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--r-panel, 16px);
+  background: var(--soc-bg, var(--panel));
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--soc-shadow, var(--shadow));
   overflow: hidden;
 }
 
@@ -801,7 +803,7 @@ a.btn {
 .time-panel {
   top: var(--top);
   right: var(--gap);
-  width: min(340px, calc(100vw - 2 * var(--gap)));
+  width: min(360px, calc(100vw - 2 * var(--gap)));
   max-height: calc(100% - var(--top) - var(--gap));
 }
 

@@ -13,7 +13,7 @@ import { sessionsAt } from "../shared/schedule.ts";
 import { aucklandWallTime, formatMinutes, isoWeekday, parseIsoDate, parseTimeOfDay, type WallTime } from "../shared/time.ts";
 import type { Building, FloorPlans, Session, SpaceType } from "../shared/types.ts";
 import { findIndexedRoom, loadRoomIndex, type AppData } from "./data.ts";
-import { DEFAULT_LANG, lang, languages, setLang } from "./i18n.ts";
+import { DEFAULT_LANG, lang, languages, savedLang, setLang } from "./i18n.ts";
 
 export type PanelId = "none" | "search" | "time";
 export type LightMode = "auto" | "day" | "night";
@@ -273,7 +273,7 @@ export function nextTeachingDate(): string | undefined {
 /** Applies the query string to the state. Call once after the data has loaded. */
 export function readUrl(d: AppData): void {
   const q = new URLSearchParams(location.search);
-  setLang(q.get("lang"));
+  setLang(q.get("lang") ?? savedLang());
 
   const mode = q.get("time");
   const date = q.get("date");

@@ -15,7 +15,7 @@
     "loadError": "校园数据加载失败，请检查网络连接并刷新页面。",
     "noWebgl": "当前浏览器无法启动 WebGL，因此无法显示 3D 地图。搜索与教室信息功能仍可正常使用。",
     "skipToSearch": "跳至搜索",
-    "sceneLabel": "校园 3D 地图。拖动可旋转，滚轮或双指捏合可缩放，右键拖动或双指拖动可平移。"
+    "sceneLabel": "校园 3D 地图。左键拖动可平移，右键或按住 Shift 拖动可旋转，滚轮或双指捏合可缩放。"
   },
   "nav": {
     "home": "返回校园全景",
@@ -25,6 +25,7 @@
     "close": "关闭",
     "backToCampus": "校园",
     "language": "语言",
+    "settings": "设置",
     "mapMode": "3D 地图",
     "walkMode": "校园漫游",
     "switchViewHint": "在 3D 地图与校园漫游视角间切换",
@@ -1099,7 +1100,7 @@
     "role": {
       "human": "访客",
       "personalAgent": "个人 Agent",
-      "org": "社团 / 摊位"
+      "org": "组织"
     },
     "presence": {
       "human-online": "真人在线",
@@ -1162,7 +1163,7 @@
     "save": "保存外观",
     "cancel": "取消",
     "personTab": "个人形象",
-    "boothTab": "社团 / 摊位",
+    "boothTab": "组织",
     "pickOnMap": "在 3D 地图上选点",
     "tripoNote": "该 3D 雕塑模型自带一体化服装，可在下方继续搭配配饰与色调。",
     "vrm": {

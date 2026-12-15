@@ -135,7 +135,7 @@ export function AgentConnectModal() {
                 <button
                   type="button"
                   data-testid="skill-copy-btn"
-                  class={`soc-btn soc-btn-sm${copiedMode === "skill" ? " soc-btn-teal" : " soc-btn-ghost"}`}
+                  class={`soc-btn soc-btn-sm${copiedMode === "skill" ? " soc-btn-teal" : ""}`}
                   onClick={() => handleCopy("skill", skillSnippet)}
                 >
                   {t(copiedMode === "skill" ? "agentConnect.copied" : "agentConnect.copySkillUrl")}

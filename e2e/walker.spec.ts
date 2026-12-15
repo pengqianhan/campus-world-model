@@ -125,33 +125,22 @@ test("walkers meet and hear each other; the keyboard walks the visitor's walker"
   const to = ((await walker(page, "list")) as { walkers: { name: string; at: [number, number] }[] }).walkers.find((w) => w.name === "Walker")!.at;
   expect(Math.hypot(to[0] - from[0], to[1] - from[1])).toBeGreaterThan(0.3);
 
-  // On desktop Walk mode, wander and HUD controls live in the overflow menu (#topbar-more); there is no duplicate Go-to button.
+  // The time, Hide HUD, and GitHub link live inside Settings (#settings-menu); there is no #topbar-more, #walker-more, or #walker-wander button.
+  await expect(page.locator(".topbar .chip")).toHaveCount(0);
+  await expect(page.locator("#topbar-more")).toHaveCount(0);
   await expect(page.locator("#walker-more")).toHaveCount(0);
-  await page.locator("#topbar-more").click();
-  await expect(page.locator("#topbar-more-menu")).toBeVisible();
+  await expect(page.locator("#walker-wander")).toHaveCount(0);
+  await page.locator("#settings-button").click();
+  await expect(page.locator("#settings-menu .chip")).toContainText("15:00");
+  await expect(page.locator("#settings-menu .chip")).toHaveClass(/preview/);
+  await expect(page.locator("#settings-menu #settings-hud-btn")).toBeVisible();
+  await expect(page.locator("#settings-menu #repo-link")).toBeVisible();
+  await page.locator("#settings-close").click();
+
   await expect(page.locator("#walker-panel button[data-view]")).toHaveCount(0);
   await expect(page.locator("#walker-panel button[data-ride]")).toHaveCount(0);
   // There is no stick: the keys walk it.
   await expect(page.locator("#walker-stick")).toHaveCount(0);
-  // The time the view shows stays in sight in the top bar: here a preview.
-  await expect(page.locator(".topbar .chip")).toContainText("15:00");
-  await expect(page.locator(".topbar .chip")).toHaveClass(/preview/);
-
-  // Let it wander: it strolls off on its own, and Stop wandering stops it.
-  await page.locator("#walker-wander").click();
-  const before = ((await walker(page, "list")) as { walkers: { name: string; at: [number, number] }[] }).walkers.find((w) => w.name === "Walker")!.at;
-  await expect
-    .poll(async () => {
-      const now = ((await walker(page, "list")) as { walkers: { name: string; at: [number, number] }[] }).walkers.find((w) => w.name === "Walker")!.at;
-      return Math.hypot(now[0] - before[0], now[1] - before[1]);
-    })
-    .toBeGreaterThan(1);
-  await page.locator("#topbar-more").click();
-  await expect(page.locator("#walker-wander")).toHaveAttribute("aria-pressed", "true");
-  await page.locator("#walker-wander").click();
-  await page.locator("#topbar-more").click();
-  await expect(page.locator("#walker-wander")).toHaveAttribute("aria-pressed", "false");
-  await page.locator("#topbar-more").click();
 
   // Stopping the walk takes every walker away, and their names and words with them; the top bar stays visible.
   await page.locator("#view-mode-map").click();

@@ -12,6 +12,7 @@ import { IdentityCapsule } from "./IdentityCapsule.tsx";
 import { IdentityWizard } from "./IdentityWizard.tsx";
 import { SceneHost } from "./SceneHost.tsx";
 import { SearchPanel } from "./SearchPanel.tsx";
+import { SettingsPopover } from "./SettingsPopover.tsx";
 import { SocialSidebar } from "./SocialSidebar.tsx";
 import { TimePanel, notTeachingReason, previewTeachingDay } from "./TimePanel.tsx";
 import { TopBar, statusLine } from "./TopBar.tsx";
@@ -250,6 +251,7 @@ export function App() {
       {!gaming && <SocialSidebar />}
       {!gaming && <IdentityWizard />}
       {!gaming && <AgentConnectModal />}
+      {!gaming && <SettingsPopover />}
       <Attribution />
     </div>
   );

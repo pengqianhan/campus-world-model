@@ -21,10 +21,10 @@ test("zero-gate campus landing, 1-screen Booth Studio with residential exclusion
   await expect(page.locator("#social-sidebar")).toContainText("Vibe Coding Club");
   await expect(page.locator("#social-sidebar .social-connect-card")).toBeVisible();
 
-  // Open 1-screen Studio via bottom-left Identity Capsule -> switch to Club / Booth -> pick Street cart -> name & URL -> Place on 3D map.
+  // Open 1-screen Studio via bottom-left Identity Capsule -> switch to Org -> pick Street cart -> name & URL -> Place on 3D map.
   await page.locator("#identity-capsule button").first().click();
   await expect(studio).toBeVisible();
-  await studio.getByRole("button", { name: "Club / Booth", exact: true }).click();
+  await studio.getByRole("button", { name: "Org", exact: true }).click();
   await expect(studio.locator(".studio-preview-canvas canvas")).toBeVisible();
   await studio.getByRole("button", { name: "Street cart", exact: true }).click();
   await studio.getByRole("textbox", { name: "Display name" }).fill("Indie Builders Booth");
@@ -54,9 +54,11 @@ test("zero-gate campus landing, 1-screen Booth Studio with residential exclusion
   await studio.getByRole("button", { name: "Save look", exact: true }).click();
   await expect(studio).toHaveCount(0);
 
-  // Verify the stationary booth renders in 3D + Social Sidebar + Identity Capsule.
+  // Verify the stationary booth renders in 3D + Identity Capsule, while the Plaza excludes self.
   await expect(page.locator("#identity-capsule")).toContainText("Indie Builders Booth");
   await expect(page.locator("#social-sidebar")).toBeVisible();
+  await expect(page.locator("#social-sidebar")).not.toContainText("Indie Builders Booth");
+  await expect(page.locator("#social-toggle .social-toggle-count")).toHaveText("1");
   await expect(page.locator('[data-label^="venue:"]')).not.toHaveCount(0);
   await expectRealRender(page);
 
@@ -80,8 +82,32 @@ test("bilingual Chinese UI, unified TopBar without Go-to duplicate, Search walk-
 
   await expect(page.locator(".identity-wizard")).toHaveCount(0);
   await expect(page.locator("select.lang")).toHaveCount(0);
+  await expect(page.locator(".topbar .chip")).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("lang", "zh");
   await expect(page.locator("#view-mode-walk")).toContainText("校园漫游");
+
+  // Open Settings popover -> verify time/weather summary & switch language -> verify persistence -> switch back to Chinese.
+  await page.locator("#settings-button").click();
+  const settingsMenu = page.locator("#settings-menu");
+  await expect(settingsMenu).toBeVisible();
+  await expect(settingsMenu.locator("#settings-time-btn")).toContainText("15:00");
+  await expect(settingsMenu.locator('[data-lang="en"]')).toHaveText("English");
+  await expect(settingsMenu.locator('[data-lang="zh"]')).toHaveText("中文");
+  await settingsMenu.locator('[data-lang="en"]').click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.locator("#view-mode-walk")).toContainText("Street Walk");
+  expect(await page.evaluate(() => localStorage.getItem("campus.lang.v1"))).toBe("en");
+  await settingsMenu.locator('[data-lang="zh"]').click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "zh");
+  await expect(page.locator("#view-mode-walk")).toContainText("校园漫游");
+  await settingsMenu.locator("#settings-time-btn").click();
+  await expect(settingsMenu).toHaveCount(0);
+  await expect(page.locator("#social-sidebar")).toHaveCount(0);
+  await expect(page.locator(".time-panel")).toBeVisible();
+  await page.locator(".time-panel .head-close, .time-panel .panel-head button").first().click();
+  await expect(page.locator(".time-panel")).toHaveCount(0);
+  await page.locator("#social-toggle").click();
+  await expect(page.locator("#social-sidebar")).toBeVisible();
 
   // Switch into Street Walk view via TopBar without launching any game HUD or duplicate #walker-more Go-to button.
   await page.locator("#view-mode-walk").click();
@@ -104,27 +130,29 @@ test("bilingual Chinese UI, unified TopBar without Go-to duplicate, Search walk-
     expect(m.radius).toBe("999px");
   }
 
-  // Collapse the Social drawer and verify #topbar-more (.hud-toolbar) & #social-toggle sit on the SAME horizontal TopBar row.
+  // Collapse the Social drawer and verify #settings-button & #social-toggle sit on the SAME horizontal TopBar row, with no #topbar-more or #walker-wander.
   await page.locator("#social-close").click();
   const toggleBtn = page.locator("#social-toggle");
-  const hudBar = page.locator(".hud-toolbar");
+  const settingsBtn = page.locator("#settings-button");
   await expect(toggleBtn).toBeVisible();
-  await expect(hudBar).toBeVisible();
-  const [tb, hb] = [(await toggleBtn.boundingBox())!, (await hudBar.boundingBox())!];
-  const apart = tb.x + tb.width <= hb.x || hb.x + hb.width <= tb.x || tb.y + tb.height <= hb.y || hb.y + hb.height <= tb.y;
+  await expect(settingsBtn).toBeVisible();
+  await expect(page.locator("#topbar-more")).toHaveCount(0);
+  await expect(page.locator("#walker-wander")).toHaveCount(0);
+  const [tb, sb] = [(await toggleBtn.boundingBox())!, (await settingsBtn.boundingBox())!];
+  const apart = tb.x + tb.width <= sb.x || sb.x + sb.width <= tb.x || tb.y + tb.height <= sb.y || sb.y + sb.height <= tb.y;
   expect(apart).toBe(true);
-  expect(Math.abs(tb.y - hb.y)).toBeLessThanOrEqual(2);
+  expect(Math.abs(tb.y - sb.y)).toBeLessThanOrEqual(2);
   await shot(page, "social-walk-collapsed");
 
-  // Open secondary overflow menu (...) and verify folded items (Wander + Hide HUD + GitHub repo) work cleanly.
-  await page.locator("#topbar-more").click();
-  const moreMenu = page.locator("#topbar-more-menu");
-  await expect(moreMenu).toBeVisible();
-  await expect(moreMenu.locator("#walker-wander")).toBeVisible();
-  await expect(moreMenu.locator("#topbar-more-hud")).toBeVisible();
-  await expect(moreMenu.locator("#repo-link")).toHaveAttribute("href", "https://github.com/pengqianhan/campus-world-model");
-  await page.locator("#topbar-more").click();
-  await expect(moreMenu).toHaveCount(0);
+  // Open Settings in Walk mode and verify Hide HUD + GitHub repo live cleanly inside #settings-menu (no Wander item).
+  await settingsBtn.click();
+  const walkSettings = page.locator("#settings-menu");
+  await expect(walkSettings).toBeVisible();
+  await expect(walkSettings.locator("#walker-wander")).toHaveCount(0);
+  await expect(walkSettings.locator("#settings-hud-btn")).toBeVisible();
+  await expect(walkSettings.locator("#repo-link")).toHaveAttribute("href", "https://github.com/pengqianhan/campus-world-model");
+  await page.locator("#settings-close").click();
+  await expect(walkSettings).toHaveCount(0);
 
   // Use Search in Walk mode to walk toward building 109 (General Library) instead of a duplicate Go-to dropdown.
   await page.locator("#search-button").click();

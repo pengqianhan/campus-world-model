@@ -126,6 +126,8 @@ describe("social store actions", () => {
     expect(ids).not.toContain("demo-maya");
     expect(ids).not.toContain("demo-kai");
     expect(ids).toContain("user-alex");
+    expect(social.plazaEntities.value.map((e) => e.id)).not.toContain("user-alex");
+    expect(social.plazaEntities.value.map((e) => e.id)).toContain("vibe-coding-club");
 
     const booths = social.socialEntities.value.filter((e) => e.role === "org");
     expect(booths).toHaveLength(1);
@@ -246,5 +248,39 @@ describe("social store actions", () => {
     expect(prompt).toContain(personal);
     expect(prompt).toContain(skillUrl);
     expect(prompt).toContain("venue_join");
+  });
+
+  it("excludes self org booth from plazaEntities while keeping it in socialEntities, and migrates legacy default org names", async () => {
+    const orgSelf: SocialEntity = {
+      id: "org-self",
+      name: "Indie Lab",
+      role: "org",
+      presence: "offline-anchor",
+      movable: false,
+      at: [-35, 212],
+      heading: 0,
+      bio: "",
+      tags: [],
+      appearance: randomBoothAppearance(2),
+      menuItems: [],
+    };
+    social.saveMyIdentity(orgSelf);
+    expect(social.socialEntities.value.map((e) => e.id)).toContain("org-self");
+    expect(social.plazaEntities.value.map((e) => e.id)).not.toContain("org-self");
+
+    storageMap.set(
+      social.SOCIAL_STORAGE_KEY,
+      JSON.stringify({
+        myIdentity: { ...orgSelf, name: "社团 / 摊位" },
+        placedAnchors: [{ ...orgSelf, id: "legacy-en-anchor", name: "Club / Booth" }],
+        likedPostIds: [],
+        customPosts: [],
+        customThreads: {},
+      }),
+    );
+    vi.resetModules();
+    const reloaded = await import("../src/app/social.ts");
+    expect(reloaded.myIdentity.value?.name).toBe("组织");
+    expect(reloaded.socialEntities.value.find((e) => e.id === "legacy-en-anchor")?.name).toBe("Org");
   });
 });

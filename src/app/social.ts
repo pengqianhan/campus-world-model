@@ -246,11 +246,19 @@ interface PersistedSocialState {
   customThreads: Record<string, SocialThreadMessage[]>;
 }
 
+const LEGACY_ZH_ORG_NAMES = new Set(["社团 / 摊位", "社团/摊位", "商店 / 社团摊位"]);
+const LEGACY_EN_ORG_NAMES = new Set(["Club / Booth", "Shop / Club Booth"]);
+
 function normalizeEntity(raw: unknown): SocialEntity | null {
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Partial<SocialEntity>;
   if (typeof obj.id !== "string" || !obj.id.trim() || typeof obj.name !== "string") return null;
   const role: ActorRole = obj.role === "org" ? "org" : "human";
+  let cleanName = obj.name.trim() || "Visitor";
+  if (role === "org") {
+    if (LEGACY_ZH_ORG_NAMES.has(cleanName)) cleanName = "组织";
+    else if (LEGACY_EN_ORG_NAMES.has(cleanName)) cleanName = "Org";
+  }
   const at: Pt =
     Array.isArray(obj.at) && obj.at.length >= 2 && Number.isFinite(obj.at[0]) && Number.isFinite(obj.at[1])
       ? [Number(obj.at[0]), Number(obj.at[1])]
@@ -258,7 +266,7 @@ function normalizeEntity(raw: unknown): SocialEntity | null {
   const cleanUrl = sanitizeHomepageUrl(obj.url);
   return {
     id: obj.id,
-    name: obj.name.trim() || "Visitor",
+    name: cleanName,
     role,
     presence:
       obj.presence === "human-online" || obj.presence === "agent-online" || obj.presence === "offline-anchor"
@@ -433,6 +441,12 @@ export const socialEntities = computed<SocialEntity[]>(() => {
   }
 
   return Array.from(byId.values());
+});
+
+/** Entities shown in the Campus Social Plaza list (excludes the local user, who is already shown in IdentityCapsule). */
+export const plazaEntities = computed<SocialEntity[]>(() => {
+  const selfId = selfEntityId.value;
+  return socialEntities.value.filter((e) => !selfId || e.id !== selfId);
 });
 
 /** Currently selected social entity (or null). */

@@ -15,7 +15,7 @@
     "loadError": "The campus data could not be loaded. Check your connection and reload the page.",
     "noWebgl": "This browser could not start WebGL, so the 3D map is not shown. Search and room details still work.",
     "skipToSearch": "Skip to search",
-    "sceneLabel": "3D map of the campus. Drag to rotate, scroll or pinch to zoom, right-drag or two fingers to move."
+    "sceneLabel": "3D map of the campus. Drag to pan, right-drag or Shift-drag to rotate, scroll or pinch to zoom."
   },
   "nav": {
     "home": "Back to the whole campus",
@@ -25,6 +25,7 @@
     "close": "Close",
     "backToCampus": "Campus",
     "language": "Language",
+    "settings": "Settings",
     "mapMode": "3D Map",
     "walkMode": "Street Walk",
     "switchViewHint": "Switch between 3D Map and Street Walk",
@@ -1099,7 +1100,7 @@
     "role": {
       "human": "Visitor",
       "personalAgent": "Personal Agent",
-      "org": "Club / Booth"
+      "org": "Org"
     },
     "presence": {
       "human-online": "Online",
@@ -1162,7 +1163,7 @@
     "save": "Save look",
     "cancel": "Cancel",
     "personTab": "Personal Avatar",
-    "boothTab": "Club / Booth",
+    "boothTab": "Org",
     "pickOnMap": "Place on 3D map",
     "tripoNote": "3D sculpted character uses unified outfit geometry; customize accessories & tint below.",
     "vrm": {

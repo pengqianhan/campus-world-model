@@ -4,10 +4,10 @@ import {
   VIBE_CODING_CLUB_ID,
   connectModalOpen,
   myIdentity,
+  plazaEntities,
   publishPost,
   selectEntity,
   selectedEntityId,
-  selfEntityId,
   sidebarOpen,
   socialEntities,
   socialPosts,
@@ -62,6 +62,7 @@ export function SocialSidebar() {
   useEffect(() => () => window.clearTimeout(dismissTimerRef.current), []);
 
   const entities = socialEntities.value;
+  const visibleEntities = plazaEntities.value;
   const activeId = selectedEntityId.value;
   const activeEntity = activeId ? (entities.find((e) => e.id === activeId) ?? null) : null;
   const tab = socialTab.value;
@@ -155,17 +156,14 @@ export function SocialSidebar() {
       >
         <Icon name="users" size={15} />
         <span>{t("social.title")}</span>
-        <span class="social-toggle-count">{entities.length}</span>
+        <span class="social-toggle-count">{visibleEntities.length}</span>
       </button>
     );
   }
 
-  const booths = entities.filter((e) => e.role === "org");
-  const people = entities.filter((e) => e.role !== "org");
-  const selfId = selfEntityId.value;
-  const hasRemotePeers =
-    people.some((e) => e.id !== selfId) ||
-    booths.some((e) => e.id !== VIBE_CODING_CLUB_ID && e.id !== selfId);
+  const booths = visibleEntities.filter((e) => e.role === "org");
+  const people = visibleEntities.filter((e) => e.role !== "org");
+  const hasRemotePeers = people.length > 0 || booths.some((e) => e.id !== VIBE_CODING_CLUB_ID);
   const threads = socialThreads.value;
 
   const handlePost = (e: Event) => {
@@ -278,7 +276,6 @@ export function SocialSidebar() {
                         </div>
                         <div class="entity-hero-badges">
                           {list.length > 0 && <span class="soc-badge social-inbox-count">{list.length}</span>}
-                          {shop.id === selfId && <span class="soc-badge">{t("social.youBadge")}</span>}
                           <span class={roleBadgeClass(shop.role)}>{t(roleTranslationKey(shop.role))}</span>
                         </div>
                       </div>
@@ -320,7 +317,6 @@ export function SocialSidebar() {
                         </div>
                         <div class="entity-hero-badges">
                           {list.length > 0 && <span class="soc-badge social-inbox-count">{list.length}</span>}
-                          {person.id === selfId && <span class="soc-badge">{t("social.youBadge")}</span>}
                           <span class={roleBadgeClass(person.role)}>{t(roleTranslationKey(person.role))}</span>
                         </div>
                       </div>

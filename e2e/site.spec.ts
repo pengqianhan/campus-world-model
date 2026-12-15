@@ -31,10 +31,18 @@ test("1. the City Campus renders in 3D with labelled buildings, and can be rotat
   await page.mouse.down();
   await page.mouse.move(cx + 220, cy + 40, { steps: 12 });
   await page.mouse.up();
+  await page.waitForTimeout(450);
+  const panned = await page.evaluate(() => window.__scene!.cameraState());
+  expect(Math.hypot(panned.target[0] - before.target[0], panned.target[2] - before.target[2]), "left-drag pans").toBeGreaterThan(20);
+
+  await page.mouse.move(cx, cy);
+  await page.mouse.down({ button: "right" });
+  await page.mouse.move(cx + 220, cy + 40, { steps: 12 });
+  await page.mouse.up({ button: "right" });
   await page.mouse.wheel(0, -600);
   await page.waitForTimeout(700);
   const after = await page.evaluate(() => window.__scene!.cameraState());
-  expect(Math.abs(after.azimuth - before.azimuth), "drag rotates").toBeGreaterThan(5);
+  expect(Math.abs(after.azimuth - panned.azimuth), "right-drag rotates").toBeGreaterThan(5);
   expect(after.zoom, "wheel zooms in").toBeGreaterThan(before.zoom * 1.1);
   await expectRealRender(page);
   await shot(page, "01-campus-rotated");
@@ -166,7 +174,8 @@ test("3. search finds real room codes, buildings and course codes, and moves the
 
 test("4. Now follows Auckland time; Preview takes any day and time; non-teaching periods are explained", async ({ page }) => {
   await open(page, "?light=day");
-  const chip = page.locator(".chip");
+  await page.locator("#settings-button").click();
+  const chip = page.locator("#settings-menu .chip");
   await expect(chip.locator(".chip-mode")).toHaveText("Now");
   const shown = (await chip.locator(".chip-time").textContent())!;
   const [h, m] = shown.split(":").map(Number);
@@ -176,7 +185,7 @@ test("4. Now follows Auckland time; Preview takes any day and time; non-teaching
   const panel = page.locator(".time-panel");
   await expect(panel).toBeVisible();
   await panel.getByRole("button", { name: "Preview", exact: true }).click();
-  await expect(chip.locator(".chip-mode")).toHaveText("Preview");
+  await expect(page.locator("#settings-button")).toHaveClass(/is-preview/);
   expect(params(page).get("time")).toBe("preview");
   // Preview starts on a teaching day.
   await expect(panel.locator(".status-line")).toContainText("teaching week");
@@ -206,8 +215,10 @@ test("4. Now follows Auckland time; Preview takes any day and time; non-teaching
 
   // Back to Now.
   await panel.getByRole("button", { name: "Now", exact: true }).click();
-  await expect(chip.locator(".chip-mode")).toHaveText("Now");
+  await expect(page.locator("#settings-button")).not.toHaveClass(/is-preview/);
   expect(params(page).get("time")).toBeNull();
+  await page.locator("#settings-button").click();
+  await expect(page.locator("#settings-menu .chip-mode")).toHaveText("Now");
 });
 
 test("4b. Now mode outside teaching says why on the campus view", async ({ page }) => {
@@ -215,13 +226,15 @@ test("4b. Now mode outside teaching says why on the campus view", async ({ page 
   await page.clock.setFixedTime(new Date("2026-11-02T21:00:00Z"));
   await withFixtureSchedule(page);
   await open(page, "?light=day");
-  await expect(page.locator(".chip-time")).toHaveText("10:00");
+  await page.locator("#settings-button").click();
+  await expect(page.locator("#settings-menu .chip-time")).toHaveText("10:00");
+  await page.locator("#settings-close").click();
   await openStrip(page);
   const strip = page.locator("#status-strip");
   await expect(strip).toContainText("Semester Two 2026 · examinations");
   await expect(strip).toContainText("examination period");
   await strip.getByRole("button", { name: "Preview a teaching day" }).click();
-  await expect(page.locator(".chip-mode")).toHaveText("Preview");
+  await expect(page.locator("#settings-button")).toHaveClass(/is-preview/);
   await expect(strip).toContainText("teaching week");
 });
 
@@ -229,7 +242,9 @@ test("5. a copied URL restores the same building, floor, room and time", async (
   await open(page, "?building=260&floor=0&room=260-098&time=preview&date=2026-08-12&t=14:05&light=day");
   await expect(page.locator("#room-card")).toContainText("260-098");
   await expect(page.locator(".floor.on")).toHaveAttribute("data-floor", "0");
-  await expect(page.locator(".chip-time")).toHaveText("14:05");
+  await page.locator("#settings-button").click();
+  await expect(page.locator("#settings-menu .chip-time")).toHaveText("14:05");
+  await page.locator("#settings-close").click();
   const url = page.url();
   for (const [k, v] of Object.entries({ building: "260", floor: "0", room: "260-098", time: "preview", date: "2026-08-12", t: "14:05" })) {
     expect(new URL(url).searchParams.get(k), k).toBe(v);
@@ -241,8 +256,10 @@ test("5. a copied URL restores the same building, floor, room and time", async (
   await expect(copy.locator("#building-bar")).toContainText("Sir Owen G Glenn Building");
   await expect(copy.locator(".floor.on")).toHaveAttribute("data-floor", "0");
   await expect(copy.locator("#room-card")).toContainText("260-098");
-  await expect(copy.locator(".chip-mode")).toHaveText("Preview");
-  await expect(copy.locator(".chip-time")).toHaveText("14:05");
+  await copy.locator("#settings-button").click();
+  await expect(copy.locator("#settings-menu .chip-mode")).toHaveText("Preview");
+  await expect(copy.locator("#settings-menu .chip-time")).toHaveText("14:05");
+  await copy.locator("#settings-close").click();
   await expect(copy.locator('[data-label="room:260-098"]')).toHaveClass(/sel/);
   expect(copy.url()).toBe(url);
   const a = await page.evaluate(() => window.__scene!.cameraState());
@@ -507,7 +524,8 @@ test("timetable features work end to end when a schedule is present (fixture sch
   await expect(card.locator(".class-row").nth(1)).toContainText("14:00");
 
   // In the mid-semester break the same room shows the reason instead of a class.
-  await page.locator(".chip").click();
+  await page.locator("#settings-button").click();
+  await page.locator("#settings-menu .chip").click();
   await page.locator("#preview-date").fill("2026-09-01");
   await expect(card.locator(".empty")).toContainText("Mid-semester break");
 });

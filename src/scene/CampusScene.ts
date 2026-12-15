@@ -17,6 +17,7 @@ import {
   LineBasicMaterial,
   LineLoop,
   LineSegments,
+  MOUSE,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -473,7 +474,6 @@ export class CampusScene {
    * Heights of the surrounding buildings' vertices as built, and of the ground under each, so
    * that they can sink to their footprints where they stand.
    */
-  private contextSquash?: { mesh: Mesh; y: Float32Array; base: Float32Array; scale: number };
   /** The unnamed shapes on the open floor; largest first. */
   private planSpaces: PlanSpace[] = [];
   /** The shape under the pin, outlined: the room the pin stands for, as the campus map draws it. */
@@ -602,6 +602,12 @@ export class CampusScene {
     this.controls.maxPolarAngle = (78 * Math.PI) / 180;
     this.controls.zoomToCursor = true;
     this.controls.screenSpacePanning = false;
+    this.controls.mouseButtons = {
+      LEFT: MOUSE.PAN,
+      MIDDLE: MOUSE.DOLLY,
+      RIGHT: MOUSE.ROTATE,
+    };
+    this.controls.panSpeed = 1.05;
     this.controls.rotateSpeed = 0.55;
     this.controls.target.set(130, 0, -30);
     this.setCameraAngles(-32, 52);
@@ -1028,8 +1034,6 @@ export class CampusScene {
     {
       const mb = new MeshBuilder(true, false, true);
       const rand = mulberry32(7);
-      // The ground under each building's vertices, for standing it there and sinking it there.
-      const bases: number[] = [];
       for (const b of ctx.buildings) {
         const shade = 0.93 + rand() * 0.1;
         // A bridge whose base is not known is not drawn. It takes its shade all the same, so the
@@ -1037,7 +1041,6 @@ export class CampusScene {
         if (!drawnContext(b)) continue;
         const foot = terrain ? terrain.footing(b.p) : { base: 0, low: 0, high: 0 };
         const g = foot.base;
-        const start = mb.vertexCount;
         const base = b.b ?? 0;
         // The walker views draw its walls by rule (street/rules.ts): storeys from its height, a
         // style from where it stands.
@@ -1050,14 +1053,9 @@ export class CampusScene {
         if (!base && g - foot.low > 0.05) mb.extrude([b.p], foot.low, g, undefined, [shade * 0.9, shade * 0.9, shade * 0.9], false);
         // A shaped roof is a tone darker than the walls it sits on.
         if (b.roof) mb.roof(b.p, g + b.h, b.roof, [shade * 0.88, shade * 0.88, shade * 0.9]);
-        for (let k = start; k < mb.vertexCount; k++) bases.push(g);
       }
       const mesh = add(mb.build(), (p) => p.context, { shadow: true, vertexColors: true });
       this.cityBuildings = { mesh, map: mesh.material as MeshLambertMaterial };
-      const pos = mesh.geometry.getAttribute("position");
-      const y = new Float32Array(pos.count);
-      for (let k = 0; k < pos.count; k++) y[k] = pos.getY(k);
-      this.contextSquash = { mesh, y, base: Float32Array.from(bases), scale: 1 };
     }
     this.buildTrees(ctx);
     this.dressBuildings();
@@ -1467,10 +1465,10 @@ export class CampusScene {
       const [walls, roof] = mesh.userData.mapMaterial as [MeshLambertMaterial, MeshLambertMaterial];
       // An open building with no floors stays a block, so it takes the hover's tint to show it is open.
       const hovered = (this.hovered?.type === "building" && this.hovered.id === id) || (id === this.selection.building && b.floors.length === 0);
-      // While a building is open its neighbours are flat footprints: tone them towards the ground
-      // so the open floor stands out.
+      // While a building is open its neighbours stay standing in 3D with a softer muted tone
+      // so the target building and its cut-away floor stand out while preserving spatial context.
       const tone = (colour: number) => {
-        const toned = lerpColour(colour, p.ground, 0.5 * this.focus);
+        const toned = lerpColour(colour, p.ground, 0.36 * this.focus);
         return hovered ? lerpColour(toned, p.hover, 0.55) : toned;
       };
       walls.color.setHex(tone(b.roomCount > 0 ? p.uniTeaching : p.uni));
@@ -1553,30 +1551,19 @@ export class CampusScene {
 
   private applyFocus(): void {
     const selected = this.selection.building;
-    const scale = 1 - 0.985 * this.focus;
     for (const [id, mesh] of this.buildingMeshes) {
       const edges = this.buildingEdges.get(id)!;
       const isSelected = id === selected && this.focus > 0;
       mesh.visible = !isSelected;
-      // The inked edges are the model's, seen from above; from a walker's height a corner shows by
-      // its light. A landmark in the block's place has none.
-      edges.visible = !isSelected && this.focus < 0.5 && this.view === "map" && !this.landmarkBlocks.get(id)?.shown;
-      mesh.scale.y = scale;
-      edges.scale.y = scale;
+      // Keep surrounding buildings standing in 3D so the user can immediately tell where the target building sits.
+      edges.visible = !isSelected && this.view === "map" && !this.landmarkBlocks.get(id)?.shown;
+      mesh.scale.y = 1;
+      edges.scale.y = 1;
     }
-    for (const l of this.landmarks) l.squash(scale);
+    for (const l of this.landmarks) l.squash(1);
     // An open building takes its landmark away with its block.
     this.needsLandmarks = true;
-    // Surrounding buildings sink to their footprints where they stand.
-    const sq = this.contextSquash;
-    if (sq && sq.scale !== scale) {
-      const pos = sq.mesh.geometry.getAttribute("position");
-      for (let k = 0; k < pos.count; k++) pos.setY(k, sq.base[k]! + (sq.y[k]! - sq.base[k]!) * scale);
-      pos.needsUpdate = true;
-      sq.scale = scale;
-    }
-    // Trees stand at different heights, so they go rather than shrink.
-    if (this.trees) this.trees.visible = this.focus < 0.5;
+    if (this.trees) this.trees.visible = true;
     this.detailGroup.visible = this.focus > 0;
     this.pinGroup.visible = this.focus > 0;
     this.restyle();
@@ -1858,13 +1845,31 @@ export class CampusScene {
       walls.polygonOffset = true;
       walls.polygonOffsetFactor = -1;
       walls.polygonOffsetUnits = -1;
-      const mesh = new Mesh(cut.build(), [walls, new MeshLambertMaterial({ color: lerpColour(this.wallColour(b), p.uniEdge, 0.3) })]);
+      const mesh = new Mesh(cut.build(), [walls, new MeshLambertMaterial({ color: lerpColour(p.accent, this.wallColour(b), 0.2) })]);
       mesh.userData.mapMaterial = mesh.material;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.userData.role = "cut";
       mesh.userData.noPick = true;
       this.detailGroup.add(mesh);
+    }
+    // Highlight the selected building's outer perimeter in warm accent colour so it stands out among 3D neighbours.
+    const hiLines: number[] = [];
+    const hiY = sy + CUT_WALL + 0.12;
+    for (const [outer] of this.floorOutline(b, floor.i)) {
+      if (!outer || outer.length < 6) continue;
+      for (let i = 0; i + 1 < outer.length; i += 2) {
+        const j = (i + 2) % outer.length;
+        hiLines.push(outer[i]! / 10, hiY, -outer[i + 1]! / 10, outer[j]! / 10, hiY, -outer[j + 1]! / 10);
+      }
+    }
+    if (hiLines.length) {
+      const hiGeom = new BufferGeometry();
+      hiGeom.setAttribute("position", new Float32BufferAttribute(hiLines, 3));
+      const hiOutline = new LineSegments(hiGeom, new LineBasicMaterial({ color: p.accent }));
+      hiOutline.userData.role = "selectedOutline";
+      hiOutline.userData.noPick = true;
+      this.detailGroup.add(hiOutline);
     }
     this.rebuildPlan();
 
@@ -1963,8 +1968,9 @@ export class CampusScene {
         const [walls, top] = child.userData.mapMaterial as MeshLambertMaterial[];
         walls!.color.setHex(this.wallColour(b));
         walls!.emissiveIntensity = this.openGlow;
-        top!.color.setHex(role === "below" ? this.roofColour(b) : lerpColour(this.wallColour(b), p.uniEdge, 0.3));
+        top!.color.setHex(role === "below" ? this.roofColour(b) : lerpColour(p.accent, this.wallColour(b), 0.2));
       }
+      if (role === "selectedOutline") ((child as LineSegments).material as LineBasicMaterial).color.setHex(p.accent);
       if (role === "belowEdges") ((child as LineSegments).material as LineBasicMaterial).color.setHex(p.uniEdge);
       if (role === "slab") ((child as Mesh).material as MeshLambertMaterial).color.setHex(p.slab);
       if (role === "slabEdges") ((child as LineSegments).material as LineBasicMaterial).color.setHex(p.uniEdge);

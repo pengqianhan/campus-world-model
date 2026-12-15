@@ -1,27 +1,13 @@
-// The bar across the top: site name (click to return to the campus), the language menu once there are two, the
-// source code, Search, and the time chip. About is at the site's root since 2026-11-10 (the maintainer); the
-// attribution links there.
-import { useEffect, useRef, useState } from "preact/hooks";
-import { gameOn } from "../app/gameState.ts";
-import { formatDate, pick, t } from "../app/i18n.ts";
-import { REPO } from "../app/links.ts";
-import { sidebarOpen, socialEntities } from "../app/social.ts";
-import { data, goHome, panel, selBuilding, shown, status, timeMode, type PanelId } from "../app/state.ts";
-import {
-  MY_WALKER,
-  hudHidden,
-  run,
-  setView,
-  startLook,
-  startWalking,
-  stopWalking,
-  walkerOn,
-  wanderingNow,
-} from "../app/walker.ts";
-import { formatMinutes } from "../shared/time.ts";
+// The bar across the top: site name (click to return to the campus), 3D Map / Street Walk toggle,
+// Search, social toggle, and Settings. About is at the site's root since 2026-11-10 (the maintainer);
+// the attribution links there.
+import { pick, t } from "../app/i18n.ts";
+import { plazaEntities, sidebarOpen } from "../app/social.ts";
+import { data, goHome, panel, selBuilding, status, timeMode, type PanelId } from "../app/state.ts";
+import { MY_WALKER, setView, startLook, startWalking, stopWalking, walkerOn } from "../app/walker.ts";
 import { Icon, IconButton, noCalendar } from "./common.tsx";
+import { settingsOpen } from "./SettingsPopover.tsx";
 import { useCompactSocialBar } from "./SocialSidebar.tsx";
-import { weather } from "./weather.ts";
 
 export function toggle(id: PanelId): void {
   panel.value = panel.value === id ? "none" : id;
@@ -50,41 +36,10 @@ export function statusLine(): string {
 }
 
 export function TopBar() {
-  const w = shown.value;
-  const s = status.value;
   const preview = timeMode.value === "preview";
-  const wx = weather.value;
   const compactSocial = useCompactSocialBar();
-  const socialCount = socialEntities.value.length;
-  const desktopWalkBar = !compactSocial && walkerOn.value && !gameOn.value && !!data.value;
-  const wandering = wanderingNow.value.has(MY_WALKER);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const moreWrapRef = useRef<HTMLDivElement>(null);
+  const socialCount = plazaEntities.value.length;
 
-  useEffect(() => {
-    if (!desktopWalkBar) {
-      setMoreOpen(false);
-    }
-  }, [desktopWalkBar]);
-
-  useEffect(() => {
-    if (!moreOpen) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (!moreWrapRef.current?.contains(e.target as Node)) setMoreOpen(false);
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        setMoreOpen(false);
-      }
-    };
-    window.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      window.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [moreOpen]);
   return (
     <header class="topbar">
       <button type="button" class="brand" onClick={() => goHome()} title={t("nav.home")} aria-label={`${t("app.title")} — ${t("nav.home")}`}>
@@ -133,11 +88,6 @@ export function TopBar() {
           </button>
         </div>
       )}
-      {!desktopWalkBar && (
-        <a class="btn square" id="repo-link" href={REPO} target="_blank" rel="noopener noreferrer" aria-label={t("about.repo")} title={t("about.repo")}>
-          <Icon name="github" />
-        </a>
-      )}
       <IconButton
         id="search-button"
         icon="search"
@@ -147,24 +97,6 @@ export function TopBar() {
         pressed={panel.value === "search"}
         onClick={() => toggle("search")}
       />
-      <button
-        type="button"
-        class={`btn chip ${preview ? "preview" : ""}`}
-        aria-pressed={panel.value === "time"}
-        aria-label={`${t("nav.time")}: ${formatDate(w.date)} ${formatMinutes(w.minutes)} · ${statusLine()}`}
-        onClick={() => toggle("time")}
-        disabled={!data.value}
-      >
-        <span class="chip-mode">{preview ? t("time.preview") : t("time.now")}</span>
-        <span class="chip-date">{formatDate(w.date)}</span>
-        <span class="chip-time">{formatMinutes(w.minutes)}</span>
-        {s?.phase === "teaching" && s.week && !s.holiday && <span class="chip-week">{t("time.chipWeek", { week: s.week })}</span>}
-        {!preview && wx && (
-          <span class="chip-weather" title={`${t("weather.label")}: ${t(`weather.${wx.kind}`)} · ${t("weather.source")}`}>
-            {Math.round(wx.temperature)}°
-          </span>
-        )}
-      </button>
       {!compactSocial && data.value && !selBuilding.value && (
         <button
           type="button"
@@ -173,74 +105,32 @@ export function TopBar() {
           aria-expanded={sidebarOpen.value}
           aria-controls="social-sidebar"
           aria-label={t(sidebarOpen.value ? "social.close" : "social.open")}
-          onClick={() => (sidebarOpen.value = !sidebarOpen.value)}
+          onClick={() => {
+            const next = !sidebarOpen.value;
+            if (next && panel.value === "time") panel.value = "none";
+            sidebarOpen.value = next;
+          }}
         >
           <Icon name="users" size={15} />
           <span>{t("social.title")}</span>
           <span class="social-toggle-count">{socialCount}</span>
         </button>
       )}
-      {desktopWalkBar && (
-        <div class="topbar-more-wrap hud-toolbar" ref={moreWrapRef}>
-          <button
-            type="button"
-            id="topbar-more"
-            class={`btn square topbar-more-btn${moreOpen ? " is-open" : ""}`}
-            aria-expanded={moreOpen}
-            aria-haspopup="menu"
-            aria-controls="topbar-more-menu"
-            aria-label={t("nav.more")}
-            title={t("nav.more")}
-            onClick={() => setMoreOpen(!moreOpen)}
-          >
-            <Icon name="more" size={18} />
-          </button>
-          {moreOpen && (
-            <div id="topbar-more-menu" class="topbar-more-menu" role="menu">
-              <button
-                type="button"
-                role="menuitem"
-                id="walker-wander"
-                class={`topbar-more-item${wandering ? " is-active" : ""}`}
-                aria-pressed={wandering}
-                onClick={() => {
-                  void run(wandering ? "stop" : "wander", { name: MY_WALKER });
-                  setMoreOpen(false);
-                }}
-              >
-                <Icon name="walkLine" size={16} />
-                <span>{t(wandering ? "walker.wanderStop" : "walker.wander")}</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                id="topbar-more-hud"
-                class="topbar-more-item"
-                onClick={() => {
-                  hudHidden.value = !hudHidden.value;
-                  setMoreOpen(false);
-                }}
-              >
-                <Icon name={hudHidden.value ? "eyeOff" : "eye"} size={16} />
-                <span>{t(hudHidden.value ? "walker.hud.show" : "walker.hud.hide")}</span>
-                <kbd class="topbar-more-kbd">H</kbd>
-              </button>
-              <a
-                role="menuitem"
-                id="repo-link"
-                class="topbar-more-item"
-                href={REPO}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => setMoreOpen(false)}
-              >
-                <Icon name="github" size={16} />
-                <span>{t("about.repo")}</span>
-              </a>
-            </div>
-          )}
-        </div>
-      )}
+      <button
+        type="button"
+        id="settings-button"
+        class={`btn square topbar-settings-btn${settingsOpen.value ? " is-open" : ""}${preview ? " is-preview" : ""}`}
+        aria-expanded={settingsOpen.value}
+        aria-controls="settings-menu"
+        aria-label={t("nav.settings")}
+        title={t("nav.settings")}
+        onClick={() => {
+          if (!settingsOpen.value && panel.value === "time") panel.value = "none";
+          settingsOpen.value = !settingsOpen.value;
+        }}
+      >
+        <Icon name="settings" size={17} />
+      </button>
     </header>
   );
 }

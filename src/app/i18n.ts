@@ -18,6 +18,7 @@ for (const [path, mod] of Object.entries(modules)) {
 }
 
 export const DEFAULT_LANG = "en";
+export const LANG_STORAGE_KEY = "campus.lang.v1";
 
 export const languages: { code: string; name: string }[] = Object.entries(locales)
   .map(([code, dict]) => ({ code, name: String((dict._meta as Dict | undefined)?.name ?? code) }))
@@ -26,11 +27,29 @@ export const languages: { code: string; name: string }[] = Object.entries(locale
 /** Current interface language. Components that call t() re-render when it changes. */
 export const lang = signal(DEFAULT_LANG);
 
+export function savedLang(): string | null {
+  try {
+    const code = localStorage.getItem(LANG_STORAGE_KEY);
+    return code && locales[code] ? code : null;
+  } catch {
+    return null;
+  }
+}
+
 export function setLang(code: string | null | undefined): void {
   const next = code && locales[code] ? code : DEFAULT_LANG;
   lang.value = next;
   document.documentElement.lang = next;
   document.documentElement.dir = String((locales[next]?._meta as Dict | undefined)?.dir ?? "ltr");
+}
+
+export function chooseLang(code: string): void {
+  setLang(code);
+  try {
+    localStorage.setItem(LANG_STORAGE_KEY, lang.value);
+  } catch {
+    // Ignore storage quota or SSR/private-mode errors.
+  }
 }
 
 const lookup = lookupWords;
