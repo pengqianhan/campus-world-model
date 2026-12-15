@@ -7,6 +7,10 @@ requests.
 A change to what the site does or shows adds its line here, and the README's
 [What's new](README.md#whats-new) says it in a few words (see [docs/standards.md](docs/standards.md)).
 
+## 2026-12-16
+
+- **Social campus and Appearance Studio.** The map gains a social sidebar, a 3D plaza with booths, an identity capsule and a settings popover; Venue agents connect through one MCP setup and auto-connect when live. The Appearance Studio offers nine original round-headed students drawn from code (Hanfu Girl, Scholar Boy, Hoodie Girl, Varsity Boy, Graduate Girl, Track Boy, Overalls Girl, Raincoat Boy, Lab Coat Boy), custom VRM uploads and five bundled CC0 VRMs for agents, with hats, glasses, headphones or antenna, backpacks, three beards (moustache, goatee, full beard) and three light accent colours. The Tripo Campus Walker model leaves the repository; retired looks become Hanfu Girl. Every character is made up and stands for no real person.
+
 ## 2026-12-10
 
 - Merge **Take a walk** and **Game** into a single **Play** entry: clicking **Play** (or opening `?walk=1` / `?game=1`) drops straight into open-campus play without a title screen, removes the separate drone/ride bar in favour of in-world vehicles and the flying Exo-Suit, keeps building entry/floor controls and the Venue dock clear of game HUD panels, toggles only behind/eyes views on `V`, exits straight back to the 3D campus map, fixes invisible air-walls during Exo-Suit flight over 2D walk-grid gaps, and removes unnatural sideways body tilt when turning on foot (#193).
