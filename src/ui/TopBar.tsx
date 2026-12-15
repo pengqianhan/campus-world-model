@@ -1,14 +1,14 @@
 // The bar across the top: site name (click to return to the campus) with the campus beside it, 3D Map / Street Walk toggle,
 // Search, social toggle, and Settings. About is at the site's root since 2026-11-10 (the maintainer);
 // the attribution links there.
-import { pick, t } from "../app/i18n.ts";
-import { plazaEntities, sidebarOpen } from "../app/social.ts";
+import { pick, t, tn } from "../app/i18n.ts";
+import { sidebarOpen, unreadTotal } from "../app/social.ts";
 import { data, goHome, panel, selBuilding, status, timeMode, type PanelId } from "../app/state.ts";
 import { stopWalking, walkerOn } from "../app/walker.ts";
 import { CampusToggle } from "./CampusStatus.tsx";
 import { Icon, IconButton, noCalendar } from "./common.tsx";
 import { settingsOpen } from "./SettingsPopover.tsx";
-import { enterStreetWalk, useCompactSocialBar } from "./SocialSidebar.tsx";
+import { enterStreetWalk, UnreadBadge, useCompactSocialBar } from "./SocialSidebar.tsx";
 
 export function toggle(id: PanelId): void {
   panel.value = panel.value === id ? "none" : id;
@@ -36,10 +36,24 @@ export function statusLine(): string {
   }
 }
 
+/**
+ * On a phone, where the top bar has no room for the 3D Map / Street Walk switch, Street Walk is a
+ * button of its own under the bar, in the accent colour, so it is the first thing to try.
+ */
+export function WalkFab() {
+  if (!data.value || walkerOn.value || selBuilding.value) return null;
+  return (
+    <button type="button" id="walk-fab" class="walk-fab" onClick={() => enterStreetWalk()}>
+      <Icon name="walkLine" size={16} />
+      <span>{t("nav.walkMode")}</span>
+    </button>
+  );
+}
+
 export function TopBar() {
   const preview = timeMode.value === "preview";
   const compactSocial = useCompactSocialBar();
-  const socialCount = plazaEntities.value.length;
+  const unread = unreadTotal.value;
 
   return (
     <header class="topbar">
@@ -105,7 +119,7 @@ export function TopBar() {
           class={`btn topbar-social-btn${sidebarOpen.value ? " is-open" : ""}`}
           aria-expanded={sidebarOpen.value}
           aria-controls="social-sidebar"
-          aria-label={t(sidebarOpen.value ? "social.close" : "social.open")}
+          aria-label={unread > 0 ? `${t(sidebarOpen.value ? "social.close" : "social.open")}, ${tn("social.unread", unread)}` : t(sidebarOpen.value ? "social.close" : "social.open")}
           onClick={() => {
             const next = !sidebarOpen.value;
             if (next && panel.value === "time") panel.value = "none";
@@ -114,7 +128,7 @@ export function TopBar() {
         >
           <Icon name="users" size={15} />
           <span>{t("social.short")}</span>
-          <span class="social-toggle-count">{socialCount}</span>
+          <UnreadBadge count={unread} />
         </button>
       )}
       <button

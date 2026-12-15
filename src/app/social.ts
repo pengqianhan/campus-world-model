@@ -530,6 +530,84 @@ export const socialThreads = computed<Record<string, SocialThreadMessage[]>>(() 
   return out;
 });
 
+// ---- Unread messages ---------------------------------------------------------------------------
+// A message counts as unread when someone else sent it to this visitor (by id, or by name over the
+// Venue) after they last opened that conversation. What is said aloud to the whole plaza is not
+// counted. When each conversation was last read is kept in this browser only.
+const READ_STORAGE_KEY = "campus.social.read.v1";
+
+function loadReadAt(): Record<string, number> | null {
+  try {
+    const raw = localStorage.getItem(READ_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+    if (!parsed || typeof parsed !== "object") return null;
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+function saveReadAt(value: Record<string, number>): void {
+  try {
+    localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota or private-mode errors.
+  }
+}
+
+/** When each conversation was last read. A first visit counts what is already stored as read. */
+export const threadReadAt = signal<Record<string, number>>(
+  loadReadAt() ??
+    Object.fromEntries(Object.entries(socialThreads.peek()).map(([id, list]) => [id, list[list.length - 1]?.ts ?? 0])),
+);
+
+/** Unread messages per conversation, for this visitor. */
+export const unreadByThread = computed<Record<string, number>>(() => {
+  const threads = socialThreads.value;
+  const readAt = threadReadAt.value;
+  const selfIds = new Set<string>(["local-self"]);
+  for (const id of [selfEntityId.value, venueSelf.value?.id]) if (id) selfIds.add(id);
+  const myName = (myIdentity.value?.name || venueSelf.value?.name || venueName.value || "").trim().toLowerCase();
+  const out: Record<string, number> = {};
+  for (const [threadId, list] of Object.entries(threads)) {
+    const since = readAt[threadId] ?? 0;
+    let n = 0;
+    for (const m of list) {
+      if (m.ts <= since || selfIds.has(m.fromId) || !m.toId) continue;
+      if (selfIds.has(m.toId) || (myName !== "" && m.toId.trim().toLowerCase() === myName)) n++;
+    }
+    if (n > 0) out[threadId] = n;
+  }
+  return out;
+});
+
+/** All unread messages, for the badge on the Social button. */
+export const unreadTotal = computed<number>(() => Object.values(unreadByThread.value).reduce((sum, n) => sum + n, 0));
+
+/** Marks a conversation read up to its latest message. */
+export function markThreadRead(threadId: string): void {
+  const list = socialThreads.peek()[threadId];
+  const last = list?.[list.length - 1]?.ts ?? 0;
+  const cur = threadReadAt.peek();
+  if ((cur[threadId] ?? 0) >= last) return;
+  const next = { ...cur, [threadId]: last };
+  threadReadAt.value = next;
+  saveReadAt(next);
+}
+
+/** Who is about now: people and agents online (this visitor included), and organisations' booths. */
+export const onlineSummary = computed<{ people: number; orgs: number }>(() => {
+  let people = 0;
+  let orgs = 0;
+  for (const e of socialEntities.value) {
+    if (e.role === "org") orgs++;
+    else if (e.presence !== "offline-anchor") people++;
+  }
+  return { people, orgs };
+});
+
 function appendThreadMessage(threadId: string, msg: SocialThreadMessage): void {
   const cur = customThreads.peek();
   const prev = cur[threadId] ?? [];

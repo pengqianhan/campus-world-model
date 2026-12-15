@@ -58,7 +58,9 @@ test("zero-gate campus landing, 1-screen Booth Studio with residential exclusion
   await expect(page.locator("#identity-capsule")).toContainText("Indie Builders Booth");
   await expect(page.locator("#social-sidebar")).toBeVisible();
   await expect(page.locator("#social-sidebar")).not.toContainText("Indie Builders Booth");
-  await expect(page.locator("#social-toggle .social-toggle-count")).toHaveText("1");
+  // No one has written to this visitor, so the Social button carries no unread badge; the Plaza says who is about.
+  await expect(page.locator("#social-toggle .soc-unread")).toHaveCount(0);
+  await expect(page.locator("#social-online")).toContainText("2 orgs");
   await expect(page.locator('[data-label^="venue:"]')).not.toHaveCount(0);
   await expectRealRender(page);
 
@@ -75,6 +77,41 @@ test("zero-gate campus landing, 1-screen Booth Studio with residential exclusion
   await page.locator('.entity-reply-form button[type="submit"]').click();
   await expect(page.locator(".entity-thread-list")).toContainText("vibecoding-app-store");
   await shot(page, "social-vibe-coding-club");
+});
+
+test("a message to this visitor shows as a red unread badge on Social and on its sender, until it is read", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (location.origin.startsWith("http")) localStorage.setItem("campus-venue:url", "http://127.0.0.1:9");
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    const now = Date.now();
+    const club = "vibe-coding-club";
+    localStorage.setItem("campus.social.v1", JSON.stringify({
+      customThreads: {
+        [club]: [
+          { id: "m1", threadId: club, fromId: "local-self", fromName: "Visitor", fromRole: "human", toId: club, text: "Hi", ts: now - 9000, kind: "chat" },
+          { id: "m2", threadId: club, fromId: club, fromName: "Vibe Coding Club", fromRole: "org", toId: "local-self", text: "Welcome", ts: now - 8000, kind: "chat" },
+          { id: "m3", threadId: club, fromId: club, fromName: "Vibe Coding Club", fromRole: "org", toId: "local-self", text: "Meetup on Friday", ts: now - 7000, kind: "chat" },
+        ],
+      },
+    }));
+    // Read up to the first message only: the club's two replies are unread.
+    localStorage.setItem("campus.social.read.v1", JSON.stringify({ [club]: now - 9000 }));
+  });
+  await open(page, "");
+  const sidebar = page.locator("#social-sidebar");
+  if (!(await sidebar.isVisible())) await page.locator("#social-toggle").click();
+  await expect(page.locator("#social-toggle .soc-unread")).toHaveText("2");
+  const clubCard = sidebar.locator(".social-list-card").filter({ hasText: "Vibe Coding Club" });
+  await expect(clubCard.locator(".soc-unread")).toHaveText("2");
+  await expect(page.locator("#social-toggle")).toHaveAttribute("aria-label", /2 unread messages/);
+  await clubCard.click();
+  await expect(page.locator(".entity-thread-list")).toContainText("Meetup on Friday");
+  await expect(page.locator(".soc-unread")).toHaveCount(0);
+  // Read stays read across a reload.
+  await page.reload();
+  await expect(page.locator("#social-sidebar")).toBeVisible();
+  await expect(page.locator(".soc-unread")).toHaveCount(0);
 });
 
 test("bilingual Chinese UI, unified TopBar without Go-to duplicate, Search walk-to, and 1-page AgentConnect", async ({ page }) => {

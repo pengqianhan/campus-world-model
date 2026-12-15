@@ -1044,6 +1044,12 @@
   "social": {
     "title": "Campus Social",
     "short": "Social",
+    "unread_one": "{count} unread message",
+    "unread_other": "{count} unread messages",
+    "onlinePeople_one": "{count} online",
+    "onlinePeople_other": "{count} online",
+    "orgs_one": "{count} org",
+    "orgs_other": "{count} orgs",
     "open": "Open Campus Social",
     "close": "Close social panel",
     "collapse": "Collapse",

@@ -2442,3 +2442,168 @@
 .shot-clean .campus-ride-bar {
   visibility: hidden;
 }
+
+/* ---- Street Walk invites a click from the map ------------------------------------------------ */
+/* On the map the Street Walk half of the switch is outlined and lettered in the accent and breathes
+   now and then, unlike the chosen half (filled pale), so it reads as an invitation, not the current
+   view. On a phone, where the switch has no room, it is a button of its own under the bar
+   (TopBar.tsx), filled in the accent. */
+.view-switch-btn#view-mode-walk:not(.is-active) {
+  background: rgba(255, 170, 80, 0.14);
+  color: #ffc06a;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 170, 80, 0.85);
+  animation: walk-invite 4s var(--ease-out) 1.2s infinite;
+}
+
+.view-switch-btn#view-mode-walk:not(.is-active) .icon {
+  color: #ffc06a;
+}
+
+.walk-fab {
+  background: linear-gradient(135deg, #ffc06a, #ff8a3d);
+  color: #2a1606;
+  box-shadow: 0 2px 10px rgba(255, 138, 61, 0.38);
+  animation: walk-fab-invite 4s var(--ease-out) 1.2s infinite;
+}
+
+.walk-fab .icon {
+  color: #2a1606;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .view-switch-btn#view-mode-walk:not(.is-active):hover {
+    background: rgba(255, 170, 80, 0.24);
+    color: #ffd08f;
+  }
+
+  .walk-fab:hover {
+    filter: brightness(1.07);
+  }
+}
+
+@keyframes walk-invite {
+  0% {
+    box-shadow: inset 0 0 0 1.5px rgba(255, 170, 80, 0.85), 0 0 0 0 rgba(255, 150, 60, 0.55);
+  }
+  32%,
+  100% {
+    box-shadow: inset 0 0 0 1.5px rgba(255, 170, 80, 0.85), 0 0 0 9px rgba(255, 150, 60, 0);
+  }
+}
+
+@keyframes walk-fab-invite {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 150, 60, 0.6), 0 2px 10px rgba(255, 138, 61, 0.38);
+  }
+  32%,
+  100% {
+    box-shadow: 0 0 0 11px rgba(255, 150, 60, 0), 0 2px 10px rgba(255, 138, 61, 0.38);
+  }
+}
+
+.walk-fab {
+  display: none;
+}
+
+@media (max-width: 680px) {
+  .walk-fab {
+    position: fixed;
+    z-index: 25;
+    top: calc(var(--top) + 4px);
+    left: var(--edge-l);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 40px;
+    padding: 0 15px 0 13px;
+    border: 0;
+    border-radius: 999px;
+    font: 700 13.5px/1 var(--font);
+  }
+
+  .walk-fab:active {
+    transform: scale(0.97);
+  }
+
+  .has-status-open .walk-fab,
+  .has-social-sidebar .walk-fab {
+    display: none;
+  }
+}
+
+/* ---- Unread messages, as a chat app shows them ------------------------------------------------- */
+/* The floating .social-toggle is already positioned; the top-bar button needs a frame for its badge. */
+.topbar-social-btn {
+  position: relative;
+}
+
+.soc-unread {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #ff3b30;
+  color: #fff;
+  font: 700 11.5px/20px var(--font);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(255, 59, 48, 0.5);
+  animation: unread-pop 340ms cubic-bezier(0.34, 1.56, 0.64, 1), unread-ring 2.4s ease-out 340ms infinite;
+}
+
+.soc-unread.is-inline {
+  position: static;
+  animation: unread-pop 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes unread-pop {
+  0% {
+    transform: scale(0.4);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes unread-ring {
+  0% {
+    box-shadow: 0 0 0 2px #fff, 0 0 0 2px rgba(255, 59, 48, 0.55), 0 2px 6px rgba(255, 59, 48, 0.5);
+  }
+  60%,
+  100% {
+    box-shadow: 0 0 0 2px #fff, 0 0 0 10px rgba(255, 59, 48, 0), 0 2px 6px rgba(255, 59, 48, 0.5);
+  }
+}
+
+/* Who is about, at the head of the Plaza. */
+.social-online {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 2px 10px;
+  color: var(--soc-muted);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.social-online-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-switch-btn#view-mode-walk:not(.is-active),
+  .walk-fab,
+  .soc-unread,
+  .soc-unread.is-inline {
+    animation: none;
+  }
+}

@@ -1044,6 +1044,9 @@
   "social": {
     "title": "校园社交广场",
     "short": "社交",
+    "unread": "{count} 条未读消息",
+    "onlinePeople": "{count} 人在线",
+    "orgs": "{count} 个组织",
     "open": "打开校园社交侧栏",
     "close": "关闭社交侧栏",
     "collapse": "收起",

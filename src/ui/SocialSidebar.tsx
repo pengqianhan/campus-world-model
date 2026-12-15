@@ -5,6 +5,7 @@ import {
   VIBE_CODING_CLUB_ID,
   connectModalOpen,
   myIdentity,
+  onlineSummary,
   plazaEntities,
   publishPost,
   selectEntity,
@@ -15,6 +16,8 @@ import {
   socialTab,
   socialThreads,
   togglePostLike,
+  unreadByThread,
+  unreadTotal,
 } from "../app/social.ts";
 import { data, panel } from "../app/state.ts";
 import { MY_WALKER, setView, startLook, startWalking, stopWalking, walkerOn } from "../app/walker.ts";
@@ -25,7 +28,20 @@ import { Icon } from "./common.tsx";
 const TABS = ["plaza", "feed"] as const;
 
 /** The top row of a plaza list card: its mark and name, then the unread count and role badges. */
-function cardTop(entity: SocialEntity, mark: ComponentChildren, count: number) {
+/**
+ * Unread messages, as a chat app shows them: a red count in a white ring, absent at zero. Keyed by
+ * its count, so each new message pops it again.
+ */
+export function UnreadBadge({ count, inline = false }: { count: number; inline?: boolean }) {
+  if (count <= 0) return null;
+  return (
+    <span key={count} class={`soc-unread${inline ? " is-inline" : ""}`} role="status" aria-label={tn("social.unread", count)} title={tn("social.unread", count)}>
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
+function cardTop(entity: SocialEntity, mark: ComponentChildren, unread: number) {
   return (
     <div class="social-card-top">
       <div class="social-card-author">
@@ -33,7 +49,7 @@ function cardTop(entity: SocialEntity, mark: ComponentChildren, count: number) {
         <span class="social-card-name" title={entity.name}>{entity.name}</span>
       </div>
       <div class="entity-hero-badges">
-        {count > 0 && <span class="soc-badge social-inbox-count">{count}</span>}
+        <UnreadBadge count={unread} inline />
         <span class={roleBadgeClass(entity.role)}>{t(roleTranslationKey(entity.role))}</span>
       </div>
     </div>
@@ -168,12 +184,12 @@ export function SocialSidebar() {
         class="social-toggle"
         aria-expanded="false"
         aria-controls="social-sidebar"
-        aria-label={t("social.open")}
+        aria-label={unreadTotal.value > 0 ? `${t("social.open")}, ${tn("social.unread", unreadTotal.value)}` : t("social.open")}
         onClick={() => (sidebarOpen.value = true)}
       >
         <Icon name="users" size={15} />
         <span>{t("social.short")}</span>
-        <span class="social-toggle-count">{visibleEntities.length}</span>
+        <UnreadBadge count={unreadTotal.value} />
       </button>
     );
   }
@@ -182,6 +198,8 @@ export function SocialSidebar() {
   const people = visibleEntities.filter((e) => e.role !== "org");
   const hasRemotePeers = people.length > 0 || booths.some((e) => e.id !== VIBE_CODING_CLUB_ID);
   const threads = socialThreads.value;
+  const unread = unreadByThread.value;
+  const online = onlineSummary.value;
 
   const handlePost = (e: Event) => {
     e.preventDefault();
@@ -258,6 +276,10 @@ export function SocialSidebar() {
           <div class="social-body">
             {tab === "plaza" && (
               <>
+                <p class="social-online" id="social-online">
+                  <span class="social-online-dot" aria-hidden="true" />
+                  {tn("social.onlinePeople", online.people)} · {tn("social.orgs", online.orgs)}
+                </p>
                 {booths.map((shop) => {
                   const list = threads[shop.id] ?? [];
                   const last = list[list.length - 1];
@@ -281,7 +303,7 @@ export function SocialSidebar() {
                         <span class="social-shop-icon" aria-hidden="true">
                           <Icon name="store" size={14} />
                         </span>,
-                        list.length,
+                        unread[shop.id] ?? 0,
                       )}
                       {subtitle && <p class="social-card-bio">{subtitle}</p>}
                       {shop.url && (
@@ -314,7 +336,7 @@ export function SocialSidebar() {
                       class="social-list-card"
                       onClick={() => selectEntity(person.id)}
                     >
-                      {cardTop(person, <span class={presenceDotClass(person)} />, list.length)}
+                      {cardTop(person, <span class={presenceDotClass(person)} />, unread[person.id] ?? 0)}
                       {subtitle && <p class="social-card-bio">{subtitle}</p>}
                     </button>
                   );

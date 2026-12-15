@@ -1,8 +1,10 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { t } from "../app/i18n.ts";
 import {
+  markThreadRead,
   selfEntityId,
   sendEntityMessage,
+  sidebarOpen,
   socialThreads,
   socialWalkToEntity,
   studioOpen,
@@ -44,6 +46,11 @@ export function EntityCard({ entity, onBack }: { entity: SocialEntity; onBack: (
   const isSelf = !!selfId && selfId === entity.id;
   const isOnline = entity.presence !== "offline-anchor";
   const thread = socialThreads.value[entity.id] ?? [];
+  const latest = thread[thread.length - 1]?.ts ?? 0;
+  const shown = sidebarOpen.value;
+  useEffect(() => {
+    if (shown) markThreadRead(entity.id);
+  }, [entity.id, latest, shown]);
 
   const handleSend = (e: Event) => {
     e.preventDefault();
