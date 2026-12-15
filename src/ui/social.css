@@ -2607,3 +2607,15 @@
     animation: none;
   }
 }
+
+/* ---- The view switch in the middle of the bar ---------------------------------------------------- */
+/* 3D Map / Street Walk changes the whole view, so on a wide screen it stands alone at the top centre,
+   apart from the tools on the right. Narrower, it keeps its place at the head of the tools. */
+@media (min-width: 1280px) {
+  .topbar .view-switch {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
