@@ -1135,7 +1135,7 @@
     },
     "groups": {
       "presets": "Quick characters",
-      "presetsHint": "5 CC0 characters, this site’s own walker and a Hanfu student drawn from code",
+      "presetsHint": "5 CC0 characters, this site’s own walker and two students in ancient costume drawn from code",
       "gear": "Accessories",
       "boothDesign": "Booth look",
       "profile": "Profile card"
@@ -1154,7 +1154,9 @@
       "campusWalker": "Campus Walker",
       "campusWalkerTag": "Original · This site’s own",
       "hanfuClub": "Hanfu Club",
-      "hanfuClubTag": "Original · Ancient costume"
+      "hanfuClubTag": "Original · Ancient costume",
+      "poetryClub": "Poetry Club",
+      "poetryClubTag": "Original · Round-collar robe"
     },
     "fields": {
       "hatId": "Hat",

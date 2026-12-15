@@ -1,8 +1,10 @@
-// "Hanfu Club": a chibi student in a chest-high ruqun, drawn from code alone and facing -Z with feet at y = 0.
+// Two chibi students in ancient costume, drawn from code alone and facing -Z with feet at y = 0:
+// "ruqun", the Hanfu Club student in a chest-high ruqun, and "scholar", the Poetry Club student in a
+// round-collar robe and futou. They share one skeleton, face painter and gait; clothes and hair differ.
 // The build follows the maintainer's own procedural characters (open-sky-mirage-world, MIT): smooth lofted
 // garments, flat ribbon locks, a face painted onto the head. Their WebGPU node materials become WebGL
 // Lambert materials here, with the face, hair sheen and hem embroidery painted into small canvases.
-// An original design: no character, costume or colouring from any show.
+// Original designs: no character, costume or colouring from any show.
 import {
   BufferGeometry,
   CanvasTexture,
@@ -32,12 +34,13 @@ const TAU = Math.PI * 2;
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
-// Three heads tall, in character units; MODEL_SCALE brings the crown of the hair to about 1.5 m.
-const MODEL_SCALE = 1.07;
+export type HanfuKind = "ruqun" | "scholar";
+
+// Three heads tall, in character units; the model scale brings the crown to about 1.5 m (about 1.65 m to the top of the futou).
+const MODEL_SCALE: Record<HanfuKind, number> = { ruqun: 1.07, scholar: 1.05 };
 const HIPS_Y = 0.5, NECK_Y = 0.365, HEAD_HEIGHT = 0.54, HEAD_MID = HEAD_HEIGHT / 2, HEAD_SCALE = 0.9;
 const SHOULDER_Y = 0.27;
 const THIGH = 0.24, SHIN = 0.26, TOE = 0.136, HEEL = 0.076;
-const HEM = 0.46;
 const RX = 0.285 * 1.03, RZ = 0.25; // skull radii: a soft, slightly round face
 
 const C = {
@@ -59,6 +62,43 @@ const C = {
   gold: "#d9b56a",
   jade: "#7cc4a8",
   mark: "#d8434f", // huadian on the forehead
+};
+
+// The Poetry Club student: wine-red round-collar robe, black futou and boots, a gold-plaqued belt.
+const M = {
+  skin: "#f3cfb4",
+  robe: "#7d3a42",
+  robeDeep: "#5a2730",
+  inner: "#f4efe4",
+  trousers: "#e9e1d0",
+  belt: "#26201f",
+  gold: "#d9b56a",
+  futou: "#1d1a1f",
+  boots: "#211d1f",
+  sole: "#e8dfcf",
+  fan: "#efe2c2",
+  fanRib: "#9a7148",
+  hair: "#231c1f",
+  hairDeep: "#120e10",
+  hairLight: "#77707c",
+};
+
+interface Pal { skin: string; hair: string; hairDeep: string; hairLight: string }
+
+/** What tells the two faces apart. */
+interface FaceLook {
+  blush: number;
+  eyeRy: number;
+  iris: [string, string, string];
+  browWidth: number;
+  browArch: number;
+  browY: number;
+  flick: number;
+  huadian: boolean;
+}
+const FACE: Record<HanfuKind, FaceLook> = {
+  ruqun: { blush: 0.5, eyeRy: 0.066, iris: ["#3d2218", "#5b3524", "#e0a56c"], browWidth: 0.0085, browArch: 0.014, browY: 0.302, flick: 1, huadian: true },
+  scholar: { blush: 0.18, eyeRy: 0.058, iris: ["#241c18", "#3f2e24", "#b98d5e"], browWidth: 0.012, browArch: 0.006, browY: 0.292, flick: 0.4, huadian: false },
 };
 
 /** Hip height that keeps the lower sole on the ground. */
@@ -232,18 +272,18 @@ const fy = (y: number): number => (1 - y / HEAD_HEIGHT) * FACE_PX;
 const fs = (d: number): number => (d / (2 * FACE_W)) * FACE_PX;
 
 /** Paints the face: blush, big glossy eyes (or closed lids), brows, nose, mouth and a huadian. */
-function paintFace(open: boolean): Texture | undefined {
+function paintFace(open: boolean, P: Pal, L: FaceLook): Texture | undefined {
   const made = canvas(FACE_PX);
   if (!made) return undefined;
   const [el, g] = made;
-  g.fillStyle = C.skin;
+  g.fillStyle = P.skin;
   g.fillRect(0, 0, FACE_PX, FACE_PX);
-  const eyeX = 0.108 * 1.03, eyeY = 0.2, eyeRx = 0.052, eyeRy = 0.066;
+  const eyeX = 0.108 * 1.03, eyeY = 0.2, eyeRx = 0.052, eyeRy = L.eyeRy;
   for (const side of [-1, 1]) {
     // Blush: low and wide.
     const bx = fx(side * 0.17 * 1.03), by = fy(0.128);
     const blush = g.createRadialGradient(bx, by, 0, bx, by, fs(0.07));
-    blush.addColorStop(0, "rgba(245,143,134,0.5)");
+    blush.addColorStop(0, `rgba(245,143,134,${L.blush})`);
     blush.addColorStop(1, "rgba(245,143,134,0)");
     g.fillStyle = blush;
     g.save();
@@ -265,9 +305,9 @@ function paintFace(open: boolean): Texture | undefined {
       g.save();
       g.clip();
       const iris = g.createLinearGradient(0, -ry, 0, ry);
-      iris.addColorStop(0, "#3d2218");
-      iris.addColorStop(0.45, "#5b3524");
-      iris.addColorStop(1, "#e0a56c");
+      iris.addColorStop(0, L.iris[0]);
+      iris.addColorStop(0.45, L.iris[1]);
+      iris.addColorStop(1, L.iris[2]);
       g.fillStyle = iris;
       g.beginPath();
       g.ellipse(0, fs(0.002), rx * 0.9, ry * 1.02, 0, 0, TAU);
@@ -293,14 +333,14 @@ function paintFace(open: boolean): Texture | undefined {
       g.fill();
       g.globalAlpha = 1;
       // Upper lash: a crescent thick on top, thinning to the corners, flicked out at the tail.
-      g.fillStyle = C.hairDeep;
+      g.fillStyle = P.hairDeep;
       g.beginPath();
       g.ellipse(0, fs(0.004), rx + fs(0.006), ry + fs(0.007), 0, Math.PI * 1.08, Math.PI * 1.92);
       g.ellipse(0, fs(0.008), rx * 1.0, ry, 0, Math.PI * 1.92, Math.PI * 1.08, true);
       g.fill();
       g.beginPath();
       g.moveTo(side * rx * 0.92, -ry * 0.35);
-      g.quadraticCurveTo(side * (rx + fs(0.016)), -ry * 0.62, side * (rx + fs(0.02)), -ry * 0.78);
+      g.quadraticCurveTo(side * (rx + fs(0.016 * L.flick)), -ry * 0.62, side * (rx + fs(0.02 * L.flick)), -ry * (0.45 + 0.33 * L.flick));
       g.lineTo(side * rx * 0.8, -ry * 0.6);
       g.fill();
       g.strokeStyle = "rgba(162,105,95,0.5)";
@@ -310,7 +350,7 @@ function paintFace(open: boolean): Texture | undefined {
       g.stroke();
     } else {
       // Closed: a soft downward arc with the same flick.
-      g.strokeStyle = C.hairDeep;
+      g.strokeStyle = P.hairDeep;
       g.lineCap = "round";
       g.lineWidth = fs(0.007);
       g.beginPath();
@@ -319,14 +359,14 @@ function paintFace(open: boolean): Texture | undefined {
     }
     g.restore();
 
-    // Brow: thin, gently arched (willow-leaf).
-    g.strokeStyle = C.hair;
+    // Brow: thin and arched (willow-leaf), or straighter and bolder.
+    g.strokeStyle = P.hair;
     g.lineCap = "round";
-    g.lineWidth = fs(0.0085);
+    g.lineWidth = fs(L.browWidth);
     g.beginPath();
-    const by0 = fy(0.302);
+    const by0 = fy(L.browY);
     g.moveTo(fx(side * (eyeX - 0.036)), by0 + fs(0.002));
-    g.quadraticCurveTo(fx(side * eyeX), by0 - fs(0.014), fx(side * (eyeX + 0.04)), by0 + fs(0.006));
+    g.quadraticCurveTo(fx(side * eyeX), by0 - fs(L.browArch), fx(side * (eyeX + 0.04)), by0 + fs(0.006 - L.browArch * 0.3));
     g.stroke();
   }
   // Nose: a soft dot.
@@ -344,7 +384,7 @@ function paintFace(open: boolean): Texture | undefined {
   g.stroke();
   // Huadian: three small petals between the brows.
   g.fillStyle = C.mark;
-  for (const a of [-0.5, 0, 0.5]) {
+  if (L.huadian) for (const a of [-0.5, 0, 0.5]) {
     g.save();
     g.translate(fx(0), fy(0.352));
     g.rotate(a);
@@ -357,17 +397,17 @@ function paintFace(open: boolean): Texture | undefined {
 }
 
 /** Scalp: dark-to-mid gradient with a jagged "angel ring" highlight across the crown. */
-function paintHairCap(): Texture | undefined {
+function paintHairCap(P: Pal): Texture | undefined {
   const made = canvas(256);
   if (!made) return undefined;
   const [el, g] = made;
   const grad = g.createLinearGradient(0, 256, 0, 0); // uv.y: 0 at the crown, 1 at the hairline
-  grad.addColorStop(0, C.hairDeep);
-  grad.addColorStop(0.55, C.hair);
-  grad.addColorStop(1, C.hairDeep);
+  grad.addColorStop(0, P.hairDeep);
+  grad.addColorStop(0.55, P.hair);
+  grad.addColorStop(1, P.hairDeep);
   g.fillStyle = grad;
   g.fillRect(0, 0, 256, 256);
-  g.fillStyle = C.hairLight;
+  g.fillStyle = P.hairLight;
   g.globalAlpha = 0.3;
   g.beginPath();
   for (let i = 0; i <= 256; i++) {
@@ -385,13 +425,13 @@ function paintHairCap(): Texture | undefined {
 }
 
 /** Hanging hair: uv.x runs root to tip, with a sheen band a third of the way down. */
-function paintHairFlow(): Texture | undefined {
+function paintHairFlow(P: Pal): Texture | undefined {
   const made = canvas(128);
   if (!made) return undefined;
   const [el, g] = made;
   const grad = g.createLinearGradient(0, 0, 128, 0);
-  grad.addColorStop(0, C.hair);
-  grad.addColorStop(1, C.hairDeep);
+  grad.addColorStop(0, P.hair);
+  grad.addColorStop(1, P.hairDeep);
   g.fillStyle = grad;
   g.fillRect(0, 0, 128, 128);
   const sheen = g.createLinearGradient(0, 0, 128, 0);
@@ -403,23 +443,23 @@ function paintHairFlow(): Texture | undefined {
   return texture(el);
 }
 
-/** Skirt: jade deepening toward the hem, then a gold band of embroidered lozenges between two stitch lines. */
-function paintSkirt(): Texture | undefined {
+/** Skirt: one colour deepening toward the hem, then a band of embroidered lozenges between two stitch lines. */
+function paintSkirt(topColour: string, hemColour: string, band: string, thread: string): Texture | undefined {
   const made = canvas(512);
   if (!made) return undefined;
   const [el, g] = made;
   const H = 512, bandTop = 0.88;
   const grad = g.createLinearGradient(0, H, 0, 0); // canvas bottom is uv.y = 0, the waist
-  grad.addColorStop(0, C.skirtTop);
-  grad.addColorStop(0.15, C.skirtTop);
-  grad.addColorStop(1, C.skirtHem);
+  grad.addColorStop(0, topColour);
+  grad.addColorStop(0.15, topColour);
+  grad.addColorStop(1, hemColour);
   g.fillStyle = grad;
   g.fillRect(0, 0, 512, H);
   const top = H * (1 - 1), bottom = H * (1 - bandTop); // band from uv.y 0.88 to 1
-  g.fillStyle = C.hemBand;
+  g.fillStyle = band;
   g.fillRect(0, top, 512, bottom - top);
   const span = bottom - top, repeat = 22, cell = 512 / repeat;
-  g.fillStyle = C.hemThread;
+  g.fillStyle = thread;
   for (let k = 0; k < repeat; k++) {
     const cx = (k + 0.5) * cell, cy = top + span / 2;
     g.beginPath();
@@ -429,11 +469,11 @@ function paintSkirt(): Texture | undefined {
     g.lineTo(cx - cell * 0.3, cy);
     g.closePath();
     g.fill();
-    g.fillStyle = C.hemBand;
+    g.fillStyle = band;
     g.beginPath();
     g.arc(cx, cy, span * 0.08, 0, TAU);
     g.fill();
-    g.fillStyle = C.hemThread;
+    g.fillStyle = thread;
   }
   g.fillRect(0, top + span * 0.06, 512, 1.5);
   g.fillRect(0, top + span * 0.92, 512, 1.5);
@@ -442,8 +482,9 @@ function paintSkirt(): Texture | undefined {
 
 // ---- The rig -----------------------------------------------------------------------------------
 
-/** Builds the Hanfu Club student. Colours are part of the design, so the studio palette does not change them. */
-export function createHanfuRig(): StylizedRig {
+/** Builds one of the two students. Colours are part of each design, so the studio palette does not change them. */
+export function createHanfuRig(kind: HanfuKind = "ruqun"): StylizedRig {
+  const P: Pal = kind === "ruqun" ? C : M;
   const geos: BufferGeometry[] = [];
   const mats: Material[] = [];
   const texs: Texture[] = [];
@@ -451,16 +492,17 @@ export function createHanfuRig(): StylizedRig {
   const tex = (t: Texture | undefined): Texture | null => (t ? (texs.push(t), t) : null);
 
   const lit = own(withRim(new MeshLambertMaterial({ vertexColors: true }), "#fff1dc", 0.14));
-  const faceOpen = tex(paintFace(true)), faceShut = tex(paintFace(false));
-  const face = own(withRim(new MeshLambertMaterial({ map: faceOpen, color: faceOpen ? "#ffffff" : C.skin }), "#ffd9c4", 0.12));
-  const hairCap = own(withRim(new MeshLambertMaterial({ vertexColors: true, map: tex(paintHairCap()), color: "#ffffff" }), C.hairLight, 0.16));
-  const hairFlow = own(withRim(new MeshLambertMaterial({ vertexColors: true, map: tex(paintHairFlow()), color: "#ffffff" }), C.hairLight, 0.16));
+  const faceOpen = tex(paintFace(true, P, FACE[kind])), faceShut = tex(paintFace(false, P, FACE[kind]));
+  const face = own(withRim(new MeshLambertMaterial({ map: faceOpen, color: faceOpen ? "#ffffff" : P.skin }), "#ffd9c4", 0.12));
+  const hairCap = own(withRim(new MeshLambertMaterial({ vertexColors: true, map: tex(paintHairCap(P)), color: "#ffffff" }), P.hairLight, 0.16));
+  const hairFlow = own(withRim(new MeshLambertMaterial({ vertexColors: true, map: tex(paintHairFlow(P)), color: "#ffffff" }), P.hairLight, 0.16));
   // The shawl is sheer: light, and a little see-through.
   const gauze = own(withRim(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 0.78 }), "#fff6ea", 0.2));
-  const skirtMap = tex(paintSkirt());
-  const skirtMat = own(withRim(new MeshLambertMaterial({ vertexColors: true, map: skirtMap, color: skirtMap ? "#ffffff" : C.skirtTop, side: DoubleSide }), "#fff1dc", 0.14));
+  const skirtTop = kind === "ruqun" ? C.skirtTop : M.robe;
+  const skirtMap = tex(kind === "ruqun" ? paintSkirt(C.skirtTop, C.skirtHem, C.hemBand, C.hemThread) : paintSkirt(M.robe, M.robeDeep, M.robeDeep, M.gold));
+  const skirtMat = own(withRim(new MeshLambertMaterial({ vertexColors: true, map: skirtMap, color: skirtMap ? "#ffffff" : skirtTop, side: DoubleSide }), "#fff1dc", 0.14));
   // Without a DOM the hair keeps its colour through the vertex tint instead of the painted map.
-  const hairTint = (g: BufferGeometry): BufferGeometry => (hairCap.map ? g : tinted(g, C.hair));
+  const hairTint = (g: BufferGeometry): BufferGeometry => (hairCap.map ? g : tinted(g, P.hair));
 
   // Parts collected per (joint, material) and merged into one mesh each.
   const batches = new Map<Object3D, Map<Material, BufferGeometry[]>>();
@@ -494,52 +536,81 @@ export function createHanfuRig(): StylizedRig {
   root.name = "stylized-rig";
   const model = joint(root, "hanfu-model", [0, 0, 0]);
   model.rotation.y = Math.PI; // built facing +Z like its source; the site's figures face -Z
-  model.scale.setScalar(MODEL_SCALE);
+  model.scale.setScalar(MODEL_SCALE[kind]);
   const motion = joint(model, "motion", [0, 0, 0]);
   const hips = joint(motion, "Hips", [0, HIPS_Y, 0]);
   const torso = joint(hips, "Spine", [0, 0, 0]);
   const chestOut: [number, number, number] = [0, 0.12, 0];
 
-  solid(torso, loft([[0.355, 0.03, 0.03], [0.33, 0.08, 0.07], [0.285, 0.142, 0.1], [0.2, 0.158, 0.116], [0.1, 0.15, 0.115], [0, 0.138, 0.108], [-0.05, 0.138, 0.108]]), C.ru);
-  solid(torso, loft([[0.42, 0.05, 0.05], [0.3, 0.058, 0.056]], { segments: 18 }), C.skin);
+  const top = kind === "ruqun" ? C.ru : M.robe;
+  solid(torso, loft([[0.355, 0.03, 0.03], [0.33, 0.08, 0.07], [0.285, 0.142, 0.1], [0.2, 0.158, 0.116], [0.1, 0.15, 0.115], [0, 0.138, 0.108], [-0.05, 0.138, 0.108]]), top);
+  solid(torso, loft([[0.42, 0.05, 0.05], [0.3, 0.058, 0.056]], { segments: 18 }), P.skin);
 
   interface Leg { sign: number; thigh: Group; knee: Group }
   interface Arm { sign: number; arm: Group; elbow: Group; hand: Group }
   const legs: Leg[] = [], arms: Arm[] = [];
   for (const sign of [-1, 1]) {
     const thigh = joint(hips, sign > 0 ? "left-thigh" : "right-thigh", [sign * 0.078, 0, 0]);
-    solid(thigh, loft([[0.02, 0.066, 0.066], [-0.12, 0.062, 0.064], [-0.25, 0.052, 0.054]], { segments: 18 }), C.inner);
+    const legColour = kind === "ruqun" ? C.inner : M.trousers;
+    solid(thigh, loft([[0.02, 0.066, 0.066], [-0.12, 0.062, 0.064], [-0.25, 0.052, 0.054]], { segments: 18 }), legColour);
     const knee = joint(thigh, "knee", [0, -0.24, 0]);
-    solid(knee, loft([[0.0, 0.052, 0.054], [-0.1, 0.05, 0.052], [-0.2, 0.05, 0.054]], { segments: 18 }), C.inner);
-    // Cloud-toe shoes: a rounded slipper with an upturned curl at the toe.
-    orb(knee, [0, -0.214, 0.03], [0.062, 0.04, 0.1], C.sash);
-    orb(knee, [0, -0.245, 0.03], [0.066, 0.014, 0.104], C.sole);
-    ring(knee, [0, -0.2, 0.115], 0.022, 0.009, C.sash, [0, Math.PI / 2, 0]);
+    if (kind === "ruqun") {
+      solid(knee, loft([[0.0, 0.052, 0.054], [-0.1, 0.05, 0.052], [-0.2, 0.05, 0.054]], { segments: 18 }), C.inner);
+      // Cloud-toe shoes: a rounded slipper with an upturned curl at the toe.
+      orb(knee, [0, -0.214, 0.03], [0.062, 0.04, 0.1], C.sash);
+      orb(knee, [0, -0.245, 0.03], [0.066, 0.014, 0.104], C.sole);
+      ring(knee, [0, -0.2, 0.115], 0.022, 0.009, C.sash, [0, Math.PI / 2, 0]);
+    } else {
+      // Black boots to mid-shin, a squared toe and a pale sole.
+      solid(knee, loft([[-0.06, 0.058, 0.06], [-0.13, 0.056, 0.058], [-0.2, 0.057, 0.062]], { segments: 18 }), M.boots);
+      orb(knee, [0, -0.212, 0.032], [0.066, 0.044, 0.104], M.boots);
+      orb(knee, [0, -0.245, 0.032], [0.07, 0.014, 0.108], M.sole);
+      solid(knee, loft([[0.0, 0.052, 0.054], [-0.07, 0.05, 0.052]], { segments: 18 }), M.trousers);
+    }
     legs.push({ sign, thigh, knee });
 
     const arm = joint(torso, sign > 0 ? "left-shoulder" : "right-shoulder", [sign * 0.158, SHOULDER_Y, 0]);
-    orb(arm, [0, -0.006, 0], [0.066, 0.064, 0.066], C.ru);
-    solid(arm, loft([[0.01, 0.063, 0.063], [-0.08, 0.064, 0.064], [-0.17, 0.064, 0.066]], { segments: 20 }), C.ru);
+    orb(arm, [0, -0.006, 0], [0.066, 0.064, 0.066], top);
+    solid(arm, loft([[0.01, 0.063, 0.063], [-0.08, 0.064, 0.064], [-0.17, 0.064, 0.066]], { segments: 20 }), top);
     const elbow = joint(arm, "elbow", [0, -0.15, 0]);
-    // Wide hanging sleeves (guangxiu) that deepen toward the back, with a teal cuff.
-    solid(elbow, loft([[0.03, 0.064, 0.068], [-0.08, 0.08, 0.11, -0.02], [-0.17, 0.088, 0.15, -0.045], [-0.21, 0.09, 0.155, -0.05]], { segments: 24 }), C.ruDeep);
-    solid(elbow, loft([[-0.18, 0.091, 0.153, -0.046], [-0.215, 0.093, 0.158, -0.05]], { segments: 24, perSpan: 1 }), C.trim);
+    if (kind === "ruqun") {
+      // Wide hanging sleeves (guangxiu) that deepen toward the back, with a teal cuff.
+      solid(elbow, loft([[0.03, 0.064, 0.068], [-0.08, 0.08, 0.11, -0.02], [-0.17, 0.088, 0.15, -0.045], [-0.21, 0.09, 0.155, -0.05]], { segments: 24 }), C.ruDeep);
+      solid(elbow, loft([[-0.18, 0.091, 0.153, -0.046], [-0.215, 0.093, 0.158, -0.05]], { segments: 24, perSpan: 1 }), C.trim);
+    } else {
+      // Narrow sleeves gathered at a darker cuff.
+      solid(elbow, loft([[0.03, 0.062, 0.062], [-0.08, 0.06, 0.06], [-0.15, 0.054, 0.055]], { segments: 20 }), M.robe);
+      solid(elbow, loft([[-0.14, 0.057, 0.058], [-0.178, 0.055, 0.056]], { segments: 20, perSpan: 1 }), M.robeDeep);
+    }
     const hand = joint(elbow, sign > 0 ? "LeftHand" : "RightHand", [0, -0.195, 0]);
-    orb(hand, [0, -0.012, 0.003], [0.042, 0.048, 0.038], C.skin);
-    orb(hand, [-sign * 0.03, 0.004, 0.022], [0.016, 0.026, 0.016], C.skin, [0, 0, -sign * 0.5]);
+    orb(hand, [0, -0.012, 0.003], [0.042, 0.048, 0.038], P.skin);
+    orb(hand, [-sign * 0.03, 0.004, 0.022], [0.016, 0.026, 0.016], P.skin, [0, 0, -sign * 0.5]);
     if (sign < 0) joint(hand, "RightHandIndex1", [0, -0.06, 0]);
-    // Pibo: the gauze shawl drops from the elbow in a long, softly waving tail beside the sleeve.
-    add(elbow, tinted(ribbon([[sign * 0.075, 0.03, 0.04], [sign * 0.1, -0.1, 0.03], [sign * 0.088, -0.22, 0.01], [sign * 0.108, -0.34, -0.01], [sign * 0.096, -0.47, -0.025]], { width: 0.03, thick: 0.003, outFrom: [sign * 0.1, -0.2, -1], rootWidth: 0.7, rootShade: 0.92, tipStart: 0.9, tipPower: 0.7, steps: 24 }), C.shawl), gauze);
+    if (kind === "scholar" && sign > 0) {
+      // A closed folding fan held upright in the left hand: bamboo guards, paper between, a short tassel.
+      const fan = joint(hand, "fan", [0, -0.012, 0.03]);
+      fan.rotation.set(0.9, 0, 0.15);
+      solid(fan, loft([[0.11, 0.007, 0.012], [-0.06, 0.013, 0.018], [-0.075, 0.011, 0.014]], { segments: 12 }), M.fan);
+      for (const z of [-0.016, 0.016]) orb(fan, [0, 0.02, z], [0.01, 0.095, 0.004], M.fanRib);
+      orb(fan, [0, -0.07, 0], [0.008, 0.008, 0.008], M.gold);
+      strap(fan, [[0, -0.075, 0], [0.004, -0.1, 0.004], [0.006, -0.13, 0.006]], 0.004, 0.003, M.robeDeep, [0, -0.1, -1]);
+    }
+    if (kind === "ruqun") {
+      // Pibo: the gauze shawl drops from the elbow in a long, softly waving tail beside the sleeve.
+      add(elbow, tinted(ribbon([[sign * 0.075, 0.03, 0.04], [sign * 0.1, -0.1, 0.03], [sign * 0.088, -0.22, 0.01], [sign * 0.108, -0.34, -0.01], [sign * 0.096, -0.47, -0.025]], { width: 0.03, thick: 0.003, outFrom: [sign * 0.1, -0.2, -1], rootWidth: 0.7, rootShade: 0.92, tipStart: 0.9, tipPower: 0.7, steps: 24 }), C.shawl), gauze);
+    }
     arms.push({ sign, arm, elbow, hand });
   }
 
   // ---- Garments --------------------------------------------------------------------------------
+  const skirt = joint(hips, "skirt", [0, 0.03, 0]);
+  if (kind === "ruqun") {
   // Chest-high skirt (qixiong ruqun): the bodice rises to just under the arms, then falls as one bell.
   const bodice = loft([[0.236, 0.15, 0.112], [0.16, 0.163, 0.124], [0.06, 0.156, 0.12], [-0.03, 0.15, 0.116]], { segments: 48 });
   const uv = bodice.getAttribute("uv");
   for (let i = 0; i < uv.count; i++) uv.setY(i, 0.02); // the waist colour of the skirt, all over
   add(torso, bodice, skirtMat);
-  const skirt = joint(hips, "skirt", [0, 0.03, 0]);
+  const HEM = 0.46;
   add(skirt, loft([[0, 0.152, 0.118], [-HEM * 0.3, 0.182, 0.146], [-HEM * 0.68, 0.224, 0.18], [-HEM, 0.262, 0.21]], { segments: 96, pleats: 0.07, pleatCount: 14 }), skirtMat);
 
   // Cross collar over a white inner layer, the right side over the left.
@@ -559,6 +630,27 @@ export function createHanfuRig(): StylizedRig {
   orb(torso, [0.066, 0.004, 0.176], [0.016, 0.02, 0.008], C.jade);
   // The shawl crosses behind the back from shoulder to shoulder.
   add(torso, tinted(ribbon([[0.17, 0.3, 0.0], [0.12, 0.24, -0.11], [0, 0.2, -0.14], [-0.12, 0.24, -0.11], [-0.17, 0.3, 0.0]], { width: 0.034, thick: 0.004, outFrom: [0, 0.2, 0], taper: false, rootShade: 1 }), C.shawl), gauze);
+  } else {
+    // Round-collar robe (yuanlingpao): one piece from the shoulders to the boots, a slit at each side.
+    const HEM = 0.43;
+    add(skirt, loft([[0, 0.15, 0.116], [-HEM * 0.35, 0.17, 0.136], [-HEM * 0.72, 0.19, 0.155], [-HEM, 0.205, 0.168]], { segments: 96, pleats: 0.035, pleatCount: 9 }), skirtMat);
+    // Round collar, closed with a button on the right shoulder; a white under-collar shows at the throat.
+    solid(torso, loft([[0.345, 0.07, 0.066], [0.325, 0.082, 0.078], [0.305, 0.08, 0.076]], { segments: 36, perSpan: 2 }), M.robeDeep);
+    solid(torso, loft([[0.352, 0.058, 0.055], [0.338, 0.064, 0.06]], { segments: 30, perSpan: 1 }), M.inner);
+    strap(torso, [[-0.058, 0.33, 0.06], [-0.094, 0.29, 0.088], [-0.118, 0.23, 0.1]], 0.008, 0.004, M.robeDeep, chestOut);
+    orb(torso, [-0.07, 0.326, 0.068], [0.009, 0.009, 0.007], M.gold);
+    // Diexie belt: black leather set with gold plaques, two thongs hanging a small pouch at the right hip.
+    const beltRing = (top: number, bottom: number, tint: string, r: number): void =>
+      solid(hips, loft([[top, 0.148 + r, 0.118 + r], [(top + bottom) / 2, 0.15 + r, 0.12 + r], [bottom, 0.148 + r, 0.118 + r]], { segments: 48, perSpan: 2 }), tint);
+    beltRing(0.05, 0.016, M.belt, 0.008);
+    for (let k = -3; k <= 3; k++) {
+      const a = k * 0.42;
+      orb(hips, [Math.sin(a) * 0.162, 0.033, Math.cos(a) * 0.131], [0.011, 0.012, 0.004], M.gold, [0, a, 0]);
+    }
+    orb(hips, [0, 0.033, 0.134], [0.022, 0.016, 0.008], M.gold);
+    for (const x of [-0.11, -0.135]) strap(hips, [[x, 0.02, 0.09], [x - 0.004, -0.04, 0.104], [x - 0.006, -0.09, 0.112]], 0.004, 0.002, M.belt, [0, 0, 0]);
+    solid(hips, placed(loft([[0.0, 0.018, 0.01], [-0.03, 0.03, 0.016], [-0.06, 0.028, 0.015], [-0.07, 0.012, 0.006]], { segments: 14 }), [-0.128, -0.085, 0.118], [1, 1, 1]), M.belt);
+  }
 
   // ---- Head and painted face -------------------------------------------------------------------
   const head = joint(torso, "Head", [0, NECK_Y, 0]);
@@ -581,8 +673,8 @@ export function createHanfuRig(): StylizedRig {
   }
   add(head, faceGeo, face);
   for (const sign of [-1, 1]) {
-    orb(head, [sign * RX * 0.985, 0.215, -0.01], [0.022, 0.037, 0.024], C.skin);
-    orb(head, [sign * RX * 1.0, 0.17, 0.0], [0.007, 0.007, 0.007], C.jade); // stud earrings
+    orb(head, [sign * RX * 0.985, 0.215, -0.01], [0.022, 0.037, 0.024], P.skin);
+    if (kind === "ruqun") orb(head, [sign * RX * 1.0, 0.17, 0.0], [0.007, 0.007, 0.007], C.jade); // stud earrings
   }
 
   const skull = (a: number, y: number, off = 0.02): [number, number, number] => {
@@ -618,6 +710,8 @@ export function createHanfuRig(): StylizedRig {
   add(head, hairTint(cap), hairCap);
 
   const lock = (parent: Object3D, points: [number, number, number][], opts: RibbonOpts, m: Material = hairCap): void => add(parent, hairTint(ribbon(points, opts)), m);
+  const sway: Group[] = [];
+  if (kind === "ruqun") {
   // Centre-parted fringe that sweeps aside, leaving the brow and the huadian clear.
   const fringeLock = (a0: number, a1: number, tipY: number, width: number): void =>
     lock(head, [skull(a0 * 0.4, HEAD_HEIGHT - 0.012, 0.03), skull(lerp(a0, a1, 0.3), 0.47, 0.032), skull(lerp(a0, a1, 0.72), 0.385, 0.031), skull(a1, tipY, 0.022)], { width, thick: 0.013 });
@@ -629,7 +723,6 @@ export function createHanfuRig(): StylizedRig {
   }
 
   // Long hair down the back, on a swaying joint.
-  const sway: Group[] = [];
   const tail = joint(head, "long-hair", [0, 0.3, -0.17]);
   sway.push(tail);
   for (let k = 0; k < 8; k++) {
@@ -663,6 +756,28 @@ export function createHanfuRig(): StylizedRig {
   for (const [k, x] of [-0.012, 0, 0.012].entries()) {
     strap(beads, [[x, 0, 0], [x, -0.04, 0], [x, -0.075 - k * 0.012, 0]], 0.0016, 0.0016, C.gold, [x, -0.04, -1]);
     orb(beads, [x, -0.08 - k * 0.012, 0], [0.008, 0.009, 0.008], k === 1 ? C.jade : C.gold);
+  }
+  } else {
+    // Short side-swept fringe and sideburns below the futou.
+    const fringeLock = (a0: number, a1: number, tipY: number, width: number): void =>
+      lock(head, [skull(a0, 0.43, 0.034), skull(lerp(a0, a1, 0.5), 0.4, 0.033), skull(a1, tipY, 0.024)], { width, thick: 0.012 });
+    fringeLock(-0.5, -0.2, 0.33, 0.05);
+    fringeLock(-0.2, 0.18, 0.32, 0.054);
+    fringeLock(0.1, 0.46, 0.335, 0.05);
+    fringeLock(0.4, 0.72, 0.31, 0.046);
+    for (const s of [-1, 1]) lock(head, [skull(s * 0.85, 0.43, 0.03), skull(s * 1.0, 0.3, 0.03), skull(s * 1.05, 0.16, 0.022)], { width: 0.03, thick: 0.01 });
+    // Futou: a black cloth cap over a raised knot, tipped back a little, with two soft tails behind.
+    const futou = joint(head, "futou", [0, 0, -0.01]);
+    futou.rotation.x = -0.12;
+    solid(futou, loft([[0.6, 0.012, 0.012], [0.585, 0.13, 0.12], [0.535, 0.245, 0.222], [0.47, 0.3, 0.268], [0.405, 0.312, 0.28]], { segments: 48 }), M.futou);
+    solid(futou, loft([[0.43, 0.313, 0.282], [0.405, 0.314, 0.283]], { segments: 48, perSpan: 1 }), "#2c282f");
+    orb(futou, [0, 0.64, -0.08], [0.1, 0.12, 0.1], M.futou);
+    orb(futou, [0, 0.555, -0.205], [0.06, 0.035, 0.03], M.futou);
+    const tails = joint(futou, "futou-tails", [0, 0.56, -0.24]);
+    sway.push(tails);
+    for (const s of [-1, 1]) {
+      solid(tails, ribbon([[s * 0.02, 0, 0], [s * 0.06, -0.06, -0.04], [s * 0.09, -0.2, -0.06], [s * 0.1, -0.38, -0.05], [s * 0.1, -0.52, -0.02]], { width: 0.034, thick: 0.005, outFrom: [s * 0.04, -0.1, 1], rootWidth: 1, rootShade: 0.9, tipStart: 0.85, tipPower: 0.8 }), M.futou);
+    }
   }
 
   // ---- Merge: one mesh per joint and material ----------------------------------------------------

@@ -780,7 +780,8 @@ function buildVoxelCraft(b: RigBuilder, look: Appearance, c: PaletteSet): RigJoi
 
 /** Instantiates a procedural stylized character rig ("bot", "chibi", or "voxel"). */
 export function createStylizedRig(look: Appearance): StylizedRig {
-  if (look.bodyId === "hanfu") return createHanfuRig();
+  if (look.bodyId === "hanfu") return createHanfuRig("ruqun");
+  if (look.bodyId === "scholar") return createHanfuRig("scholar");
   const b = new RigBuilder();
   const colours = resolveColours(look);
   const bodyId = look.bodyId === "chibi" || look.bodyId === "voxel" ? look.bodyId : "bot";
