@@ -194,8 +194,8 @@ export class Figure {
   private vrmBlot?: Mesh;
   private loadedVrmKey?: string;
   private loadingVrmKey?: string;
-  private loadedBodyId?: "student" | "tripo";
-  private loadingBodyKind?: "student" | "tripo";
+  private loadedBodyId?: "student";
+  private loadingBodyKind?: "student";
   private loadSeq = 0;
   private build?: typeof import("./figureBuild.ts");
   /** What it wears, from figureBuild.ts. */
@@ -237,7 +237,7 @@ export class Figure {
       return;
     }
 
-    const wantKind: "student" | "tripo" = bodyId === "tripo" ? "tripo" : "student";
+    const wantKind = "student" as const;
     if (this.asset && this.body && this.build && this.loadedBodyId === wantKind) {
       this.teardownVrm();
       this.teardownStylized();
@@ -413,7 +413,7 @@ export class Figure {
     this.changed = true;
   }
 
-  /** Opens or closes the umbrella (disabled for the simplified Tripo walker). */
+  /** The umbrella stays furled: no figure opens it. */
   setUmbrella(_open: boolean): void {
     this.umbrellaOpen = false;
     this.umbrella.visible = false;
@@ -1267,11 +1267,11 @@ uniform vec4 uTrailCol[${n * 2}];
     this.mountRig(rig, "stylizedBlot", "StylizedRig");
   }
 
-  private async loadGlbBody(kind: "student" | "tripo"): Promise<void> {
+  private async loadGlbBody(kind: "student"): Promise<void> {
     const seq = ++this.loadSeq;
     this.loadingBodyKind = kind;
     const build = await import("./figureBuild.ts");
-    const m = await (kind === "tripo" ? build.loadTripoBody() : build.loadBody());
+    const m = await build.loadBody();
     if (this.disposed || seq !== this.loadSeq) return;
     this.loadingBodyKind = undefined;
     this.teardownStylized();

@@ -66,19 +66,19 @@ export const DEFAULT_VRM_ID: VrmId = "vrm-2";
 export const LOCAL_VRM_URI = "idb://custom-avatar" as const;
 
 /** The round-headed students drawn from code (src/scene/chibiStudents.ts): fixed designs, each its own body. */
-export const DRAWN_BODY_IDS = ["hanfu", "scholar", "hoodie", "varsity", "gown", "track", "overalls", "raincoat"] as const;
+export const DRAWN_BODY_IDS = ["hanfu", "scholar", "hoodie", "varsity", "gown", "track", "overalls", "raincoat", "labcoat"] as const;
 export type DrawnBodyId = (typeof DRAWN_BODY_IDS)[number];
 export const isDrawnBody = (bodyId: string): bodyId is DrawnBodyId => (DRAWN_BODY_IDS as readonly string[]).includes(bodyId);
 
-/** Body styles kept by Appearance Studio: the site's own Tripo walker, the drawn students, and a custom VRM/GLB (or a bundled CC0 VRM an agent asks for). */
-export const STUDIO_BODY_IDS = ["vrm", "tripo", ...DRAWN_BODY_IDS] as const;
+/** Body styles kept by Appearance Studio: the drawn students, and a custom VRM/GLB (or a bundled CC0 VRM an agent asks for). */
+export const STUDIO_BODY_IDS = ["vrm", ...DRAWN_BODY_IDS] as const;
 export type StudioBodyId = (typeof STUDIO_BODY_IDS)[number];
 
 /** The three light accessory colours: lilac, mint and orange. */
 export const STUDIO_ACCENT_INDICES = [13, 14, 15] as const;
 
 export const catalogue = {
-  bodyId: ["vrm", "student", "feminine", "tripo", "bot", "chibi", "voxel", "hanfu", "scholar", "hoodie", "varsity", "gown", "track", "overalls", "raincoat"],
+  bodyId: ["vrm", "student", "feminine", "bot", "chibi", "voxel", "hanfu", "scholar", "hoodie", "varsity", "gown", "track", "overalls", "raincoat", "labcoat"],
   hairId: ["sweep", "crop", "bob", "ponytail", "longwave", "buns", "curls"],
   topId: ["crew", "jacket", "cardigan"],
   bottomId: ["trousers", "skirt", "shorts"],
@@ -166,10 +166,8 @@ export interface CharacterPreset {
   appearance: Appearance;
 }
 
-/** Studio characters: the site's own walker, then the drawn students. Each is one fixed figure. */
+/** Studio characters: the round-headed students drawn from code, each one fixed figure; the first is the look a new visitor starts with. */
 export const CHARACTER_PRESETS: readonly CharacterPreset[] = [
-  // The site's own walker (models/walker-tripo.glb), and the look a new visitor starts with.
-  { id: "campusWalker", appearance: { ...defaultAppearance, bodyId: "tripo", backId: "", entityKind: "person" } },
   ...(
     [
       // [id, body, the palette its card is drawn in, its light accessory accent]
@@ -181,6 +179,7 @@ export const CHARACTER_PRESETS: readonly CharacterPreset[] = [
       ["trackBoy", "track", 14, 14],
       ["overallsGirl", "overalls", 2, 13],
       ["raincoatBoy", "raincoat", 15, 14],
+      ["labCoatBoy", "labcoat", 0, 14],
     ] as const
   ).map(([id, bodyId, clothes, accent]): CharacterPreset => ({
     id,
@@ -300,11 +299,11 @@ export function parseAppearance(input: unknown): Appearance {
   return out;
 }
 
-/** Upgrades retired body styles to the site's own walker and strips retired Studio hand props. */
+/** Upgrades retired body styles to the first studio character and strips retired Studio hand props. */
 export function normalizeStudioAppearance(a: Appearance): Appearance {
   const { handPropId: _retiredProp, ...rest } = a;
   if (rest.entityKind !== "org" && !(STUDIO_BODY_IDS as readonly string[]).includes(rest.bodyId)) {
-    return { ...rest, bodyId: "tripo", backId: "" };
+    return { ...rest, bodyId: DRAWN_BODY_IDS[0], backId: "" };
   }
   return rest;
 }
@@ -352,7 +351,7 @@ export function randomPersonAppearance(seed = Math.floor(Math.random() * 1_000_0
 
   const out: Appearance = {
     version: 1,
-    bodyId: pick(["tripo", ...DRAWN_BODY_IDS] as const),
+    bodyId: pick(DRAWN_BODY_IDS),
     hairId: pick(catalogue.hairId),
     topId: pick(catalogue.topId),
     bottomId: pick(catalogue.bottomId),

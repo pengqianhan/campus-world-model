@@ -1135,14 +1135,12 @@
     },
     "groups": {
       "presets": "Quick characters",
-      "presetsHint": "This site’s own walker and eight round-headed students drawn from code",
+      "presetsHint": "Nine round-headed students drawn from code",
       "gear": "Accessories",
       "boothDesign": "Booth look",
       "profile": "Profile card"
     },
     "presets": {
-      "campusWalker": "Campus Walker",
-      "campusWalkerTag": "Original · This site’s own",
       "hanfuGirl": "Hanfu Girl",
       "hanfuGirlTag": "Original · Ancient costume",
       "scholarBoy": "Scholar Boy",
@@ -1158,7 +1156,9 @@
       "overallsGirl": "Overalls Girl",
       "overallsGirlTag": "Original · Dungarees",
       "raincoatBoy": "Raincoat Boy",
-      "raincoatBoyTag": "Original · Rainy day"
+      "raincoatBoyTag": "Original · Rainy day",
+      "labCoatBoy": "Lab Coat Boy",
+      "labCoatBoyTag": "Original · Science lab"
     },
     "fields": {
       "hatId": "Hat",
@@ -1183,7 +1183,6 @@
       "vrm": "Open Avatar / VRM",
       "student": "Classic Male",
       "feminine": "Slim Female",
-      "tripo": "Tripo Explorer",
       "bot": "Cyber Bot",
       "chibi": "Cute Chibi",
       "voxel": "Voxel Craft",

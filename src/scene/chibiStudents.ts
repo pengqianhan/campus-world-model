@@ -1,7 +1,7 @@
-// Eight round-headed chibi students drawn from code alone, facing -Z with feet at y = 0:
+// Nine round-headed chibi students drawn from code alone, facing -Z with feet at y = 0:
 // in ancient costume, "ruqun" (Hanfu Girl) and "scholar" (Scholar Boy); in modern clothes, "hoodie"
 // (Hoodie Girl), "varsity" (Varsity Boy), "gown" (Graduate Girl), "track" (Track Boy), "overalls"
-// (Overalls Girl) and "raincoat" (Raincoat Boy). They share one skeleton, face painter and gait;
+// (Overalls Girl), "raincoat" (Raincoat Boy) and "labcoat" (Lab Coat Boy). They share one skeleton, face painter and gait;
 // clothes, hair and what they carry differ.
 // The build follows the maintainer's own procedural characters (open-sky-mirage-world, MIT): smooth lofted
 // garments, flat ribbon locks, a face painted onto the head. Their WebGPU node materials become WebGL
@@ -38,10 +38,10 @@ const TAU = Math.PI * 2;
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
-export type StudentKind = "ruqun" | "scholar" | "hoodie" | "varsity" | "gown" | "track" | "overalls" | "raincoat";
+export type StudentKind = "ruqun" | "scholar" | "hoodie" | "varsity" | "gown" | "track" | "overalls" | "raincoat" | "labcoat";
 
 // Three heads tall, in character units; the model scale brings the crown to about 1.5 m (about 1.65 m to the top of the futou).
-const MODEL_SCALE: Record<StudentKind, number> = { ruqun: 1.07, scholar: 1.05, hoodie: 1.07, varsity: 1.08, gown: 1.05, track: 1.08, overalls: 1.04, raincoat: 1.06 };
+const MODEL_SCALE: Record<StudentKind, number> = { ruqun: 1.07, scholar: 1.05, hoodie: 1.07, varsity: 1.08, gown: 1.05, track: 1.08, overalls: 1.04, raincoat: 1.06, labcoat: 1.07 };
 const HIPS_Y = 0.5, NECK_Y = 0.365, HEAD_HEIGHT = 0.54, HEAD_MID = HEAD_HEIGHT / 2, HEAD_SCALE = 0.9;
 const SHOULDER_Y = 0.27;
 const THIGH = 0.24, SHIN = 0.26, TOE = 0.136, HEEL = 0.076;
@@ -188,8 +188,26 @@ const R = {
   hairLight: "#a5806a",
 };
 
+// The Lab Coat Boy: an open white lab coat over a blue shirt and navy tie, a pen in the pocket, a flask.
+const LC = {
+  skin: "#f3cdb0",
+  coat: "#f4f5f1",
+  coatDeep: "#d5dad6",
+  shirt: "#9cc2e4",
+  tie: "#2f4a6b",
+  pants: "#4a4f5a",
+  shoes: "#6b4a33",
+  sole: "#3a2a1e",
+  pen: "#3d7dd8",
+  glass: "#a9d6e0",
+  liquid: "#4fcf8f",
+  hair: "#2e2420",
+  hairDeep: "#17110e",
+  hairLight: "#80695c",
+};
+
 interface Pal { skin: string; hair: string; hairDeep: string; hairLight: string }
-const PALS: Record<StudentKind, Pal> = { ruqun: C, scholar: M, hoodie: H, varsity: V, gown: G, track: T, overalls: O, raincoat: R };
+const PALS: Record<StudentKind, Pal> = { ruqun: C, scholar: M, hoodie: H, varsity: V, gown: G, track: T, overalls: O, raincoat: R, labcoat: LC };
 
 /** What tells the two faces apart. */
 interface FaceLook {
@@ -210,6 +228,7 @@ const FACE: Record<StudentKind, FaceLook> = {
   gown: { blush: 0.38, eyeRy: 0.064, iris: ["#22263a", "#3f4a6e", "#9fb4d8"], browWidth: 0.0088, browArch: 0.012, browY: 0.3, flick: 0.85, huadian: false },
   track: { blush: 0.22, eyeRy: 0.058, iris: ["#1d1712", "#3a2a1e", "#b08550"], browWidth: 0.0135, browArch: 0.003, browY: 0.288, flick: 0.3, huadian: false },
   overalls: { blush: 0.52, eyeRy: 0.068, iris: ["#25301f", "#4a5a32", "#b5c27a"], browWidth: 0.0085, browArch: 0.013, browY: 0.304, flick: 0.95, huadian: false },
+  labcoat: { blush: 0.2, eyeRy: 0.06, iris: ["#1c2230", "#34405a", "#8ea6c8"], browWidth: 0.012, browArch: 0.005, browY: 0.292, flick: 0.4, huadian: false },
   raincoat: { blush: 0.3, eyeRy: 0.062, iris: ["#2a1d15", "#55392a", "#c8925e"], browWidth: 0.011, browArch: 0.008, browY: 0.296, flick: 0.4, huadian: false },
 };
 
@@ -674,8 +693,8 @@ export function createStudentRig(kind: StudentKind): StylizedRig {
   const chestOut: [number, number, number] = [0, 0.12, 0];
 
   // The torso under everything, and the upper sleeves.
-  const top = { ruqun: C.ru, scholar: M.robe, hoodie: H.hoodie, varsity: V.tee, gown: G.gown, track: T.jacket, overalls: O.teeA, raincoat: R.coat }[kind];
-  const upperSleeve = kind === "varsity" ? V.sleeve : top;
+  const top = { ruqun: C.ru, scholar: M.robe, hoodie: H.hoodie, varsity: V.tee, gown: G.gown, track: T.jacket, overalls: O.teeA, raincoat: R.coat, labcoat: LC.shirt }[kind];
+  const upperSleeve = kind === "varsity" ? V.sleeve : kind === "labcoat" ? LC.coat : top;
   // Painted parts take their colour from their own map, so they go in white.
   const cloth = (parent: Object3D, g: BufferGeometry, tint: string): void =>
     kind === "overalls" && tint === O.teeA ? add(parent, g, stripes) : solid(parent, g, tint);
@@ -733,6 +752,12 @@ export function createStudentRig(kind: StudentKind): StylizedRig {
       orb(knee, [0, -0.212, 0.03], [0.062, 0.042, 0.1], O.shoe);
       orb(knee, [0, -0.245, 0.03], [0.066, 0.015, 0.104], O.sole);
       orb(knee, [0, -0.222, 0.1], [0.04, 0.022, 0.025], O.sole);
+    } else if (kind === "labcoat") {
+      // Charcoal trousers and brown leather shoes.
+      solid(thigh, loft([[0.02, 0.066, 0.066], [-0.12, 0.062, 0.064], [-0.25, 0.055, 0.057]], { segments: 18 }), LC.pants);
+      solid(knee, loft([[0.0, 0.055, 0.057], [-0.1, 0.051, 0.053], [-0.19, 0.05, 0.052]], { segments: 18 }), LC.pants);
+      orb(knee, [0, -0.212, 0.03], [0.06, 0.042, 0.102], LC.shoes);
+      orb(knee, [0, -0.245, 0.03], [0.064, 0.013, 0.106], LC.sole);
     } else if (kind === "raincoat") {
       // Grey trousers tucked into tall navy rain boots.
       solid(thigh, loft([[0.02, 0.066, 0.066], [-0.12, 0.062, 0.064], [-0.25, 0.056, 0.058]], { segments: 18 }), R.pants);
@@ -783,6 +808,9 @@ export function createStudentRig(kind: StudentKind): StylizedRig {
       solid(elbow, loft([[-0.13, 0.05, 0.052], [-0.175, 0.048, 0.05]], { segments: 20, perSpan: 1 }), T.jacketDeep);
     } else if (kind === "overalls") {
       solid(elbow, loft([[0.03, 0.047, 0.047], [-0.08, 0.044, 0.044], [-0.16, 0.04, 0.04]], { segments: 18 }), O.skin);
+    } else if (kind === "labcoat") {
+      solid(elbow, loft([[0.03, 0.064, 0.064], [-0.08, 0.064, 0.066], [-0.15, 0.063, 0.065]], { segments: 20 }), LC.coat);
+      solid(elbow, loft([[-0.145, 0.052, 0.054], [-0.17, 0.05, 0.052]], { segments: 20, perSpan: 1 }), LC.shirt);
     } else if (kind === "raincoat") {
       solid(elbow, loft([[0.03, 0.066, 0.066], [-0.08, 0.066, 0.068], [-0.15, 0.064, 0.066]], { segments: 20 }), R.coat);
       solid(elbow, loft([[-0.14, 0.06, 0.062], [-0.17, 0.059, 0.061]], { segments: 20, perSpan: 1 }), R.coatDeep);
@@ -815,6 +843,14 @@ export function createStudentRig(kind: StudentKind): StylizedRig {
       scroll.rotation.set(1.2, 0, 0.2);
       solid(scroll, loft([[0.1, 0.017, 0.017], [-0.1, 0.017, 0.017]], { segments: 14, perSpan: 1 }), G.scroll);
       solid(scroll, loft([[0.012, 0.0185, 0.0185], [-0.012, 0.0185, 0.0185]], { segments: 14, perSpan: 1 }), G.ribbon);
+    }
+    if (kind === "labcoat" && sign > 0) {
+      // A conical flask with green liquid, held by the neck.
+      const flask = joint(hand, "flask", [0, -0.03, 0.04]);
+      flask.scale.setScalar(1.3);
+      solid(flask, loft([[0.035, 0.012, 0.012], [-0.01, 0.013, 0.013], [-0.05, 0.034, 0.034], [-0.085, 0.048, 0.048], [-0.095, 0.046, 0.046]], { segments: 18 }), LC.glass);
+      solid(flask, loft([[-0.058, 0.04, 0.04], [-0.085, 0.049, 0.049], [-0.096, 0.047, 0.047]], { segments: 18 }), LC.liquid);
+      solid(flask, loft([[0.045, 0.014, 0.014], [0.032, 0.014, 0.014]], { segments: 14, perSpan: 1 }), LC.coatDeep);
     }
     if (kind === "raincoat" && sign > 0) {
       // A furled umbrella held like a walking stick: crook handle, shaft, the canopy strapped tight to a point.
@@ -903,6 +939,18 @@ export function createStudentRig(kind: StudentKind): StylizedRig {
       orb(torso, [sgn * 0.075, 0.205, 0.128], [0.011, 0.011, 0.006], O.button);
     }
     solid(skirt, loft([[0.0, 0.15, 0.118], [-0.06, 0.16, 0.128], [-0.1, 0.164, 0.13]], { segments: 48 }), O.denim);
+  } else if (kind === "labcoat") {
+    // An open lab coat over a shirt and tie: lapels, a chest pocket with a pen, tails to above the knee.
+    solid(torso, loft([[0.335, 0.088, 0.078], [0.285, 0.152, 0.11], [0.2, 0.168, 0.126], [0.1, 0.16, 0.125], [0.0, 0.148, 0.118], [-0.03, 0.148, 0.118]], { segments: 48, start: 0.36, arc: TAU - 0.72 }), LC.coat);
+    for (const sgn of [-1, 1]) strap(torso, [[sgn * 0.06, 0.34, 0.05], [sgn * 0.055, 0.27, 0.115], [sgn * 0.048, 0.18, 0.13], [sgn * 0.045, 0.08, 0.128]], 0.03, 0.006, LC.coatDeep, chestOut);
+    for (const sgn of [-1, 1]) strap(torso, [[sgn * 0.045, 0.345, 0.03], [sgn * 0.022, 0.32, 0.1], [sgn * 0.004, 0.3, 0.112]], 0.018, 0.004, LC.shirt, chestOut);
+    strap(torso, [[0, 0.3, 0.114], [0, 0.24, 0.124], [0, 0.16, 0.124], [0, 0.11, 0.12]], 0.022, 0.005, LC.tie, chestOut);
+    orb(torso, [0, 0.302, 0.114], [0.014, 0.011, 0.008], LC.tie);
+    orb(torso, [-0.095, 0.21, 0.13], [0.032, 0.028, 0.006], LC.coatDeep);
+    strap(torso, [[-0.105, 0.25, 0.134], [-0.105, 0.21, 0.136]], 0.006, 0.006, LC.pen, chestOut);
+    add(skirt, tinted(loft([[0, 0.158, 0.124], [-0.12, 0.178, 0.146], [-0.25, 0.194, 0.162]], { segments: 72, start: 0.36, arc: TAU - 0.72 }), LC.coat));
+    solid(skirt, loft([[0, 0.148, 0.118], [-0.03, 0.15, 0.12]], { segments: 30, start: -0.36, arc: 0.72 }), LC.shirt);
+    for (const sgn of [-1, 1]) solid(skirt, loft([[-0.06, 0.183, 0.152], [-0.12, 0.185, 0.155]], { segments: 10, start: sgn * 1.15 - 0.28, arc: 0.56 }), LC.coatDeep);
   } else if (kind === "raincoat") {
     // Raincoat to mid-thigh: a placket of wooden toggles, the hood down behind the neck, a flared skirt.
     add(skirt, tinted(loft([[0, 0.156, 0.122], [-0.12, 0.182, 0.148], [-0.2, 0.198, 0.162]], { segments: 72, pleats: 0.03, pleatCount: 8 }), R.coat));
@@ -1116,6 +1164,16 @@ export function createStudentRig(kind: StudentKind): StylizedRig {
       orb(head, [s * 0.17, 0.56, -0.04], [0.085, 0.08, 0.085], O.hair);
       ring(head, [s * 0.15, 0.5, -0.04], 0.06, 0.012, O.teeB, [Math.PI / 2, 0, s * 0.5]);
     }
+  } else if (kind === "labcoat") {
+    // A neat side parting: the fringe swept to one side, short at the back and sides.
+    for (const [a0, a1, tip] of [[0.5, 0.05, 0.42], [0.42, -0.25, 0.39], [0.32, -0.55, 0.36], [0.2, -0.85, 0.32], [0.62, 0.85, 0.36]] as const) {
+      lock(head, [skull(a0 * 0.5, HEAD_HEIGHT - 0.015, 0.03), skull(lerp(a0, a1, 0.4), 0.48, 0.034), skull(lerp(a0, a1, 0.8), 0.43, 0.031), skull(a1, tip, 0.022)], { width: 0.07, thick: 0.016 });
+    }
+    for (const s of [-1, 1]) lock(head, [skull(s * 0.95, 0.4, 0.03), skull(s * 1.05, 0.3, 0.03), skull(s * 1.08, 0.2, 0.022)], { width: 0.03, thick: 0.011 });
+    for (let k = 0; k < 9; k++) {
+      const a = Math.PI + ((k / 8) * 2 - 1) * 1.5;
+      lock(head, [skull(a, 0.42, 0.03), skull(a, 0.26, 0.033), skull(a, 0.14, 0.022)], { width: 0.062, thick: 0.015 });
+    }
   } else if (kind === "raincoat") {
     // Soft curls: little clusters over the brow, the crown and down to the nape.
     const curl = (a: number, y: number, r: number): void => {
@@ -1266,7 +1324,7 @@ export function createStudentRig(kind: StudentKind): StylizedRig {
     }
 
     // A bell skirt or robe gives the striding knees room and sways a little; a jacket or hoodie hem only sways.
-    const bell = kind === "ruqun" || kind === "scholar" || kind === "gown" || kind === "raincoat";
+    const bell = kind === "ruqun" || kind === "scholar" || kind === "gown" || kind === "raincoat" || kind === "labcoat";
     const sz = !bell ? 1 : onScooter ? 1.2 : lerp(1, lerp(1.36, 1.5, runK), m);
     skirt.scale.set(bell && onScooter ? 1.15 : 1, bell && onScooter ? 0.8 : 1, sz);
     skirt.rotation.set(runK * m * 0.04 + (m > 0.02 ? Math.sin(phase * 2) * 0.018 : Math.sin(t * 1.7) * 0.006), 0, -m * Math.sin(phase) * 0.03);

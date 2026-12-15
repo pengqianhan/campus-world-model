@@ -16,7 +16,6 @@ export interface BodyAsset {
   parts: Map<string, BufferGeometry>;
 }
 let body: Promise<BodyAsset> | undefined;
-let tripoBody: Promise<BodyAsset> | undefined;
 export function loadBody(): Promise<BodyAsset> {
   body ??= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/student.glb`).then(gltf => {
     const parts = new Map<string, BufferGeometry>();
@@ -37,27 +36,6 @@ export function loadBody(): Promise<BodyAsset> {
   return body;
 }
 
-export function loadTripoBody(): Promise<BodyAsset> {
-  tripoBody ??= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/walker-tripo.glb`).then(gltf => {
-    const parts = new Map<string, BufferGeometry>();
-    let first: SkinnedMesh | undefined;
-    gltf.scene.traverse(node => {
-      if (node instanceof SkinnedMesh) {
-        if (!first) {
-          first = node;
-          parts.set("body", node.geometry);
-        } else {
-          node.removeFromParent();
-        }
-      }
-    });
-    if (!first) throw new Error("walker-tripo.glb has no SkinnedMesh");
-    const atlas = (first.material as MeshLambertMaterial).map!;
-    return { scene: gltf.scene, atlas, clips: gltf.animations, parts };
-  }).catch(error => { tripoBody = undefined; throw error; });
-  return tripoBody;
-}
-
 const outfits = new Map<string, BufferGeometry>();
 const materials = new Map<string, MeshLambertMaterial>();
 export interface RoleGear { cap?: boolean; hiVisVest?: boolean; clipboard?: boolean }
@@ -72,18 +50,6 @@ export function paletteAt(idx: number | undefined, fallback: number): HumanPalet
 }
 
 export function applyAppearance(asset: BodyAsset, mesh: SkinnedMesh, look: Appearance, gear?: RoleGear) {
-  if (!asset.parts.has("face")) {
-    const unified = asset.parts.get("body");
-    if (unified) mesh.geometry = unified;
-    // Drawn as it was made, at its own size and colours.
-    let material = materials.get("walker-tripo");
-    if (!material) {
-      material = new MeshLambertMaterial({ map: asset.atlas });
-      materials.set("walker-tripo", material);
-    }
-    mesh.material = material;
-    return;
-  }
   const fem = look.bodyId === "feminine";
   const has = (n: string): boolean => asset.parts.has(n);
   const faceName = fem && has("faceFem") ? "faceFem" : "face";

@@ -1135,14 +1135,12 @@
     },
     "groups": {
       "presets": "快捷角色方案",
-      "presetsHint": "本站原创的漫步者，以及八位用代码画的圆脑袋学生",
+      "presetsHint": "九位用代码画的圆脑袋原创学生",
       "gear": "配饰",
       "boothDesign": "摊位外观",
       "profile": "资料名片"
     },
     "presets": {
-      "campusWalker": "校园漫步者",
-      "campusWalkerTag": "原创 · 本站自制角色",
       "hanfuGirl": "汉服少女",
       "hanfuGirlTag": "原创 · 古风齐胸襦裙",
       "scholarBoy": "书生少年",
@@ -1158,7 +1156,9 @@
       "overallsGirl": "背带裤少女",
       "overallsGirlTag": "原创 · 牛仔背带裤",
       "raincoatBoy": "雨衣少年",
-      "raincoatBoyTag": "原创 · 雨天出行"
+      "raincoatBoyTag": "原创 · 雨天出行",
+      "labCoatBoy": "实验服少年",
+      "labCoatBoyTag": "原创 · 实验室白大褂"
     },
     "fields": {
       "hatId": "帽子",
@@ -1183,7 +1183,6 @@
       "vrm": "开源角色 / VRM",
       "student": "经典男生",
       "feminine": "活力女生",
-      "tripo": "Tripo 探索者",
       "bot": "赛博机器人",
       "chibi": "Q版萌系",
       "voxel": "方块像素",

@@ -613,7 +613,6 @@ export function updateFigureAccessories(
   const next: Object3D[] = [];
   const accent = accentColour(look);
   const primary = topColour(look);
-  const isTripo = look.bodyId === "tripo";
 
   const headBone = getBone(bones, "Head");
   if (headBone) {
@@ -623,14 +622,14 @@ export function updateFigureAccessories(
     const headsetAlign = (headBone.userData.headsetAlign as Matrix4 | undefined) ?? headAlign;
     if (look.hatId) {
       const hatMesh = new Mesh(buildHatGeometry(look.hatId, accent, primary), solidMat());
-      prepareAccessoryNode(hatMesh, "head", hatAlign, headBone, isTripo ? [0, -0.032, 0.012] : undefined);
+      prepareAccessoryNode(hatMesh, "head", hatAlign, headBone);
       headBone.add(hatMesh);
       next.push(hatMesh);
     }
     if (look.glassesId) {
       const { solid, glow } = buildGlassesParts(look.glassesId, accent);
       const glassesNode = makePartNode(solid, glow);
-      prepareAccessoryNode(glassesNode, "head", glassesAlign, headBone, isTripo ? [0, -0.022, -0.014] : undefined);
+      prepareAccessoryNode(glassesNode, "head", glassesAlign, headBone);
       headBone.add(glassesNode);
       next.push(glassesNode);
     }
@@ -638,7 +637,7 @@ export function updateFigureAccessories(
       const fit = headBone.userData.beardFit as BeardFit | undefined;
       const beard = new Mesh(buildBeardGeometry(look.beardId, fit, fit ? "face" : ""), solidMat());
       if (fit) prepareAccessoryNode(beard, "head", new Matrix4(), headBone);
-      else prepareAccessoryNode(beard, "head", glassesAlign, headBone, isTripo ? [0, -0.022, -0.014] : undefined);
+      else prepareAccessoryNode(beard, "head", glassesAlign, headBone);
       headBone.add(beard);
       next.push(beard);
     }

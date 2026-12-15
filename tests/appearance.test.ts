@@ -166,7 +166,7 @@ describe("local appearance v1", () => {
   });
 
   it("supports all 15 body styles, 7 hairstyles, 3 tops, 3 bottom styles, and 16 palettes through parseAppearance", () => {
-    expect(catalogue.bodyId).toEqual(["vrm", "student", "feminine", "tripo", "bot", "chibi", "voxel", "hanfu", "scholar", "hoodie", "varsity", "gown", "track", "overalls", "raincoat"]);
+    expect(catalogue.bodyId).toEqual(["vrm", "student", "feminine", "bot", "chibi", "voxel", "hanfu", "scholar", "hoodie", "varsity", "gown", "track", "overalls", "raincoat", "labcoat"]);
     expect(catalogue.hairId).toEqual(["sweep", "crop", "bob", "ponytail", "longwave", "buns", "curls"]);
     expect(catalogue.topId).toEqual(["crew", "jacket", "cardigan"]);
     expect(catalogue.bottomId).toEqual(["trousers", "skirt", "shorts"]);
@@ -220,14 +220,14 @@ describe("local appearance v1", () => {
       }
     }
 
-    // Random looks draw from the figures the studio offers: the walker and the drawn students.
-    expect(bodies).toEqual(new Set(["tripo", ...DRAWN_BODY_IDS]));
+    // Random looks draw from the figures the studio offers: the drawn students.
+    expect(bodies).toEqual(new Set(DRAWN_BODY_IDS));
 
-    const own = { ...defaultAppearance, bodyId: "tripo" as const };
+    const own = { ...defaultAppearance, bodyId: "labcoat" as const };
     expect(normalizeStudioAppearance(own)).toEqual(own);
     for (const retired of ["student", "feminine", "chibi", "bot", "voxel"] as const) {
       const upgraded = normalizeStudioAppearance({ ...defaultAppearance, bodyId: retired });
-      expect(upgraded.bodyId).toBe("tripo");
+      expect(upgraded.bodyId).toBe(CHARACTER_PRESETS[0]!.appearance.bodyId);
     }
     // A look saved with a character no longer bundled falls back to the default one.
     expect(parseAppearance({ ...defaultAppearance, bodyId: "vrm", vrmId: "vrm-4" }).vrmId).toBe(DEFAULT_VRM_ID);
@@ -235,10 +235,10 @@ describe("local appearance v1", () => {
     expect(orgKept.bodyId).toBe("student");
   });
 
-  it("offers the site's own walker first, then the eight drawn students, each a fixed figure that round-trips through parseAppearance", () => {
+  it("offers the nine drawn students, each a fixed figure that round-trips through parseAppearance", () => {
     const ids = CHARACTER_PRESETS.map((p) => p.id);
-    expect(ids).toEqual(["campusWalker", "hanfuGirl", "scholarBoy", "hoodieGirl", "varsityBoy", "graduateGirl", "trackBoy", "overallsGirl", "raincoatBoy"]);
-    expect(CHARACTER_PRESETS.map((p) => p.appearance.bodyId)).toEqual(["tripo", ...DRAWN_BODY_IDS]);
+    expect(ids).toEqual(["hanfuGirl", "scholarBoy", "hoodieGirl", "varsityBoy", "graduateGirl", "trackBoy", "overallsGirl", "raincoatBoy", "labCoatBoy"]);
+    expect(CHARACTER_PRESETS.map((p) => p.appearance.bodyId)).toEqual([...DRAWN_BODY_IDS]);
     expect(new Set(CHARACTER_PRESETS.map((p) => p.appearance.bodyId)).size).toBe(CHARACTER_PRESETS.length);
     for (const preset of CHARACTER_PRESETS) {
       expect(STUDIO_BODY_IDS).toContain(preset.appearance.bodyId);
