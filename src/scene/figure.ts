@@ -228,7 +228,7 @@ export class Figure {
       return;
     }
 
-    if (bodyId === "bot" || bodyId === "chibi" || bodyId === "voxel") {
+    if (bodyId === "bot" || bodyId === "chibi" || bodyId === "voxel" || bodyId === "hanfu") {
       this.loadSeq++;
       this.loadingBodyKind = undefined;
       this.loadingVrmKey = undefined;

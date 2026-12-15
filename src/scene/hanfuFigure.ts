@@ -1,0 +1,787 @@
+// "Hanfu Club": a chibi student in a chest-high ruqun, drawn from code alone and facing -Z with feet at y = 0.
+// The build follows the maintainer's own procedural characters (open-sky-mirage-world, MIT): smooth lofted
+// garments, flat ribbon locks, a face painted onto the head. Their WebGPU node materials become WebGL
+// Lambert materials here, with the face, hair sheen and hem embroidery painted into small canvases.
+// An original design: no character, costume or colouring from any show.
+import {
+  BufferGeometry,
+  CanvasTexture,
+  CatmullRomCurve3,
+  DoubleSide,
+  Euler,
+  Color,
+  Float32BufferAttribute,
+  Group,
+  Matrix4,
+  Mesh,
+  MeshLambertMaterial,
+  Object3D,
+  Quaternion,
+  SRGBColorSpace,
+  SphereGeometry,
+  TorusGeometry,
+  Vector3,
+  type Material,
+  type Texture,
+} from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import type { StylizedRig } from "./stylizedFigures.ts";
+import { DECK } from "./rides.ts";
+
+const TAU = Math.PI * 2;
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+
+// Three heads tall, in character units; MODEL_SCALE brings the crown of the hair to about 1.5 m.
+const MODEL_SCALE = 1.07;
+const HIPS_Y = 0.5, NECK_Y = 0.365, HEAD_HEIGHT = 0.54, HEAD_MID = HEAD_HEIGHT / 2, HEAD_SCALE = 0.9;
+const SHOULDER_Y = 0.27;
+const THIGH = 0.24, SHIN = 0.26, TOE = 0.136, HEEL = 0.076;
+const HEM = 0.46;
+const RX = 0.285 * 1.03, RZ = 0.25; // skull radii: a soft, slightly round face
+
+const C = {
+  skin: "#f8d5bf",
+  ru: "#d6e6f2", // short jacket: pale sky
+  ruDeep: "#a9c4d8",
+  trim: "#3f7f86", // collar and cuffs: deep teal
+  inner: "#fbf7ee",
+  skirtTop: "#8fcbb6", // chest-high skirt: jade, deepening toward the hem
+  skirtHem: "#3f8a7f",
+  hemBand: "#e3c072",
+  hemThread: "#fff7e2",
+  sash: "#e8735f", // coral chest ribbon and shoes
+  shawl: "#fde9dc", // pibo: pale peach gauze
+  sole: "#f2e6d0",
+  hair: "#2b2127",
+  hairDeep: "#171116",
+  hairLight: "#8a7a88",
+  gold: "#d9b56a",
+  jade: "#7cc4a8",
+  mark: "#d8434f", // huadian on the forehead
+};
+
+/** Hip height that keeps the lower sole on the ground. */
+function legReach(thighSwing: number, kneeBend: number): number {
+  const shin = thighSwing + kneeBend;
+  const foot = shin > 0 ? TOE * Math.sin(shin) : HEEL * Math.sin(-shin);
+  return THIGH * Math.cos(thighSwing) + SHIN * Math.cos(shin) + foot;
+}
+
+type Ring = [number, number, number, number?];
+
+/** Catmull-Rom resampling, so a few hand-picked rings give a smooth silhouette. */
+function smoothRings(rings: Ring[], perSpan = 4): Ring[] {
+  if (rings.length < 3) return rings;
+  const out: Ring[] = [];
+  for (let k = 0; k < rings.length - 1; k++) {
+    const p0 = rings[Math.max(k - 1, 0)]!, p1 = rings[k]!, p2 = rings[k + 1]!, p3 = rings[Math.min(k + 2, rings.length - 1)]!;
+    for (let s = 0; s < perSpan; s++) {
+      const t = s / perSpan;
+      out.push(p1.map((_, c) => {
+        const a = p0[c] ?? 0, b = p1[c] ?? 0, d = p2[c] ?? 0, e = p3[c] ?? 0;
+        return 0.5 * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t * t * t);
+      }) as Ring);
+    }
+  }
+  out.push(rings[rings.length - 1]!);
+  return out;
+}
+
+function finish(positions: number[], colors: number[], uvs: number[], indices: number[]): BufferGeometry {
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  g.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  g.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
+}
+
+interface LoftOpts { segments?: number; start?: number; arc?: number; pleats?: number; pleatCount?: number; perSpan?: number; shade?: number }
+
+/**
+ * Surface of revolution through rings of [y, radiusX, radiusZ, offsetZ?], seam at the back with welded normals.
+ * uv.y runs along the rings; pleats fold the cloth more toward the last ring, shaded in the vertex colours.
+ */
+function loft(rings: Ring[], { segments = 40, start = Math.PI, arc = TAU, pleats = 0, pleatCount = 10, perSpan = 4, shade = 0.34 }: LoftOpts = {}): BufferGeometry {
+  const dense = smoothRings(rings, perSpan), positions: number[] = [], colors: number[] = [], uvs: number[] = [], indices: number[] = [];
+  const n = dense.length, full = Math.abs(arc - TAU) < 1e-4;
+  for (let j = 0; j < n; j++) {
+    const [y, rx, rz, z = 0] = dense[j]!, t = j / (n - 1);
+    for (let i = 0; i <= segments; i++) {
+      const a = start + (arc * i) / segments;
+      const wave = Math.cos(a * pleatCount);
+      const fold = 1 + pleats * Math.pow(t, 1.15) * wave;
+      positions.push(Math.sin(a) * rx * fold, y, Math.cos(a) * rz * fold + z);
+      const ao = pleats ? 1 - shade * Math.pow(t, 1.1) * (0.5 - 0.5 * wave) : 1;
+      colors.push(ao, ao, ao);
+      uvs.push(i / segments, t);
+    }
+  }
+  const outward = dense[0]![0] > dense[n - 1]![0];
+  for (let j = 0; j < n - 1; j++) for (let i = 0; i < segments; i++) {
+    const a = j * (segments + 1) + i, b = a + segments + 1;
+    if (outward) indices.push(a, b, a + 1, b, b + 1, a + 1);
+    else indices.push(a, a + 1, b, b, a + 1, b + 1);
+  }
+  const g = finish(positions, colors, uvs, indices);
+  if (full) weldSeam(g, n, segments + 1);
+  return g;
+}
+
+/** Averages the normals of the first and last column of a rows x cols grid, hiding the seam. */
+function weldSeam(g: BufferGeometry, rows: number, cols: number): void {
+  const normal = g.getAttribute("normal");
+  for (let j = 0; j < rows; j++) {
+    const a = j * cols, b = a + cols - 1;
+    const nx = normal.getX(a) + normal.getX(b), ny = normal.getY(a) + normal.getY(b), nz = normal.getZ(a) + normal.getZ(b);
+    const len = Math.hypot(nx, ny, nz) || 1;
+    normal.setXYZ(a, nx / len, ny / len, nz / len);
+    normal.setXYZ(b, nx / len, ny / len, nz / len);
+  }
+}
+
+interface RibbonOpts { width?: number; thick?: number; outFrom?: [number, number, number]; taper?: boolean; rootWidth?: number; steps?: number; sides?: number; rootShade?: number; tipStart?: number; tipPower?: number }
+
+/** Flat tube: wide along the surface, thin along `outFrom`. Tapered it is a hair lock, untapered a strap. */
+function ribbon(points: [number, number, number][], { width = 0.03, thick = 0.012, outFrom = [0, HEAD_MID, 0], taper = true, rootWidth = 0.55, steps = 16, sides = 10, rootShade = 0.68, tipStart = 0.62, tipPower = 0.5 }: RibbonOpts = {}): BufferGeometry {
+  const curve = new CatmullRomCurve3(points.map((p) => new Vector3(...p)));
+  const center = new Vector3(...outFrom), positions: number[] = [], colors: number[] = [], uvs: number[] = [], indices: number[] = [];
+  const T = new Vector3(), R = new Vector3(), B = new Vector3(), N = new Vector3(), P = new Vector3();
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    curve.getPointAt(t, P);
+    curve.getTangentAt(t, T);
+    R.copy(P).sub(center).normalize();
+    B.crossVectors(T, R).normalize();
+    N.crossVectors(B, T).normalize();
+    let w = width, h = thick;
+    if (taper) {
+      const grow = lerp(rootWidth, 1, Math.sin((Math.min(t / 0.4, 1) * Math.PI) / 2));
+      const tip = t > tipStart ? Math.pow(Math.max(1 - (t - tipStart) / (1 - tipStart), 0), tipPower) : 1;
+      w = width * grow * tip;
+      h = thick * grow * Math.max(tip, 0.25);
+    }
+    for (let j = 0; j <= sides; j++) {
+      const a = (TAU * j) / sides, cs = Math.cos(a), sn = Math.sin(a);
+      positions.push(P.x + B.x * cs * w + N.x * sn * h, P.y + B.y * cs * w + N.y * sn * h, P.z + B.z * cs * w + N.z * sn * h);
+      const ao = lerp(rootShade, 1, Math.min(t / 0.22, 1)) * (0.86 + 0.14 * Math.max(sn, 0));
+      colors.push(ao, ao, ao);
+      uvs.push(t, j / sides);
+    }
+  }
+  for (let i = 0; i < steps; i++) for (let j = 0; j < sides; j++) {
+    const a = i * (sides + 1) + j, b = a + sides + 1;
+    indices.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  return finish(positions, colors, uvs, indices);
+}
+
+/** Gives a stock three.js shape the colour attribute the merged meshes share. */
+function withColour(g: BufferGeometry): BufferGeometry {
+  const n = g.getAttribute("position").count;
+  g.setAttribute("color", new Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+  return g;
+}
+
+/** Multiplies the vertex colours by `tint`, so one material can carry many colours. */
+function tinted(g: BufferGeometry, tint: string): BufferGeometry {
+  const c = new Color(tint), col = g.getAttribute("color");
+  for (let i = 0; i < col.count; i++) col.setXYZ(i, col.getX(i) * c.r, col.getY(i) * c.g, col.getZ(i) * c.b);
+  return g;
+}
+
+/** Adds a soft rim light to a Lambert material: the cartoon read of the original node materials. */
+function withRim(m: MeshLambertMaterial, tint: string, strength: number): MeshLambertMaterial {
+  const rim = new Color(tint).multiplyScalar(strength);
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uRim = { value: rim };
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 uRim;")
+      .replace(
+        "#include <opaque_fragment>",
+        "outgoingLight += uRim * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.8);\n#include <opaque_fragment>",
+      );
+  };
+  m.customProgramCacheKey = () => `hanfu-rim-${rim.getHexString()}`;
+  return m;
+}
+
+// ---- Painted textures --------------------------------------------------------------------------
+
+function canvas(size: number): [HTMLCanvasElement, CanvasRenderingContext2D] | undefined {
+  if (typeof document === "undefined") return undefined; // unit tests build the rig without a DOM
+  const el = document.createElement("canvas");
+  el.width = el.height = size;
+  const ctx = el.getContext("2d");
+  return ctx ? [el, ctx] : undefined;
+}
+
+function texture(el: HTMLCanvasElement): Texture {
+  const t = new CanvasTexture(el);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+// The face canvas spans head-local x in [-FACE_W, FACE_W] and y in [0, HEAD_HEIGHT].
+const FACE_W = 0.3, FACE_PX = 512;
+const fx = (x: number): number => (x / (2 * FACE_W) + 0.5) * FACE_PX;
+const fy = (y: number): number => (1 - y / HEAD_HEIGHT) * FACE_PX;
+const fs = (d: number): number => (d / (2 * FACE_W)) * FACE_PX;
+
+/** Paints the face: blush, big glossy eyes (or closed lids), brows, nose, mouth and a huadian. */
+function paintFace(open: boolean): Texture | undefined {
+  const made = canvas(FACE_PX);
+  if (!made) return undefined;
+  const [el, g] = made;
+  g.fillStyle = C.skin;
+  g.fillRect(0, 0, FACE_PX, FACE_PX);
+  const eyeX = 0.108 * 1.03, eyeY = 0.2, eyeRx = 0.052, eyeRy = 0.066;
+  for (const side of [-1, 1]) {
+    // Blush: low and wide.
+    const bx = fx(side * 0.17 * 1.03), by = fy(0.128);
+    const blush = g.createRadialGradient(bx, by, 0, bx, by, fs(0.07));
+    blush.addColorStop(0, "rgba(245,143,134,0.5)");
+    blush.addColorStop(1, "rgba(245,143,134,0)");
+    g.fillStyle = blush;
+    g.save();
+    g.translate(bx, by);
+    g.scale(1, 0.55);
+    g.translate(-bx, -by);
+    g.fillRect(bx - fs(0.08), by - fs(0.08), fs(0.16), fs(0.16));
+    g.restore();
+
+    const ex = fx(side * eyeX), ey = fy(eyeY), rx = fs(eyeRx), ry = fs(eyeRy);
+    g.save();
+    g.translate(ex, ey);
+    g.rotate(-side * 0.02); // outer corners lifted a touch
+    if (open) {
+      g.fillStyle = "#fffaf3";
+      g.beginPath();
+      g.ellipse(0, 0, rx, ry, 0, 0, TAU);
+      g.fill();
+      g.save();
+      g.clip();
+      const iris = g.createLinearGradient(0, -ry, 0, ry);
+      iris.addColorStop(0, "#3d2218");
+      iris.addColorStop(0.45, "#5b3524");
+      iris.addColorStop(1, "#e0a56c");
+      g.fillStyle = iris;
+      g.beginPath();
+      g.ellipse(0, fs(0.002), rx * 0.9, ry * 1.02, 0, 0, TAU);
+      g.fill();
+      g.fillStyle = "#140e12";
+      g.beginPath();
+      g.ellipse(0, -fs(0.004), rx * 0.47, ry * 0.52, 0, 0, TAU);
+      g.fill();
+      // Upper lid shadow.
+      const lid = g.createLinearGradient(0, -ry, 0, -ry * 0.2);
+      lid.addColorStop(0, "rgba(26,20,40,0.55)");
+      lid.addColorStop(1, "rgba(26,20,40,0)");
+      g.fillStyle = lid;
+      g.fillRect(-rx, -ry, rx * 2, ry);
+      g.restore();
+      g.fillStyle = "#ffffff";
+      g.beginPath();
+      g.ellipse(-rx * 0.32, -ry * 0.34, rx * 0.34, ry * 0.28, 0, 0, TAU);
+      g.fill();
+      g.globalAlpha = 0.92;
+      g.beginPath();
+      g.ellipse(rx * 0.3, ry * 0.28, rx * 0.13, ry * 0.1, 0, 0, TAU);
+      g.fill();
+      g.globalAlpha = 1;
+      // Upper lash: a crescent thick on top, thinning to the corners, flicked out at the tail.
+      g.fillStyle = C.hairDeep;
+      g.beginPath();
+      g.ellipse(0, fs(0.004), rx + fs(0.006), ry + fs(0.007), 0, Math.PI * 1.08, Math.PI * 1.92);
+      g.ellipse(0, fs(0.008), rx * 1.0, ry, 0, Math.PI * 1.92, Math.PI * 1.08, true);
+      g.fill();
+      g.beginPath();
+      g.moveTo(side * rx * 0.92, -ry * 0.35);
+      g.quadraticCurveTo(side * (rx + fs(0.016)), -ry * 0.62, side * (rx + fs(0.02)), -ry * 0.78);
+      g.lineTo(side * rx * 0.8, -ry * 0.6);
+      g.fill();
+      g.strokeStyle = "rgba(162,105,95,0.5)";
+      g.lineWidth = fs(0.003);
+      g.beginPath();
+      g.ellipse(0, ry * 0.15, rx * 0.42, ry * 0.95, 0, Math.PI * 0.35, Math.PI * 0.65);
+      g.stroke();
+    } else {
+      // Closed: a soft downward arc with the same flick.
+      g.strokeStyle = C.hairDeep;
+      g.lineCap = "round";
+      g.lineWidth = fs(0.007);
+      g.beginPath();
+      g.ellipse(0, -ry * 0.2, rx * 1.02, ry * 0.42, 0, Math.PI * 0.05, Math.PI * 0.95);
+      g.stroke();
+    }
+    g.restore();
+
+    // Brow: thin, gently arched (willow-leaf).
+    g.strokeStyle = C.hair;
+    g.lineCap = "round";
+    g.lineWidth = fs(0.0085);
+    g.beginPath();
+    const by0 = fy(0.302);
+    g.moveTo(fx(side * (eyeX - 0.036)), by0 + fs(0.002));
+    g.quadraticCurveTo(fx(side * eyeX), by0 - fs(0.014), fx(side * (eyeX + 0.04)), by0 + fs(0.006));
+    g.stroke();
+  }
+  // Nose: a soft dot.
+  g.fillStyle = "rgba(208,106,102,0.42)";
+  g.beginPath();
+  g.ellipse(fx(0), fy(0.124), fs(0.0075), fs(0.005), 0, 0, TAU);
+  g.fill();
+  // Mouth: a small upward curve.
+  g.strokeStyle = "#c9605e";
+  g.lineWidth = fs(0.0055);
+  g.lineCap = "round";
+  g.beginPath();
+  g.moveTo(fx(-0.017), fy(0.09));
+  g.quadraticCurveTo(fx(0), fy(0.079), fx(0.017), fy(0.09));
+  g.stroke();
+  // Huadian: three small petals between the brows.
+  g.fillStyle = C.mark;
+  for (const a of [-0.5, 0, 0.5]) {
+    g.save();
+    g.translate(fx(0), fy(0.352));
+    g.rotate(a);
+    g.beginPath();
+    g.ellipse(0, -fs(0.008), fs(0.0042), fs(0.0095), 0, 0, TAU);
+    g.fill();
+    g.restore();
+  }
+  return texture(el);
+}
+
+/** Scalp: dark-to-mid gradient with a jagged "angel ring" highlight across the crown. */
+function paintHairCap(): Texture | undefined {
+  const made = canvas(256);
+  if (!made) return undefined;
+  const [el, g] = made;
+  const grad = g.createLinearGradient(0, 256, 0, 0); // uv.y: 0 at the crown, 1 at the hairline
+  grad.addColorStop(0, C.hairDeep);
+  grad.addColorStop(0.55, C.hair);
+  grad.addColorStop(1, C.hairDeep);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+  g.fillStyle = C.hairLight;
+  g.globalAlpha = 0.3;
+  g.beginPath();
+  for (let i = 0; i <= 256; i++) {
+    const a = (i / 256) * TAU, y = 256 * (1 - 0.5 - Math.sin(a * 4) * 0.012);
+    const h = 6 * (0.7 + 0.3 * Math.sin(a * 26));
+    if (i === 0) g.moveTo(i, y - h);
+    else g.lineTo(i, y - h);
+  }
+  for (let i = 256; i >= 0; i--) {
+    const a = (i / 256) * TAU, y = 256 * (1 - 0.5 - Math.sin(a * 4) * 0.012);
+    g.lineTo(i, y + 4);
+  }
+  g.fill();
+  return texture(el);
+}
+
+/** Hanging hair: uv.x runs root to tip, with a sheen band a third of the way down. */
+function paintHairFlow(): Texture | undefined {
+  const made = canvas(128);
+  if (!made) return undefined;
+  const [el, g] = made;
+  const grad = g.createLinearGradient(0, 0, 128, 0);
+  grad.addColorStop(0, C.hair);
+  grad.addColorStop(1, C.hairDeep);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  const sheen = g.createLinearGradient(0, 0, 128, 0);
+  sheen.addColorStop(0.18, "rgba(138,122,136,0)");
+  sheen.addColorStop(0.3, "rgba(138,122,136,0.5)");
+  sheen.addColorStop(0.44, "rgba(138,122,136,0)");
+  g.fillStyle = sheen;
+  g.fillRect(0, 0, 128, 128);
+  return texture(el);
+}
+
+/** Skirt: jade deepening toward the hem, then a gold band of embroidered lozenges between two stitch lines. */
+function paintSkirt(): Texture | undefined {
+  const made = canvas(512);
+  if (!made) return undefined;
+  const [el, g] = made;
+  const H = 512, bandTop = 0.88;
+  const grad = g.createLinearGradient(0, H, 0, 0); // canvas bottom is uv.y = 0, the waist
+  grad.addColorStop(0, C.skirtTop);
+  grad.addColorStop(0.15, C.skirtTop);
+  grad.addColorStop(1, C.skirtHem);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 512, H);
+  const top = H * (1 - 1), bottom = H * (1 - bandTop); // band from uv.y 0.88 to 1
+  g.fillStyle = C.hemBand;
+  g.fillRect(0, top, 512, bottom - top);
+  const span = bottom - top, repeat = 22, cell = 512 / repeat;
+  g.fillStyle = C.hemThread;
+  for (let k = 0; k < repeat; k++) {
+    const cx = (k + 0.5) * cell, cy = top + span / 2;
+    g.beginPath();
+    g.moveTo(cx, cy - span * 0.3);
+    g.lineTo(cx + cell * 0.3, cy);
+    g.lineTo(cx, cy + span * 0.3);
+    g.lineTo(cx - cell * 0.3, cy);
+    g.closePath();
+    g.fill();
+    g.fillStyle = C.hemBand;
+    g.beginPath();
+    g.arc(cx, cy, span * 0.08, 0, TAU);
+    g.fill();
+    g.fillStyle = C.hemThread;
+  }
+  g.fillRect(0, top + span * 0.06, 512, 1.5);
+  g.fillRect(0, top + span * 0.92, 512, 1.5);
+  return texture(el);
+}
+
+// ---- The rig -----------------------------------------------------------------------------------
+
+/** Builds the Hanfu Club student. Colours are part of the design, so the studio palette does not change them. */
+export function createHanfuRig(): StylizedRig {
+  const geos: BufferGeometry[] = [];
+  const mats: Material[] = [];
+  const texs: Texture[] = [];
+  const own = <M extends Material>(m: M): M => (mats.push(m), m);
+  const tex = (t: Texture | undefined): Texture | null => (t ? (texs.push(t), t) : null);
+
+  const lit = own(withRim(new MeshLambertMaterial({ vertexColors: true }), "#fff1dc", 0.14));
+  const faceOpen = tex(paintFace(true)), faceShut = tex(paintFace(false));
+  const face = own(withRim(new MeshLambertMaterial({ map: faceOpen, color: faceOpen ? "#ffffff" : C.skin }), "#ffd9c4", 0.12));
+  const hairCap = own(withRim(new MeshLambertMaterial({ vertexColors: true, map: tex(paintHairCap()), color: "#ffffff" }), C.hairLight, 0.16));
+  const hairFlow = own(withRim(new MeshLambertMaterial({ vertexColors: true, map: tex(paintHairFlow()), color: "#ffffff" }), C.hairLight, 0.16));
+  // The shawl is sheer: light, and a little see-through.
+  const gauze = own(withRim(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 0.78 }), "#fff6ea", 0.2));
+  const skirtMap = tex(paintSkirt());
+  const skirtMat = own(withRim(new MeshLambertMaterial({ vertexColors: true, map: skirtMap, color: skirtMap ? "#ffffff" : C.skirtTop, side: DoubleSide }), "#fff1dc", 0.14));
+  // Without a DOM the hair keeps its colour through the vertex tint instead of the painted map.
+  const hairTint = (g: BufferGeometry): BufferGeometry => (hairCap.map ? g : tinted(g, C.hair));
+
+  // Parts collected per (joint, material) and merged into one mesh each.
+  const batches = new Map<Object3D, Map<Material, BufferGeometry[]>>();
+  const add = (parent: Object3D, g: BufferGeometry, m: Material = lit): void => {
+    let byMat = batches.get(parent);
+    if (!byMat) batches.set(parent, (byMat = new Map()));
+    const list = byMat.get(m) ?? [];
+    list.push(g);
+    byMat.set(m, list);
+  };
+  const solid = (parent: Object3D, g: BufferGeometry, tint: string): void => add(parent, tinted(g, tint));
+  const sphereBase = withColour(new SphereGeometry(1, 20, 14));
+  const placed = (g: BufferGeometry, pos: [number, number, number], scale: [number, number, number], rot: [number, number, number] = [0, 0, 0]): BufferGeometry =>
+    g.applyMatrix4(new Matrix4().compose(new Vector3(...pos), new Quaternion().setFromEuler(new Euler(...rot)), new Vector3(...scale)));
+  const orb = (parent: Object3D, pos: [number, number, number], scale: [number, number, number], tint: string, rot?: [number, number, number]): void =>
+    solid(parent, placed(sphereBase.clone(), pos, scale, rot), tint);
+  const ring = (parent: Object3D, pos: [number, number, number], radius: number, tube: number, tint: string, rot: [number, number, number]): void =>
+    solid(parent, placed(withColour(new TorusGeometry(radius, tube, 10, 40)), pos, [1, 1, 1], rot), tint);
+  const joint = (parent: Object3D, name: string, pos: [number, number, number]): Group => {
+    const j = new Group();
+    j.name = name;
+    j.position.set(...pos);
+    parent.add(j);
+    return j;
+  };
+  const strap = (parent: Object3D, points: [number, number, number][], width: number, thick: number, tint: string, outFrom: [number, number, number]): void =>
+    solid(parent, ribbon(points, { width, thick, outFrom, taper: false, rootShade: 1 }), tint);
+
+  // ---- Skeleton --------------------------------------------------------------------------------
+  const root = new Group();
+  root.name = "stylized-rig";
+  const model = joint(root, "hanfu-model", [0, 0, 0]);
+  model.rotation.y = Math.PI; // built facing +Z like its source; the site's figures face -Z
+  model.scale.setScalar(MODEL_SCALE);
+  const motion = joint(model, "motion", [0, 0, 0]);
+  const hips = joint(motion, "Hips", [0, HIPS_Y, 0]);
+  const torso = joint(hips, "Spine", [0, 0, 0]);
+  const chestOut: [number, number, number] = [0, 0.12, 0];
+
+  solid(torso, loft([[0.355, 0.03, 0.03], [0.33, 0.08, 0.07], [0.285, 0.142, 0.1], [0.2, 0.158, 0.116], [0.1, 0.15, 0.115], [0, 0.138, 0.108], [-0.05, 0.138, 0.108]]), C.ru);
+  solid(torso, loft([[0.42, 0.05, 0.05], [0.3, 0.058, 0.056]], { segments: 18 }), C.skin);
+
+  interface Leg { sign: number; thigh: Group; knee: Group }
+  interface Arm { sign: number; arm: Group; elbow: Group; hand: Group }
+  const legs: Leg[] = [], arms: Arm[] = [];
+  for (const sign of [-1, 1]) {
+    const thigh = joint(hips, sign > 0 ? "left-thigh" : "right-thigh", [sign * 0.078, 0, 0]);
+    solid(thigh, loft([[0.02, 0.066, 0.066], [-0.12, 0.062, 0.064], [-0.25, 0.052, 0.054]], { segments: 18 }), C.inner);
+    const knee = joint(thigh, "knee", [0, -0.24, 0]);
+    solid(knee, loft([[0.0, 0.052, 0.054], [-0.1, 0.05, 0.052], [-0.2, 0.05, 0.054]], { segments: 18 }), C.inner);
+    // Cloud-toe shoes: a rounded slipper with an upturned curl at the toe.
+    orb(knee, [0, -0.214, 0.03], [0.062, 0.04, 0.1], C.sash);
+    orb(knee, [0, -0.245, 0.03], [0.066, 0.014, 0.104], C.sole);
+    ring(knee, [0, -0.2, 0.115], 0.022, 0.009, C.sash, [0, Math.PI / 2, 0]);
+    legs.push({ sign, thigh, knee });
+
+    const arm = joint(torso, sign > 0 ? "left-shoulder" : "right-shoulder", [sign * 0.158, SHOULDER_Y, 0]);
+    orb(arm, [0, -0.006, 0], [0.066, 0.064, 0.066], C.ru);
+    solid(arm, loft([[0.01, 0.063, 0.063], [-0.08, 0.064, 0.064], [-0.17, 0.064, 0.066]], { segments: 20 }), C.ru);
+    const elbow = joint(arm, "elbow", [0, -0.15, 0]);
+    // Wide hanging sleeves (guangxiu) that deepen toward the back, with a teal cuff.
+    solid(elbow, loft([[0.03, 0.064, 0.068], [-0.08, 0.08, 0.11, -0.02], [-0.17, 0.088, 0.15, -0.045], [-0.21, 0.09, 0.155, -0.05]], { segments: 24 }), C.ruDeep);
+    solid(elbow, loft([[-0.18, 0.091, 0.153, -0.046], [-0.215, 0.093, 0.158, -0.05]], { segments: 24, perSpan: 1 }), C.trim);
+    const hand = joint(elbow, sign > 0 ? "LeftHand" : "RightHand", [0, -0.195, 0]);
+    orb(hand, [0, -0.012, 0.003], [0.042, 0.048, 0.038], C.skin);
+    orb(hand, [-sign * 0.03, 0.004, 0.022], [0.016, 0.026, 0.016], C.skin, [0, 0, -sign * 0.5]);
+    if (sign < 0) joint(hand, "RightHandIndex1", [0, -0.06, 0]);
+    // Pibo: the gauze shawl drops from the elbow in a long, softly waving tail beside the sleeve.
+    add(elbow, tinted(ribbon([[sign * 0.075, 0.03, 0.04], [sign * 0.1, -0.1, 0.03], [sign * 0.088, -0.22, 0.01], [sign * 0.108, -0.34, -0.01], [sign * 0.096, -0.47, -0.025]], { width: 0.03, thick: 0.003, outFrom: [sign * 0.1, -0.2, -1], rootWidth: 0.7, rootShade: 0.92, tipStart: 0.9, tipPower: 0.7, steps: 24 }), C.shawl), gauze);
+    arms.push({ sign, arm, elbow, hand });
+  }
+
+  // ---- Garments --------------------------------------------------------------------------------
+  // Chest-high skirt (qixiong ruqun): the bodice rises to just under the arms, then falls as one bell.
+  const bodice = loft([[0.236, 0.15, 0.112], [0.16, 0.163, 0.124], [0.06, 0.156, 0.12], [-0.03, 0.15, 0.116]], { segments: 48 });
+  const uv = bodice.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++) uv.setY(i, 0.02); // the waist colour of the skirt, all over
+  add(torso, bodice, skirtMat);
+  const skirt = joint(hips, "skirt", [0, 0.03, 0]);
+  add(skirt, loft([[0, 0.152, 0.118], [-HEM * 0.3, 0.182, 0.146], [-HEM * 0.68, 0.224, 0.18], [-HEM, 0.262, 0.21]], { segments: 96, pleats: 0.07, pleatCount: 14 }), skirtMat);
+
+  // Cross collar over a white inner layer, the right side over the left.
+  strap(torso, [[0, 0.326, 0.064], [0, 0.29, 0.096], [0, 0.245, 0.112]], 0.04, 0.004, C.inner, chestOut);
+  for (const sign of [1, -1]) {
+    strap(torso, [[sign * 0.064, 0.338, 0.036], [sign * 0.058, 0.3, 0.09], [-sign * 0.01, 0.25, 0.122], [-sign * 0.05, 0.226, 0.13]], 0.017, 0.006, C.trim, chestOut);
+  }
+  // Coral ribbon round the chest, tied in a bow, its two tails falling past the knees.
+  solid(torso, loft([[0.244, 0.158, 0.12], [0.23, 0.161, 0.123], [0.216, 0.158, 0.12]], { segments: 48, perSpan: 2 }), C.sash);
+  orb(torso, [0.0, 0.23, 0.128], [0.02, 0.017, 0.012], C.sash);
+  for (const s of [-1, 1]) {
+    solid(torso, ribbon([[s * 0.008, 0.232, 0.13], [s * 0.046, 0.252, 0.126], [s * 0.07, 0.226, 0.118]], { width: 0.016, thick: 0.005, outFrom: [0, 0.2, 0], rootShade: 0.9 }), C.sash);
+    strap(torso, [[s * 0.01, 0.222, 0.132], [s * 0.022, 0.1, 0.15], [s * 0.03, -0.1, 0.185], [s * 0.036, -0.26, 0.22]], 0.011, 0.003, C.sash, [0, 0, 0]);
+  }
+  // Jade pendant on a cord from the sash.
+  strap(torso, [[0.05, 0.215, 0.128], [0.06, 0.12, 0.15], [0.066, 0.02, 0.172]], 0.003, 0.003, C.gold, [0, 0.1, 0]);
+  orb(torso, [0.066, 0.004, 0.176], [0.016, 0.02, 0.008], C.jade);
+  // The shawl crosses behind the back from shoulder to shoulder.
+  add(torso, tinted(ribbon([[0.17, 0.3, 0.0], [0.12, 0.24, -0.11], [0, 0.2, -0.14], [-0.12, 0.24, -0.11], [-0.17, 0.3, 0.0]], { width: 0.034, thick: 0.004, outFrom: [0, 0.2, 0], taper: false, rootShade: 1 }), C.shawl), gauze);
+
+  // ---- Head and painted face -------------------------------------------------------------------
+  const head = joint(torso, "Head", [0, NECK_Y, 0]);
+  head.scale.setScalar(HEAD_SCALE);
+  const headRings: Ring[] = [];
+  for (let k = 0; k <= 34; k++) {
+    const v = -1 + (2 * k) / 34, y = HEAD_MID + v * HEAD_MID;
+    const round = Math.sqrt(Math.max(1 - v * v, 0));
+    const cheek = 1 + 0.05 * Math.exp(-((v + 0.36) ** 2) / 0.07);
+    const chin = v < -0.42 ? 1 - 0.12 * (-v - 0.42) ** 1.8 : 1;
+    headRings.push([y, Math.max(RX * round * cheek * chin, 0.0015), Math.max(RZ * round * (v < -0.42 ? 1 - 0.1 * (-v - 0.42) : 1), 0.0015)]);
+  }
+  const faceGeo = loft(headRings, { segments: 56, perSpan: 1 });
+  // Project the face straight on; the back of the head takes the skin at the canvas edges.
+  const fpos = faceGeo.getAttribute("position"), fuv = faceGeo.getAttribute("uv");
+  for (let i = 0; i < fpos.count; i++) {
+    const x = fpos.getX(i), y = fpos.getY(i), z = fpos.getZ(i);
+    const u = z > 0.04 ? clamp(x / (2 * FACE_W) + 0.5, 0.01, 0.99) : x >= 0 ? 0.995 : 0.005;
+    fuv.setXY(i, u, y / HEAD_HEIGHT);
+  }
+  add(head, faceGeo, face);
+  for (const sign of [-1, 1]) {
+    orb(head, [sign * RX * 0.985, 0.215, -0.01], [0.022, 0.037, 0.024], C.skin);
+    orb(head, [sign * RX * 1.0, 0.17, 0.0], [0.007, 0.007, 0.007], C.jade); // stud earrings
+  }
+
+  const skull = (a: number, y: number, off = 0.02): [number, number, number] => {
+    const v = clamp((y - HEAD_MID) / HEAD_MID, -1, 1), r = Math.sqrt(Math.max(1 - v * v, 0));
+    return [Math.sin(a) * r * (RX + off), y, Math.cos(a) * r * (RZ + off)];
+  };
+
+  // ---- Hair ------------------------------------------------------------------------------------
+  // Shell: hairline high at the front, falling behind the ears; parted in the middle.
+  const lineAt = (a: number): number => {
+    const f = Math.cos(a);
+    return lerp(0.18, f > 0 ? 0.405 : 0.04, Math.pow(Math.abs(f), f > 0 ? 1.6 : 1.1));
+  };
+  const cols = 72, rows = 16, capP: number[] = [], capC: number[] = [], capUV: number[] = [], capI: number[] = [];
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+    const a = -Math.PI + (TAU * i) / cols, t = j / rows;
+    const off = 0.018 + (0.016 * (1 - Math.cos(a))) / 2;
+    const phiEnd = Math.acos(clamp((lineAt(a) - HEAD_MID) / (HEAD_MID + off), -1, 1));
+    const phi = phiEnd * t, r = Math.sin(phi);
+    const lift = 1 + 0.035 * Math.exp(-((phi - 0.75) ** 2) / 0.3);
+    capP.push(Math.sin(a) * r * (RX + off) * lift, HEAD_MID + Math.cos(phi) * (HEAD_MID + off) * lift, Math.cos(a) * r * (RZ + off) * lift);
+    const parting = 1 - 0.4 * Math.exp(-(a * a) / 0.006) * Math.max(Math.cos(a), 0);
+    const edge = lerp(1, 0.78, Math.pow(t, 4));
+    capC.push(parting * edge, parting * edge, parting * edge);
+    capUV.push(i / cols, t);
+  }
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const a = j * (cols + 1) + i, b = a + cols + 1;
+    capI.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  const cap = finish(capP, capC, capUV, capI);
+  weldSeam(cap, rows + 1, cols + 1);
+  add(head, hairTint(cap), hairCap);
+
+  const lock = (parent: Object3D, points: [number, number, number][], opts: RibbonOpts, m: Material = hairCap): void => add(parent, hairTint(ribbon(points, opts)), m);
+  // Centre-parted fringe that sweeps aside, leaving the brow and the huadian clear.
+  const fringeLock = (a0: number, a1: number, tipY: number, width: number): void =>
+    lock(head, [skull(a0 * 0.4, HEAD_HEIGHT - 0.012, 0.03), skull(lerp(a0, a1, 0.3), 0.47, 0.032), skull(lerp(a0, a1, 0.72), 0.385, 0.031), skull(a1, tipY, 0.022)], { width, thick: 0.013 });
+  for (const s of [-1, 1]) {
+    fringeLock(s * 0.06, s * 0.42, 0.33, 0.054);
+    fringeLock(s * 0.24, s * 0.7, 0.3, 0.05);
+    // A fine wisp by each cheek.
+    lock(head, [skull(s * 0.55, 0.5, 0.03), skull(s * 0.95, 0.36, 0.032), [Math.sin(s * 1.02) * (RX + 0.026), 0.17, Math.cos(s * 1.02) * (RZ + 0.03)], [Math.sin(s * 1.02) * (RX + 0.014), 0.02, Math.cos(s * 1.02) * (RZ + 0.016)]], { width: 0.026, thick: 0.01 });
+  }
+
+  // Long hair down the back, on a swaying joint.
+  const sway: Group[] = [];
+  const tail = joint(head, "long-hair", [0, 0.3, -0.17]);
+  sway.push(tail);
+  for (let k = 0; k < 8; k++) {
+    const u = ((k / 7) * 2 - 1) * 1.25, top = skull(Math.PI + u, 0.29, 0.03);
+    const x0 = top[0], z0 = top[2] + 0.17, endY = -0.66;
+    lock(tail, [[x0 * 0.9, 0.02, z0], [x0 * 1.1, endY * 0.27, z0 - 0.012], [x0 * 1.02, endY * 0.68, z0 - 0.004], [x0 * 0.78, endY + (k % 2) * 0.035, z0 + 0.03]],
+      { width: 0.058, thick: 0.019, outFrom: [0, -0.2, 0.4], rootWidth: 0.9, rootShade: 0.78, tipStart: 0.62 }, hairFlow);
+  }
+
+  // Double loops (shuanghuan): two standing coils of hair on the crown, each wound with a coral cord.
+  for (const s of [-1, 1]) {
+    lock(head, [skull(s * 0.25, 0.5, 0.03), [s * 0.08, 0.6, -0.04], [s * 0.15, 0.7, -0.05], [s * 0.2, 0.64, -0.05], [s * 0.14, 0.58, -0.04]], { width: 0.05, thick: 0.03, outFrom: [s * 0.14, 0.64, -0.3], rootWidth: 0.9, rootShade: 0.8, tipStart: 0.8 }, hairFlow);
+    ring(head, [s * 0.15, 0.645, -0.045], 0.058, 0.024, C.hair, [0, 0, s * 0.35]);
+    ring(head, [s * 0.098, 0.6, -0.045], 0.03, 0.008, C.sash, [Math.PI / 2, 0, s * 0.6]);
+  }
+  orb(head, [0, 0.57, -0.06], [0.09, 0.05, 0.08], C.hair);
+
+  // Buyao: a gold hairpin through the right loop, a flower at its head and three strands of beads that swing.
+  const pin = new Group();
+  pin.position.set(-0.13, 0.6, 0.02);
+  pin.rotation.set(0, 0, 0.35);
+  head.add(pin);
+  strap(pin, [[0.06, -0.02, 0], [0, 0, 0], [-0.06, 0.02, 0]], 0.004, 0.004, C.gold, [0, -1, 0]);
+  for (let k = 0; k < 5; k++) {
+    const a = (k * TAU) / 5;
+    orb(pin, [-0.06 + Math.cos(a) * 0.014, 0.02 + Math.sin(a) * 0.014, 0.004], [0.011, 0.011, 0.005], C.gold);
+  }
+  orb(pin, [-0.06, 0.02, 0.008], [0.007, 0.007, 0.005], C.sash);
+  const beads = joint(pin, "buyao", [-0.06, 0.006, 0]);
+  sway.push(beads);
+  for (const [k, x] of [-0.012, 0, 0.012].entries()) {
+    strap(beads, [[x, 0, 0], [x, -0.04, 0], [x, -0.075 - k * 0.012, 0]], 0.0016, 0.0016, C.gold, [x, -0.04, -1]);
+    orb(beads, [x, -0.08 - k * 0.012, 0], [0.008, 0.009, 0.008], k === 1 ? C.jade : C.gold);
+  }
+
+  // ---- Merge: one mesh per joint and material ----------------------------------------------------
+  for (const [parent, byMat] of batches) {
+    for (const [m, parts] of byMat) {
+      const g = parts.length === 1 ? parts[0] : mergeGeometries(parts);
+      if (!g) throw new Error("the Hanfu figure did not merge");
+      if (parts.length > 1) for (const p of parts) p.dispose();
+      geos.push(g);
+      const mesh = new Mesh(g, m);
+      mesh.castShadow = true;
+      mesh.receiveShadow = false;
+      mesh.userData.noPick = true;
+      mesh.raycast = () => {};
+      parent.add(mesh);
+    }
+  }
+  sphereBase.dispose();
+  root.traverse((o) => { o.userData.noPick = true; });
+
+  // Hats and glasses are drawn for a life-size head: scale them up to this one and lower the glasses to its eyes.
+  root.updateMatrixWorld(true);
+  const headAt = root.worldToLocal(head.getWorldPosition(new Vector3()));
+  const gearFit = (lift: number, k: number): Matrix4 =>
+    head.matrixWorld.clone().invert().multiply(root.matrixWorld)
+      .multiply(new Matrix4().makeTranslation(headAt.x, headAt.y + lift, headAt.z))
+      .multiply(new Matrix4().makeScale(k, k, k));
+  head.userData.gearAlign = gearFit(-0.04, 1.95);
+  head.userData.glassesAlign = gearFit(-0.11, 1.95);
+
+  // ---- Animation -------------------------------------------------------------------------------
+  const rightHand = arms.find((a) => a.sign < 0)!.hand;
+  let phase = 0, lastT: number | undefined, headVisible = true, eyesOpen = true;
+
+  const pose = (moving: number, speed: number, t: number, onScooter: boolean): void => {
+    const dt = lastT === undefined ? 0 : clamp(t - lastT, 0, 0.15);
+    lastT = t;
+    const m = onScooter ? 0 : clamp(moving, 0, 1);
+    const runK = clamp((speed - 2.6) / 1.4, 0, 1);
+    if (m > 0.02) phase += dt * lerp(8, 12.5, runK) * (0.4 + 0.6 * m);
+
+    // Blink twice in a while.
+    const beat = (t + 1.7) % 4.3;
+    const shut = beat < 0.14 || (beat > 1.5 && beat < 1.64);
+    if (faceOpen && faceShut && shut === eyesOpen) {
+      eyesOpen = !shut;
+      face.map = eyesOpen ? faceOpen : faceShut;
+    }
+
+    root.position.y = onScooter ? DECK : 0;
+    const breathe = Math.sin(t * 2.1);
+    const swingK = lerp(0.2, 0.22, runK), liftK = lerp(0.62, 0.65, runK);
+    let reach = 0;
+    for (const { sign, thigh, knee } of legs) {
+      const s = m > 0.02 ? Math.sin(phase) * sign : 0;
+      const swing = -s * swingK * m;
+      const through = m > 0.02 ? Math.max(0, Math.cos(phase) * sign) : 0;
+      const lift = through * through * liftK * m;
+      reach = Math.max(reach, legReach(swing, lift));
+      if (onScooter) {
+        thigh.rotation.set(sign > 0 ? -0.12 : 0.1, 0, 0);
+        knee.rotation.set(0.12, 0, 0);
+      } else {
+        thigh.rotation.set(swing, 0, 0);
+        knee.rotation.set(lift, 0, 0);
+      }
+    }
+    hips.position.y = m > 0.02 ? reach : HIPS_Y;
+    motion.position.y = runK * m * Math.abs(Math.cos(phase)) * 0.035;
+    motion.rotation.set(0, 0, m * Math.sin(phase) * lerp(0.035, 0.05, runK));
+    torso.rotation.set(runK * m * 0.16 + (onScooter ? 0.05 : 0), m * Math.sin(phase) * 0.07, 0);
+    torso.scale.y = 1 + (1 - m) * breathe * 0.008;
+    head.rotation.set(
+      m > 0.02 ? Math.abs(Math.sin(phase)) * 0.025 - runK * 0.1 : Math.sin(t * 0.9) * 0.012,
+      m > 0.02 || onScooter ? 0 : Math.sin(t * 0.55) * 0.09,
+      m > 0.02 || onScooter ? 0 : Math.sin(t * 0.7) * 0.022,
+    );
+
+    const stride = Math.sin(phase) * lerp(0.48, 0.68, runK) * m;
+    for (const { sign, arm, elbow } of arms) {
+      if (onScooter) {
+        arm.rotation.set(-0.95, 0, sign * 0.08);
+        elbow.rotation.set(-0.55, 0, 0);
+      } else {
+        arm.rotation.set(stride * sign * 0.6 + (1 - m) * 0.03, 0, sign * (0.24 + (1 - m) * breathe * 0.012));
+        elbow.rotation.set(-lerp(0.05, 0.3, m), 0, 0);
+      }
+    }
+
+    // The bell gives the striding knees room and sways a little.
+    const sz = onScooter ? 1.2 : lerp(1, lerp(1.36, 1.5, runK), m);
+    skirt.scale.set(onScooter ? 1.15 : 1, onScooter ? 0.8 : 1, sz);
+    skirt.rotation.set(runK * m * 0.04 + (m > 0.02 ? Math.sin(phase * 2) * 0.018 : Math.sin(t * 1.7) * 0.006), 0, -m * Math.sin(phase) * 0.03);
+
+    sway.forEach((p, i) => {
+      const trail = lerp(0, lerp(0.14, 0.34, runK), m);
+      const flutter = m > 0.02 ? Math.sin(t * 12 + i) * 0.035 : Math.sin(t * 1.8 + i) * 0.018;
+      p.rotation.set(trail + flutter, 0, Math.sin(t * 2.3 + i) * 0.02);
+    });
+  };
+
+  pose(0, 0, 0, false);
+
+  return {
+    root,
+    hips,
+    head,
+    rightHand,
+    pose,
+    setHeadVisible(visible: boolean): void {
+      headVisible = visible;
+      head.visible = headVisible;
+      head.scale.setScalar(headVisible ? HEAD_SCALE : 1e-3);
+    },
+    dispose(): void {
+      root.removeFromParent();
+      for (const g of geos) g.dispose();
+      for (const m of mats) m.dispose();
+      for (const t of texs) t.dispose();
+    },
+  };
+}

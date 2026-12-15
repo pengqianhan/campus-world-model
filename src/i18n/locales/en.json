@@ -1135,7 +1135,7 @@
     },
     "groups": {
       "presets": "Quick characters",
-      "presetsHint": "5 CC0 characters and this site’s own walker",
+      "presetsHint": "5 CC0 characters, this site’s own walker and a Hanfu student drawn from code",
       "gear": "Accessories",
       "boothDesign": "Booth look",
       "profile": "Profile card"
@@ -1152,7 +1152,9 @@
       "sunnyScholar": "Quad Casual",
       "sunnyScholarTag": "Cartoon · Light Tee",
       "campusWalker": "Campus Walker",
-      "campusWalkerTag": "Original · This site’s own"
+      "campusWalkerTag": "Original · This site’s own",
+      "hanfuClub": "Hanfu Club",
+      "hanfuClubTag": "Original · Ancient costume"
     },
     "fields": {
       "hatId": "Hat",

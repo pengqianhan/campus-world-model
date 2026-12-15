@@ -25,6 +25,7 @@ import {
 import { parseClientMessage } from "../src/shared/venue.ts";
 import { MAX_VRM_BYTES, validateVrmBuffer } from "../src/app/vrmStorage.ts";
 import { createStylizedRig, type StylizedBodyId } from "../src/scene/stylizedFigures.ts";
+import { Box3 } from "three";
 
 describe("local appearance v1", () => {
   it("keeps an empty backpack slot and valid colours through JSON", () => {
@@ -157,8 +158,8 @@ describe("local appearance v1", () => {
     expect(b1.booth).not.toEqual(b2.booth);
   });
 
-  it("supports all 7 body styles, 7 hairstyles, 3 tops, 3 bottom styles, and 16 palettes through parseAppearance", () => {
-    expect(catalogue.bodyId).toEqual(["vrm", "student", "feminine", "tripo", "bot", "chibi", "voxel"]);
+  it("supports all 8 body styles, 7 hairstyles, 3 tops, 3 bottom styles, and 16 palettes through parseAppearance", () => {
+    expect(catalogue.bodyId).toEqual(["vrm", "student", "feminine", "tripo", "bot", "chibi", "voxel", "hanfu"]);
     expect(catalogue.hairId).toEqual(["sweep", "crop", "bob", "ponytail", "longwave", "buns", "curls"]);
     expect(catalogue.topId).toEqual(["crew", "jacket", "cardigan"]);
     expect(catalogue.bottomId).toEqual(["trousers", "skirt", "shorts"]);
@@ -232,17 +233,20 @@ describe("local appearance v1", () => {
     expect(orgKept.bodyId).toBe("student");
   });
 
-  it("exposes 5 unique CC0 starter character presets and the site's own walker, all round-tripping cleanly through parseAppearance", () => {
-    expect(CHARACTER_PRESETS).toHaveLength(6);
+  it("exposes 5 unique CC0 starter character presets, the site's own walker and the Hanfu student, all round-tripping cleanly through parseAppearance", () => {
+    expect(CHARACTER_PRESETS).toHaveLength(7);
     const ids = CHARACTER_PRESETS.map((p) => p.id);
-    const own = CHARACTER_PRESETS.at(-1)!;
-    expect(own.id).toBe("campusWalker");
-    expect(own.appearance.bodyId).toBe("tripo");
+    const [own, hanfu] = CHARACTER_PRESETS.slice(-2);
+    expect(own!.id).toBe("campusWalker");
+    expect(own!.appearance.bodyId).toBe("tripo");
+    expect(hanfu!.id).toBe("hanfuClub");
+    expect(hanfu!.appearance.bodyId).toBe("hanfu");
+    expect(STUDIO_BODY_IDS).toContain("hanfu");
     expect(CHARACTER_PRESETS[0]!.appearance.bodyId).toBe("vrm");
-    const cc0 = CHARACTER_PRESETS.slice(0, -1);
+    const cc0 = CHARACTER_PRESETS.slice(0, -2);
     const vrmIds = cc0.map((p) => p.appearance.vrmId);
     expect(new Set(vrmIds)).toEqual(new Set(VRM_IDS));
-    expect(ids).toEqual(["bobaGirl", "artGirl", "voxelMaker", "cyberBot", "sunnyScholar", "campusWalker"]);
+    expect(ids).toEqual(["bobaGirl", "artGirl", "voxelMaker", "cyberBot", "sunnyScholar", "campusWalker", "hanfuClub"]);
     for (const preset of cc0) expect(preset.appearance.bodyId).toBe("vrm");
     for (const preset of CHARACTER_PRESETS) {
       expect(parseAppearance(preset.appearance)).toEqual(preset.appearance);
@@ -367,5 +371,28 @@ describe("local appearance v1", () => {
       a.dispose();
       b.dispose();
     }
+  });
+
+  it("builds the Hanfu student as a posable rig with the usual mounts, without a DOM for its painted textures", () => {
+    const rig = createStylizedRig(parseAppearance({ ...defaultAppearance, bodyId: "hanfu" }));
+    expect(rig.root.getObjectByName("Hips")).toBe(rig.hips);
+    expect(rig.root.getObjectByName("Head")).toBe(rig.head);
+    expect(rig.root.getObjectByName("RightHand")).toBe(rig.rightHand);
+    expect(rig.root.getObjectByName("RightHandIndex1")?.parent).toBe(rig.rightHand);
+    rig.root.updateMatrixWorld(true);
+    const crown = new Box3().setFromObject(rig.root);
+    expect(crown.min.y).toBeGreaterThan(-0.02);
+    expect(crown.max.y).toBeGreaterThan(1.35);
+    expect(crown.max.y).toBeLessThan(1.7);
+    rig.pose(1, 4.2, 0.5, false);
+    rig.pose(0, 0, 1.0, true);
+    expect(rig.root.position.y).toBeCloseTo(0.15, 5);
+    rig.pose(0, 0, 1.2, false);
+    expect(rig.root.position.y).toBeCloseTo(0, 5);
+    rig.setHeadVisible(false);
+    expect(rig.head.scale.x).toBeLessThan(0.01);
+    rig.setHeadVisible(true);
+    expect(rig.head.scale.x).toBeGreaterThan(0.5);
+    rig.dispose();
   });
 });
