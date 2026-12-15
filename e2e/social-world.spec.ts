@@ -255,7 +255,7 @@ test("break-ui: long unbreakable text does not overflow social drawer or entity 
   expect(cardOverflow).toBeLessThanOrEqual(1);
 });
 
-test("redesigned 12-character 1-screen Studio & in-world campus vehicles with [F] boarding and jet-flight", async ({ page }) => {
+test("redesigned 6-character 1-screen Studio & in-world campus vehicles with [F] boarding and jet-flight", async ({ page }) => {
   await open(page, "?walk=1&view=follow&light=day&time=preview&date=2026-03-20&t=15:00");
   await page.waitForFunction(() => window.__walker?.ready(), undefined, { timeout: 30_000 });
   await expect(page.locator("#game-panel")).toHaveCount(0);
@@ -276,7 +276,7 @@ test("redesigned 12-character 1-screen Studio & in-world campus vehicles with [F
     expect(m.radius, m.id).toBe("999px");
   }
 
-  // Open 1-screen Studio directly, check 12 preset characters and tall full-body preview canvas.
+  // Open 1-screen Studio directly, check the 6 preset characters and tall full-body preview canvas.
   await page.locator("#identity-capsule button").first().click();
   const studio = page.locator(".identity-wizard");
   await expect(studio).toBeVisible();
