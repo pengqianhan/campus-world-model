@@ -29,6 +29,7 @@ import {
   type Material,
   type Texture,
 } from "three";
+import type { BeardFit } from "./figureGear.ts";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { StylizedRig } from "./stylizedFigures.ts";
 import { DECK } from "./rides.ts";
@@ -1186,6 +1187,24 @@ export function createStudentRig(kind: StudentKind): StylizedRig {
       .multiply(new Matrix4().makeScale(k, k, k));
   head.userData.gearAlign = gearFit(-0.04, 1.95);
   head.userData.glassesAlign = gearFit(-0.11, 1.95);
+  // A beard lies on this face: the canonical mouth (y 0.083) goes to the painted mouth (y 0.087), the
+  // jaw spreads out to the cheeks, and each tuft sits on the head's surface, turned to face out from it.
+  const ringAt = (y: number): Ring => {
+    const k = clamp(((y - HEAD_MID) / HEAD_MID + 1) * 17, 0, 33.999), i = Math.floor(k), f = k - i;
+    const r0 = headRings[i]!, r1 = headRings[i + 1]!;
+    return [y, lerp(r0[1], r1[1], f), lerp(r0[2], r1[2], f)];
+  };
+  const beardFit: BeardFit = ([x, y]) => {
+    const fy = y >= 0.083 ? 0.087 + (y - 0.083) * 1.9 : 0.087 + (y - 0.083) * 0.95;
+    const [, rx, rz] = ringAt(fy);
+    // Higher up the jaw, the beard reaches out towards the ears.
+    const fx = clamp(-x * (1.75 + Math.max(0, y - 0.083) * 9), -rx * 0.97, rx * 0.97);
+    const s = fx / rx, fz = rz * Math.sqrt(1 - s * s);
+    // The moustache keeps to the small painted mouth; tufts round the jaw grow to read at this size.
+    const onLip = Math.abs(y - 0.083) < 0.008;
+    return { at: [fx, fy, fz - 0.004], scale: onLip ? 1.45 : 2.1, yaw: Math.asin(s) * (rx / rz > 1 ? 1 : rx / rz) };
+  };
+  head.userData.beardFit = beardFit;
 
   // ---- Animation -------------------------------------------------------------------------------
   const rightHand = arms.find((a) => a.sign < 0)!.hand;

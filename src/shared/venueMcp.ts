@@ -65,7 +65,7 @@ export const REMOTE_MCP_TOOLS = [
         appearance: {
           type: "object",
           description:
-            "Optional AvatarAppearance v1 object (supports bodyId: 'vrm', vrmId: 'vrm-2', 'vrm-3', 'vrm-6', 'vrm-7' or 'vrm-12', vrmUrl: 'https://...', hatId, glassesId, headsetId, palette: { skin, clothes, accent }).",
+            "Optional AvatarAppearance v1 object (supports bodyId: 'vrm', vrmId: 'vrm-2', 'vrm-3', 'vrm-6', 'vrm-7' or 'vrm-12', vrmUrl: 'https://...', hatId, glassesId, headsetId, beardId, palette: { skin, clothes, accent }).",
         },
       },
       required: ["name"],

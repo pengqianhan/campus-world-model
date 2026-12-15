@@ -824,6 +824,7 @@ function compactAppearanceForPrompt(look: Appearance): Record<string, unknown> {
   if (look.hatId) out.hatId = look.hatId;
   if (look.glassesId) out.glassesId = look.glassesId;
   if (look.headsetId) out.headsetId = look.headsetId;
+  if (look.beardId) out.beardId = look.beardId;
   return out;
 }
 

@@ -17,6 +17,7 @@ import {
 } from "three";
 import {
   type Appearance,
+  type BeardId,
   type GlassesId,
   type HandPropId,
   type HatId,
@@ -238,6 +239,79 @@ function buildGlassesParts(
     return { solid, glow };
   }
   return { solid };
+}
+
+const BEARD = "#3b2a22";
+
+/** One flattened ellipsoid of beard: centre, radii, tilt about z (the face's forward axis). */
+type Tuft = { at: [number, number, number]; r: [number, number, number]; tilt: number };
+
+/**
+ * Where a head wants a beard tuft drawn for a canonical one: a head whose face is not the
+ * glasses-frame face (the round-headed students) sets this on its Head bone as `userData.beardFit`.
+ * It returns the tuft's centre, a scale for its radii and the turn about y that lays it on the face.
+ */
+export type BeardFit = (at: [number, number, number]) => { at: [number, number, number]; scale: number; yaw: number };
+
+/** The tufts of a beard in the glasses frame: eyes at y 0.148, the face front at z -0.135, the head's front towards -z. */
+function beardTufts(id: Exclude<BeardId, "">): Tuft[] {
+  const out: Tuft[] = [];
+  const moustache = (thick: number): void => {
+    for (const side of [-1, 1]) out.push({ at: [side * 0.026, 0.083, -0.137], r: [0.03, thick, 0.012], tilt: side * -0.28 });
+  };
+  switch (id) {
+    case "moustache":
+      moustache(0.011);
+      break;
+    case "goatee":
+      moustache(0.008);
+      out.push({ at: [0, 0.03, -0.128], r: [0.026, 0.03, 0.016], tilt: 0 });
+      for (const side of [-1, 1]) out.push({ at: [side * 0.04, 0.058, -0.127], r: [0.007, 0.024, 0.008], tilt: side * 0.25 });
+      break;
+    case "fullbeard": {
+      moustache(0.012);
+      // Sideburn to sideburn round the jaw, fullest at the chin: overlapping tufts along the jawline.
+      const jaw = [
+        [0.108, 0.13, -0.065, 0.016],
+        [0.104, 0.098, -0.085, 0.019],
+        [0.09, 0.066, -0.104, 0.022],
+        [0.066, 0.042, -0.119, 0.024],
+        [0.034, 0.03, -0.127, 0.026],
+        [0, 0.026, -0.129, 0.027],
+      ] as const;
+      for (let i = 0; i < jaw.length; i++) {
+        for (const f of i < jaw.length - 1 ? [0, 0.5] : [0]) {
+          const p = jaw[i]!, q = jaw[Math.min(i + 1, jaw.length - 1)]!;
+          const [x, y, z, r] = p.map((v, k) => v + (q[k]! - v) * f) as [number, number, number, number];
+          out.push({ at: [x, y, z], r: [r, r * 1.15, r * 0.55], tilt: 0 });
+          if (x) out.push({ at: [-x, y, z], r: [r, r * 1.15, r * 0.55], tilt: 0 });
+        }
+      }
+      break;
+    }
+  }
+  return out;
+}
+
+/** A beard's geometry: in the glasses frame, or laid on a head's own face through `fit` (cached under `fitKey`). */
+function buildBeardGeometry(id: Exclude<BeardId, "">, fit?: BeardFit, fitKey = ""): BufferGeometry {
+  return cachedGeo(solidGeoCache, `beard:${id}:${fitKey}`, () =>
+    beardTufts(id).map(({ at, r, tilt }) => {
+      const g = new SphereGeometry(1, 12, 8);
+      g.scale(r[0], r[1], r[2]);
+      g.rotateZ(tilt);
+      if (fit) {
+        // The face-fitted frame looks towards +z, so the canonical tuft turns round to face it.
+        const placed = fit(at);
+        g.scale(placed.scale, placed.scale, placed.scale);
+        g.rotateY(Math.PI + placed.yaw);
+        g.translate(...placed.at);
+      } else {
+        g.translate(at[0], at[1], at[2]);
+      }
+      return paintCorners(g, BEARD);
+    }),
+  );
 }
 
 function buildHeadsetParts(
@@ -525,7 +599,7 @@ export function disposeAccessoryMeshes(list: Object3D[]): void {
 }
 
 /**
- * Rebuilds and attaches the modular hat, glasses, headset, and hand prop meshes
+ * Rebuilds and attaches the modular hat, glasses, beard, headset, and hand prop meshes
  * for `look` onto `Figure` bones, returning the updated active accessory list.
  */
 export function updateFigureAccessories(
@@ -559,6 +633,14 @@ export function updateFigureAccessories(
       prepareAccessoryNode(glassesNode, "head", glassesAlign, headBone, isTripo ? [0, -0.022, -0.014] : undefined);
       headBone.add(glassesNode);
       next.push(glassesNode);
+    }
+    if (look.beardId) {
+      const fit = headBone.userData.beardFit as BeardFit | undefined;
+      const beard = new Mesh(buildBeardGeometry(look.beardId, fit, fit ? "face" : ""), solidMat());
+      if (fit) prepareAccessoryNode(beard, "head", new Matrix4(), headBone);
+      else prepareAccessoryNode(beard, "head", glassesAlign, headBone, isTripo ? [0, -0.022, -0.014] : undefined);
+      headBone.add(beard);
+      next.push(beard);
     }
     if (look.headsetId) {
       const { solid, glow } = buildHeadsetParts(look.headsetId, accent);

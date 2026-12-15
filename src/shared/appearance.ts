@@ -90,6 +90,7 @@ export const accessoryCatalogue = {
   hatId: ["", "cap", "beanie", "sunhat", "gradcap", "beret"],
   glassesId: ["", "round", "square", "sunglasses", "visor"],
   headsetId: ["", "headphones", "antenna"],
+  beardId: ["", "moustache", "goatee", "fullbeard"],
   handPropId: ["", "boba", "coffee", "laptop", "book", "clipboard"],
 } as const;
 
@@ -102,6 +103,7 @@ export const boothCatalogue = {
 export type HatId = (typeof accessoryCatalogue.hatId)[number];
 export type GlassesId = (typeof accessoryCatalogue.glassesId)[number];
 export type HeadsetId = (typeof accessoryCatalogue.headsetId)[number];
+export type BeardId = (typeof accessoryCatalogue.beardId)[number];
 export type HandPropId = (typeof accessoryCatalogue.handPropId)[number];
 
 export type BoothStructureId = (typeof boothCatalogue.structureId)[number];
@@ -142,6 +144,7 @@ export type Appearance = { [K in keyof typeof catalogue]: (typeof catalogue)[K][
   hatId?: HatId;
   glassesId?: GlassesId;
   headsetId?: HeadsetId;
+  beardId?: BeardId;
   handPropId?: HandPropId;
   entityKind?: "person" | "org";
   booth?: BoothAppearance;
@@ -282,7 +285,7 @@ export function parseAppearance(input: unknown): Appearance {
   const vrmUrl = sanitizeVrmUrl(value.vrmUrl, { allowLocalIdb: true });
   if (vrmUrl) out.vrmUrl = vrmUrl;
 
-  for (const k of ["hatId", "glassesId", "headsetId", "handPropId"] as const) {
+  for (const k of ["hatId", "glassesId", "headsetId", "beardId", "handPropId"] as const) {
     const v = opt(k);
     if (v) (out as Record<typeof k, string>)[k] = v;
   }
@@ -344,6 +347,7 @@ export function randomPersonAppearance(seed = Math.floor(Math.random() * 1_000_0
   const rawHeadset = r() < 0.35 ? pick(accessoryCatalogue.headsetId) : "";
   // Avoid overlapping over-head headphones/antenna with a hat.
   const headsetId = hatId && (rawHeadset === "headphones" || rawHeadset === "antenna") ? "" : rawHeadset;
+  const beardId = r() < 0.2 ? pick(accessoryCatalogue.beardId) : "";
   const accentIdx = pick(STUDIO_ACCENT_INDICES);
 
   const out: Appearance = {
@@ -366,6 +370,7 @@ export function randomPersonAppearance(seed = Math.floor(Math.random() * 1_000_0
   if (hatId) out.hatId = hatId;
   if (glassesId) out.glassesId = glassesId;
   if (headsetId) out.headsetId = headsetId;
+  if (beardId) out.beardId = beardId;
   return out;
 }
 

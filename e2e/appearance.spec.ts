@@ -12,6 +12,7 @@ test("the modular wardrobe & accessories survive a reload, a second walker, and 
   await studio.locator('[data-preset-id="overallsGirl"]').click();
   await studio.getByRole("button", { name: "Beret", exact: true }).click();
   await studio.getByRole("button", { name: "Tech visor", exact: true }).click();
+  await studio.getByRole("button", { name: "Goatee", exact: true }).click();
   await expect(studio.getByText("Hand prop", { exact: true })).toHaveCount(0);
   await studio.getByRole("button", { name: "Save look", exact: true }).click();
   await expect(studio).toHaveCount(0);
@@ -23,6 +24,7 @@ test("the modular wardrobe & accessories survive a reload, a second walker, and 
     bodyId: "overalls",
     hatId: "beret",
     glassesId: "visor",
+    beardId: "goatee",
   });
   await page.evaluate(() => {
     (window.__scene as unknown as CampusScene).walkers.spawn("Peer", [-11, 216], 145);

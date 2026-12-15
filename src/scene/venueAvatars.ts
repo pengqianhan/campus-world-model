@@ -159,6 +159,7 @@ function appearanceSignature(a: Appearance): string {
     a.hatId ?? "",
     a.glassesId ?? "",
     a.headsetId ?? "",
+    a.beardId ?? "",
     a.handPropId ?? "",
     booth,
   ].join("|");

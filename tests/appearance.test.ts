@@ -27,7 +27,8 @@ import {
 import { parseClientMessage } from "../src/shared/venue.ts";
 import { MAX_VRM_BYTES, validateVrmBuffer } from "../src/app/vrmStorage.ts";
 import { createStylizedRig, type StylizedBodyId } from "../src/scene/stylizedFigures.ts";
-import { Box3 } from "three";
+import { Bone, Box3, Vector3 } from "three";
+import { disposeAccessoryMeshes, updateFigureAccessories } from "../src/scene/figureGear.ts";
 
 describe("local appearance v1", () => {
   it("keeps an empty backpack slot and valid colours through JSON", () => {
@@ -55,8 +56,10 @@ describe("local appearance v1", () => {
       hatId: "beret",
       glassesId: "visor",
       headsetId: "headphones",
+      beardId: "goatee",
       handPropId: "boba",
     });
+    expect(parsed.beardId).toBe("goatee");
     expect(parsed.hatId).toBe("beret");
     expect(parsed.glassesId).toBe("visor");
     expect(parsed.headsetId).toBe("headphones");
@@ -67,8 +70,10 @@ describe("local appearance v1", () => {
       hatId: "crown-of-doom",
       glassesId: "",
       headsetId: "laser",
+      beardId: "earpiece",
       handPropId: undefined,
     });
+    expect(sanitized.beardId).toBeUndefined();
     expect(sanitized.hatId).toBeUndefined();
     expect(sanitized.glassesId).toBeUndefined();
     expect(sanitized.headsetId).toBeUndefined();
@@ -376,6 +381,19 @@ describe("local appearance v1", () => {
     expect(crown.min.y).toBeGreaterThan(-0.02);
     expect(crown.max.y).toBeGreaterThan(1.35);
     expect(crown.max.y).toBeLessThan(1.7);
+    // Each beard lies on the lower front of the face: below the eyes, in front of the head's centre.
+    const headBox = new Box3().setFromObject(rig.head);
+    const headMid = headBox.getCenter(new Vector3());
+    for (const beardId of ["moustache", "goatee", "fullbeard"] as const) {
+      const [beard] = updateFigureAccessories((name) => rig.root.getObjectByName(name) as Bone, { ...defaultAppearance, bodyId, beardId }, []);
+      rig.root.updateMatrixWorld(true);
+      const at = new Box3().setFromObject(beard!).getCenter(new Vector3());
+      expect(at.y).toBeGreaterThan(headBox.min.y);
+      expect(at.y).toBeLessThan(headMid.y);
+      expect(at.z).toBeLessThan(headMid.z - 0.1);
+      expect(Math.abs(at.x - headMid.x)).toBeLessThan(0.02);
+      disposeAccessoryMeshes([beard!]);
+    }
     rig.pose(1, 4.2, 0.5, false);
     rig.pose(0, 0, 1.0, true);
     expect(rig.root.position.y).toBeCloseTo(0.15, 5);

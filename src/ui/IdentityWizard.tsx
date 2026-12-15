@@ -483,6 +483,9 @@ export function IdentityWizard() {
                             setAppearance((p) => ({ ...p, glassesId: id || undefined })),
                           )}
                           {chipSection("headsetId", accessoryCatalogue.headsetId, appearance.headsetId ?? "", selectHeadset)}
+                          {chipSection("beardId", accessoryCatalogue.beardId, appearance.beardId ?? "", (id) =>
+                            setAppearance((p) => ({ ...p, beardId: id || undefined })),
+                          )}
 
                           {hasAnyGear && (
                             <div class="studio-section" data-testid="accessory-accent-row">
