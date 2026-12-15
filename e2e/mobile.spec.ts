@@ -264,7 +264,8 @@ test("phone on its side: the map keeps the screen, and a walk puts the stick und
   await expect(page.locator("#status-strip")).toBeHidden();
   const toggle = (await page.locator("#status-toggle").boundingBox())!;
   expect(toggle.height).toBeLessThanOrEqual(44);
-  expect(toggle.y + toggle.height).toBeGreaterThan(390 - 30);
+  // In the top-left capsule beside the site name, so the foot of the short screen stays clear.
+  expect(toggle.y).toBeLessThan(30);
   await shot(page, "06-mobile-landscape");
 
   await open(page, "?walk=1&game=1&light=day&time=preview&date=2026-03-20&t=15:00");

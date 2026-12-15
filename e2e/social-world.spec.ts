@@ -166,17 +166,20 @@ test("bilingual Chinese UI, unified TopBar without Go-to duplicate, Search walk-
   await toggleBtn.click();
   await expect(page.locator("#social-sidebar")).toBeVisible();
 
-  // Exit back to 3D Map and verify #status-toggle and #identity-capsule align side by side on the same bottom baseline.
+  // Exit back to 3D Map: the campus sits in the site name's capsule at the top left, one 40 px row;
+  // the Identity Capsule keeps the bottom-left corner to itself.
   await page.locator("#view-mode-map").click();
-  const dockBoxes = await Promise.all([
+  const [groupBox, statusBox, capsuleBox] = await Promise.all([
+    page.locator(".brand-group").boundingBox(),
     page.locator("#status-toggle").boundingBox(),
     page.locator("#identity-capsule").boundingBox(),
   ]);
-  const [statusBox, capsuleBox] = [dockBoxes[0]!, dockBoxes[1]!];
-  expect(Math.abs(statusBox.height - 40)).toBeLessThanOrEqual(1);
-  expect(Math.abs(capsuleBox.height - 40)).toBeLessThanOrEqual(1);
-  expect(Math.abs(statusBox.y - capsuleBox.y)).toBeLessThanOrEqual(2);
-  expect(statusBox.x + statusBox.width).toBeLessThanOrEqual(capsuleBox.x);
+  expect(Math.abs(groupBox!.height - 40)).toBeLessThanOrEqual(1);
+  expect(statusBox!.y).toBeGreaterThanOrEqual(groupBox!.y);
+  expect(statusBox!.y + statusBox!.height).toBeLessThanOrEqual(groupBox!.y + groupBox!.height);
+  expect(Math.abs(capsuleBox!.height - 40)).toBeLessThanOrEqual(1);
+  expect(capsuleBox!.x).toBeLessThan(30);
+  expect(capsuleBox!.y).toBeGreaterThan(groupBox!.y + 200);
   await page.locator("#view-mode-walk").click();
   await page.waitForFunction(() => window.__walker?.ready(), undefined, { timeout: 30_000 });
 

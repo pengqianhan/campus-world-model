@@ -172,7 +172,7 @@ export function SocialSidebar() {
         onClick={() => (sidebarOpen.value = true)}
       >
         <Icon name="users" size={15} />
-        <span>{t("social.title")}</span>
+        <span>{t("social.short")}</span>
         <span class="social-toggle-count">{visibleEntities.length}</span>
       </button>
     );

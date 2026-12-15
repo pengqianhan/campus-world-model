@@ -1,10 +1,11 @@
-// The bar across the top: site name (click to return to the campus), 3D Map / Street Walk toggle,
+// The bar across the top: site name (click to return to the campus) with the campus beside it, 3D Map / Street Walk toggle,
 // Search, social toggle, and Settings. About is at the site's root since 2026-11-10 (the maintainer);
 // the attribution links there.
 import { pick, t } from "../app/i18n.ts";
 import { plazaEntities, sidebarOpen } from "../app/social.ts";
 import { data, goHome, panel, selBuilding, status, timeMode, type PanelId } from "../app/state.ts";
 import { stopWalking, walkerOn } from "../app/walker.ts";
+import { CampusToggle } from "./CampusStatus.tsx";
 import { Icon, IconButton, noCalendar } from "./common.tsx";
 import { settingsOpen } from "./SettingsPopover.tsx";
 import { enterStreetWalk, useCompactSocialBar } from "./SocialSidebar.tsx";
@@ -42,13 +43,17 @@ export function TopBar() {
 
   return (
     <header class="topbar">
-      <button type="button" class="brand" onClick={() => goHome()} title={t("nav.home")} aria-label={`${t("app.title")} — ${t("nav.home")}`}>
-        {/* A name longer than every one that fits a 390 px phone at 16 px (Otago World Model, 17
-            characters) is drawn smaller on phones (styles.css, .brand-name.long). DESIGN.md, section 6,
-            asks such a name for a shorter form there; this keeps it whole instead (a judgement in #114). */}
-        <span class={t("app.title").length > 17 ? "brand-name long" : "brand-name"}>{t("app.title")}</span>
-        <span class="brand-tag">{t("app.tagline")}</span>
-      </button>
+      {/* One capsule at the top left: the site name (back to the campus) and, beside it, the campus with its panel. */}
+      <div class="brand-group">
+        <button type="button" class="brand" onClick={() => goHome()} title={t("nav.home")} aria-label={`${t("app.title")} — ${t("nav.home")}`}>
+          {/* A name longer than every one that fits a 390 px phone at 16 px (Otago World Model, 17
+              characters) is drawn smaller on phones (styles.css, .brand-name.long). DESIGN.md, section 6,
+              asks such a name for a shorter form there; this keeps it whole instead (a judgement in #114). */}
+          <span class={t("app.title").length > 17 ? "brand-name long" : "brand-name"}>{t("app.title")}</span>
+          <span class="brand-tag">{t("app.tagline")}</span>
+        </button>
+        <CampusToggle />
+      </div>
       {selBuilding.value && (
         <button type="button" class="btn back" onClick={() => goHome()}>
           <Icon name="back" />

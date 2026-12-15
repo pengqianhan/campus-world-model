@@ -2395,6 +2395,7 @@
 .in-building .social-sidebar,
 .in-building .social-toggle,
 .in-building .identity-capsule,
+.has-status-open .social-toggle,
 .has-status-open .identity-capsule {
   display: none;
 }

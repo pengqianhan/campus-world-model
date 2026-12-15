@@ -398,7 +398,7 @@ test("the top bar links straight to the source code on GitHub, beside Search", a
   await expect(link).toBeVisible();
 });
 
-test("the campus panel starts shut, as a small button with the campus's name and the walk's beside it, and opens and shuts from there or with Escape", async ({ page }) => {
+test("the campus panel starts shut, as the campus's name beside the site name in the top-left capsule, and opens and shuts from there or with Escape", async ({ page }) => {
   await open(page, "?light=day");
   const toggle = page.locator("#status-toggle");
   const strip = page.locator("#status-strip");
@@ -406,13 +406,14 @@ test("the campus panel starts shut, as a small button with the campus's name and
   await expect(toggle).toContainText("City Campus");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(strip).toBeHidden();
-  // Small, and in the corner the panel opens from, so the map has the screen.
+  // Small, in the site name's capsule at the top left, which the panel opens below.
   const box = (await toggle.boundingBox())!;
-  const view = page.viewportSize()!;
+  const brand = (await page.locator(".brand-group .brand").boundingBox())!;
   expect(box.width).toBeLessThan(220);
   expect(box.height).toBeLessThanOrEqual(44);
-  expect(box.x).toBeLessThan(30);
-  expect(view.height - (box.y + box.height)).toBeLessThan(30);
+  expect(box.y).toBeLessThan(30);
+  expect(box.x).toBeGreaterThanOrEqual(brand.x + brand.width - 1);
+  expect(box.x - (brand.x + brand.width)).toBeLessThan(4);
   // Street Walk lives cleanly in the top bar without duplicating a second button beside City Campus.
   await expect(page.locator("#walk-start")).toHaveCount(0);
   await expect(page.locator("#view-mode-walk")).toBeVisible();
