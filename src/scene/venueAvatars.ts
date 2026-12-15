@@ -103,14 +103,22 @@ function orgBadge(a: Appearance): string {
   return "Booth";
 }
 
+/** The org's badge, left out when the name already ends in it ("Vibe Coding Club", not "… Club Club"). */
+function orgSub(name: string, a: Appearance): string | undefined {
+  const badge = orgBadge(a);
+  const last = name.trim().split(/\s+/).pop() ?? "";
+  return last.toLowerCase() === badge.toLowerCase() ? undefined : badge;
+}
+
 function labelMeta(
   kind: ActorKind,
   appearance: Appearance,
+  name: string,
 ): { className: string; sub?: string; sayBase: number } {
   if (appearance.entityKind === "org") {
     return {
       className: "lbl-walker lbl-venue-org",
-      sub: orgBadge(appearance),
+      sub: orgSub(name, appearance),
       sayBase: 4.15,
     };
   }
@@ -414,7 +422,7 @@ export class VenueAvatars {
     carriedSpeech?: { text: string; until: number },
   ): RemoteAvatar {
     const isOrg = appearance.entityKind === "org";
-    const meta = labelMeta(p.kind, appearance);
+    const meta = labelMeta(p.kind, appearance, p.name);
     const stagger = speechStagger(p.id);
 
     const nameLabel: LabelSpec = {
@@ -528,7 +536,7 @@ export class VenueAvatars {
     kind: ActorKind,
     appearance: Appearance,
   ): void {
-    const meta = labelMeta(kind, appearance);
+    const meta = labelMeta(kind, appearance, name);
     av.name = name;
     av.kind = kind;
     av.sayLift = meta.sayBase + speechStagger(av.id);
