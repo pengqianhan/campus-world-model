@@ -1127,7 +1127,7 @@
       "applyBtn": "应用",
       "localReady": "已加载本地形象",
       "remoteReady": "已启用远程形象",
-      "hint": "支持开源 CC0 .glb 与 VRoid .vrm (0.x / 1.0) 文件或 HTTPS 链接（上限 25 MB）。",
+      "hint": "支持带骨骼的 .glb 与 VRoid .vrm (0.x / 1.0) 文件或 HTTPS 链接（上限 25 MB）。",
       "localHint": "已保存在当前浏览器本地；填写 HTTPS 链接可让远程访客与 Agent 同步可见。",
       "errTooLarge": "模型文件体积超过 25 MB 上限。",
       "errInvalid": "文件不是有效的 glTF 2.0 VRM 或独立 .glb 模型。",

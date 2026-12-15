@@ -52,7 +52,7 @@ export const TOOLS = [
         appearance: {
           type: "object",
           description:
-            "Optional AvatarAppearance v1 object (supports bodyId: 'vrm', vrmId: 'vrm-2', 'vrm-3', 'vrm-6', 'vrm-7' or 'vrm-12', and vrmUrl: 'https://...' for VRM/GLB avatars, plus hatId, glassesId, headsetId, beardId, handPropId, palette).",
+            "Optional AvatarAppearance v1 object (supports bodyId: one of the drawn students ('hanfu', 'scholar', 'hoodie', 'varsity', 'gown', 'track', 'overalls', 'raincoat', 'labcoat') or 'vrm' with vrmUrl: 'https://...' for the agent's own VRM/GLB, plus hatId, glassesId, headsetId, beardId, handPropId, palette).",
         },
         url: {
           type: "string",

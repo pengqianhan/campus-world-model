@@ -308,7 +308,7 @@ test("redesigned 9-character 1-screen Studio & in-world campus vehicles with [F]
   await expect(studio).toBeVisible();
   await expect(studio.locator('[data-testid="accessory-accent-row"]')).toHaveCount(0);
   await studio.locator(".studio-custom-summary").click();
-  await studio.locator('[data-testid="vrm-file-input"]').setInputFiles("public/models/avatars/vrm-3.glb");
+  await studio.locator('[data-testid="vrm-file-input"]').setInputFiles("public/models/student.glb");
   await expect(studio.locator('[data-testid="vrm-clear-custom"]')).toBeVisible();
   await studio.getByRole("button", { name: "Save look", exact: true }).click();
   await expect(studio).toHaveCount(0);

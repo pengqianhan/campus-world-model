@@ -56,21 +56,18 @@ export const BOOTH_PALETTES: readonly BoothPalette[] = [
   { id: "slate", primary: "#e5e9ee", secondary: "#495a6b", trim: "#242f3a" },
 ];
 
-/** The bundled CC0 characters kept from the original twelve; their files keep their first numbers. */
-export const VRM_IDS = ["vrm-2", "vrm-3", "vrm-6", "vrm-7", "vrm-12"] as const;
-export type VrmId = (typeof VRM_IDS)[number];
-/** The bundled character a VRM look falls back to when it names none, or one no longer bundled. */
-export const DEFAULT_VRM_ID: VrmId = "vrm-2";
-
 /** URI marker referencing a user-uploaded .vrm binary stored locally in IndexedDB. */
 export const LOCAL_VRM_URI = "idb://custom-avatar" as const;
 
 /** The round-headed students drawn from code (src/scene/chibiStudents.ts): fixed designs, each its own body. */
 export const DRAWN_BODY_IDS = ["hanfu", "scholar", "hoodie", "varsity", "gown", "track", "overalls", "raincoat", "labcoat"] as const;
-export type DrawnBodyId = (typeof DRAWN_BODY_IDS)[number];
-export const isDrawnBody = (bodyId: string): bodyId is DrawnBodyId => (DRAWN_BODY_IDS as readonly string[]).includes(bodyId);
+/** Drawn figures that belong to one organisation's booth, not to the studio: "coder" is the Vibe Coding Club's Vibe Coder. */
+export const ORG_BODY_IDS = ["coder"] as const;
+export type DrawnBodyId = (typeof DRAWN_BODY_IDS)[number] | (typeof ORG_BODY_IDS)[number];
+export const isDrawnBody = (bodyId: string): bodyId is DrawnBodyId =>
+  (DRAWN_BODY_IDS as readonly string[]).includes(bodyId) || (ORG_BODY_IDS as readonly string[]).includes(bodyId);
 
-/** Body styles kept by Appearance Studio: the drawn students, and a custom VRM/GLB (or a bundled CC0 VRM an agent asks for). */
+/** Body styles kept by Appearance Studio: the drawn students, and a custom VRM/GLB the visitor brings. */
 export const STUDIO_BODY_IDS = ["vrm", ...DRAWN_BODY_IDS] as const;
 export type StudioBodyId = (typeof STUDIO_BODY_IDS)[number];
 
@@ -78,7 +75,7 @@ export type StudioBodyId = (typeof STUDIO_BODY_IDS)[number];
 export const STUDIO_ACCENT_INDICES = [13, 14, 15] as const;
 
 export const catalogue = {
-  bodyId: ["vrm", "student", "feminine", "bot", "chibi", "voxel", "hanfu", "scholar", "hoodie", "varsity", "gown", "track", "overalls", "raincoat", "labcoat"],
+  bodyId: ["vrm", "student", "feminine", "bot", "chibi", "voxel", "hanfu", "scholar", "hoodie", "varsity", "gown", "track", "overalls", "raincoat", "labcoat", "coder"],
   hairId: ["sweep", "crop", "bob", "ponytail", "longwave", "buns", "curls"],
   topId: ["crew", "jacket", "cardigan"],
   bottomId: ["trousers", "skirt", "shorts"],
@@ -139,7 +136,6 @@ export interface AppearancePalette {
 export type Appearance = { [K in keyof typeof catalogue]: (typeof catalogue)[K][number] } & {
   version: 1;
   palette: AppearancePalette;
-  vrmId?: VrmId;
   vrmUrl?: string;
   hatId?: HatId;
   glassesId?: GlassesId;
@@ -264,9 +260,12 @@ export function parseAppearance(input: unknown): Appearance {
     if (n >= 0) palette[k] = n;
   }
 
+  const vrmUrl = sanitizeVrmUrl(value.vrmUrl, { allowLocalIdb: true });
+  const bodyId = id("bodyId");
   const out: Appearance = {
     version: 1,
-    bodyId: id("bodyId"),
+    // No model ships with the site: a VRM body without its own model is the first drawn student.
+    bodyId: bodyId === "vrm" && !vrmUrl ? DRAWN_BODY_IDS[0] : bodyId,
     hairId: id("hairId"),
     topId: id("topId"),
     bottomId: id("bottomId"),
@@ -275,13 +274,6 @@ export function parseAppearance(input: unknown): Appearance {
     palette,
   };
 
-  const vrmId = (VRM_IDS as readonly unknown[]).includes(value.vrmId) ? (value.vrmId as VrmId) : undefined;
-  if (out.bodyId === "vrm") {
-    out.vrmId = vrmId ?? DEFAULT_VRM_ID;
-  } else if (vrmId) {
-    out.vrmId = vrmId;
-  }
-  const vrmUrl = sanitizeVrmUrl(value.vrmUrl, { allowLocalIdb: true });
   if (vrmUrl) out.vrmUrl = vrmUrl;
 
   for (const k of ["hatId", "glassesId", "headsetId", "beardId", "handPropId"] as const) {
@@ -337,7 +329,7 @@ function seededRand(seed: number): () => number {
   };
 }
 
-/** Generates a varied combinatorial person/agent appearance (the bundled CC0 characters + non-conflicting props). */
+/** Generates a varied combinatorial person/agent appearance (the drawn students + non-conflicting props). */
 export function randomPersonAppearance(seed = Math.floor(Math.random() * 1_000_000)): Appearance {
   const r = seededRand(seed);
   const pick = <T>(arr: readonly T[]): T => arr[Math.floor(r() * arr.length)]!;

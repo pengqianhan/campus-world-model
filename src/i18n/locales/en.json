@@ -1127,7 +1127,7 @@
       "applyBtn": "Apply",
       "localReady": "Local avatar ready",
       "remoteReady": "Remote avatar active",
-      "hint": "Supports open CC0 .glb / VRoid .vrm (0.x / 1.0) files or HTTPS URLs (max 25 MB).",
+      "hint": "Supports rigged .glb / VRoid .vrm (0.x / 1.0) files or HTTPS URLs (max 25 MB).",
       "localHint": "Saved locally in this browser. Paste an HTTPS URL to share with remote peers & Agents.",
       "errTooLarge": "Avatar file exceeds 25 MB limit.",
       "errInvalid": "File is not a valid glTF 2.0 .vrm or standalone .glb model.",

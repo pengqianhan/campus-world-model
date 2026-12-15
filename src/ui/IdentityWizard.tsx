@@ -20,7 +20,7 @@ import {
 } from "../app/vrmStorage.ts";
 import {
   BOOTH_PALETTES,
-  DEFAULT_VRM_ID,
+  DRAWN_BODY_IDS,
   CHARACTER_PRESETS,
   HUMAN_PALETTES,
   LOCAL_VRM_URI,
@@ -166,7 +166,7 @@ export function IdentityWizard() {
   };
 
   const setVrmBody = (vrmUrl: string) =>
-    setAppearance((prev) => ({ ...prev, bodyId: "vrm", vrmId: prev.vrmId ?? DEFAULT_VRM_ID, vrmUrl }));
+    setAppearance((prev) => ({ ...prev, bodyId: "vrm", vrmUrl }));
 
   const handleVrmFile = async (file: File | undefined | null) => {
     if (!file) return;
@@ -206,6 +206,8 @@ export function IdentityWizard() {
     setAppearance((prev) => {
       const next = { ...prev };
       delete next.vrmUrl;
+      // Without its model a VRM body has nothing to show: back to the first drawn student.
+      if (next.bodyId === "vrm") next.bodyId = DRAWN_BODY_IDS[0];
       return next;
     });
   };

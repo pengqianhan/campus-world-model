@@ -1,16 +1,15 @@
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   BOOTH_PALETTES,
   CHARACTER_PRESETS,
   DRAWN_BODY_IDS,
-  DEFAULT_VRM_ID,
   HUMAN_PALETTES,
   LOCAL_VRM_URI,
+  ORG_BODY_IDS,
   STUDIO_ACCENT_INDICES,
   STUDIO_BODY_IDS,
-  VRM_IDS,
   accessoryCatalogue,
   boothCatalogue,
   catalogue,
@@ -165,13 +164,11 @@ describe("local appearance v1", () => {
     expect(b1.booth).not.toEqual(b2.booth);
   });
 
-  it("supports all 15 body styles, 7 hairstyles, 3 tops, 3 bottom styles, and 16 palettes through parseAppearance", () => {
-    expect(catalogue.bodyId).toEqual(["vrm", "student", "feminine", "bot", "chibi", "voxel", "hanfu", "scholar", "hoodie", "varsity", "gown", "track", "overalls", "raincoat", "labcoat"]);
+  it("supports all 16 body styles, 7 hairstyles, 3 tops, 3 bottom styles, and 16 palettes through parseAppearance", () => {
+    expect(catalogue.bodyId).toEqual(["vrm", "student", "feminine", "bot", "chibi", "voxel", "hanfu", "scholar", "hoodie", "varsity", "gown", "track", "overalls", "raincoat", "labcoat", "coder"]);
     expect(catalogue.hairId).toEqual(["sweep", "crop", "bob", "ponytail", "longwave", "buns", "curls"]);
     expect(catalogue.topId).toEqual(["crew", "jacket", "cardigan"]);
     expect(catalogue.bottomId).toEqual(["trousers", "skirt", "shorts"]);
-    expect(VRM_IDS).toEqual(["vrm-2", "vrm-3", "vrm-6", "vrm-7", "vrm-12"]);
-    expect(VRM_IDS).toContain(DEFAULT_VRM_ID);
     expect(HUMAN_PALETTES).toHaveLength(16);
 
     for (const bodyId of catalogue.bodyId) {
@@ -186,8 +183,8 @@ describe("local appearance v1", () => {
               bottomId,
               palette: { skin: 7, clothes: 12, hair: 13, bottom: 14, accent: 15 },
             });
-            expect(parsed.bodyId).toBe(bodyId);
-            if (bodyId === "vrm") expect(parsed.vrmId).toBe(DEFAULT_VRM_ID);
+            // No model ships with the site: a VRM look without its own model is the first drawn student.
+            expect(parsed.bodyId).toBe(bodyId === "vrm" ? DRAWN_BODY_IDS[0] : bodyId);
             expect(parsed.hairId).toBe(hairId);
             expect(parsed.topId).toBe(topId);
             expect(parsed.bottomId).toBe(bottomId);
@@ -229,8 +226,13 @@ describe("local appearance v1", () => {
       const upgraded = normalizeStudioAppearance({ ...defaultAppearance, bodyId: retired });
       expect(upgraded.bodyId).toBe(CHARACTER_PRESETS[0]!.appearance.bodyId);
     }
-    // A look saved with a character no longer bundled falls back to the default one.
-    expect(parseAppearance({ ...defaultAppearance, bodyId: "vrm", vrmId: "vrm-4" }).vrmId).toBe(DEFAULT_VRM_ID);
+    // A look saved with a bundled CC0 character, now gone, becomes the first drawn student; one with its own model stays.
+    expect(parseAppearance({ ...defaultAppearance, bodyId: "vrm", vrmId: "vrm-2" }).bodyId).toBe(DRAWN_BODY_IDS[0]);
+    expect(parseAppearance({ ...defaultAppearance, bodyId: "vrm", vrmUrl: LOCAL_VRM_URI }).bodyId).toBe("vrm");
+    // The club's Vibe Coder is not a studio figure: a person wearing it moves to the first student, the club keeps it.
+    expect([...ORG_BODY_IDS]).toEqual(["coder"]);
+    expect(normalizeStudioAppearance({ ...defaultAppearance, bodyId: "coder" }).bodyId).toBe(DRAWN_BODY_IDS[0]);
+    expect(normalizeStudioAppearance({ ...defaultAppearance, bodyId: "coder", entityKind: "org" }).bodyId).toBe("coder");
     const orgKept = normalizeStudioAppearance({ ...defaultAppearance, bodyId: "student", entityKind: "org" });
     expect(orgKept.bodyId).toBe("student");
   });
@@ -259,7 +261,7 @@ describe("local appearance v1", () => {
     expect(sanitizeVrmUrl("data:model/gltf-binary;base64,AAAA")).toBeUndefined();
     expect(sanitizeVrmUrl("http://remote.example.com/avatar.vrm")).toBeUndefined();
 
-    const localLook = parseAppearance({ ...defaultAppearance, bodyId: "vrm", vrmId: "vrm-2", vrmUrl: LOCAL_VRM_URI });
+    const localLook = parseAppearance({ ...defaultAppearance, bodyId: "vrm", vrmUrl: LOCAL_VRM_URI });
     expect(stripLocalVrmForNetwork(localLook).vrmUrl).toBeUndefined();
 
     const localJoin = parseClientMessage({
@@ -278,7 +280,7 @@ describe("local appearance v1", () => {
       type: "join",
       name: "AgentB",
       kind: "agent",
-      appearance: { version: 1, bodyId: "vrm", vrmId: "vrm-3", vrmUrl: "https://cdn.example.com/agent.vrm" },
+      appearance: { version: 1, bodyId: "vrm", vrmUrl: "https://cdn.example.com/agent.vrm" },
     });
     expect(remoteJoin.ok).toBe(true);
     if (remoteJoin.ok && remoteJoin.msg.type === "join") {
@@ -286,23 +288,11 @@ describe("local appearance v1", () => {
     }
   });
 
-  it("validates all 5 bundled CC0 avatar GLBs, synthetic VRM binaries, and ATTRIBUTION.json integrity", () => {
-    const dir = resolve("public/models/avatars");
-    const attr = JSON.parse(readFileSync(resolve(dir, "ATTRIBUTION.json"), "utf8")) as {
-      license: string;
-      models: { id: string; file: string; license: string; bytes: number }[];
-    };
-    expect(attr.license).toBe("CC0-1.0");
-    expect(attr.models.map((m) => m.id)).toEqual([...VRM_IDS]);
-    for (const item of attr.models) {
-      expect(item.license).toBe("CC0-1.0");
-      const fullPath = resolve(dir, item.file);
-      expect(statSync(fullPath).size).toBe(item.bytes);
-      const raw = readFileSync(fullPath);
-      const ab = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
-      const res = validateVrmBuffer(ab);
-      expect(res).toEqual({ ok: true, vrmVersion: "glb" });
-    }
+  it("accepts a self-contained rigged GLB and synthetic VRM binaries, and rejects the rest", () => {
+    // The site's own student GLB stands in for an uploaded model: no character models ship for uploads to fall back on.
+    expect(existsSync(resolve("public/models/avatars"))).toBe(false);
+    const raw = readFileSync(resolve("public/models/student.glb"));
+    expect(validateVrmBuffer(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength))).toEqual({ ok: true, vrmVersion: "glb" });
 
     const makeGlbWithJson = (jsonObj: unknown): ArrayBuffer => {
       const jsonBytes = new TextEncoder().encode(JSON.stringify(jsonObj));
@@ -370,7 +360,7 @@ describe("local appearance v1", () => {
     }
   });
 
-  it.each(DRAWN_BODY_IDS)("builds the %s student as a posable rig with the usual mounts, without a DOM for its painted textures", (bodyId) => {
+  it.each([...DRAWN_BODY_IDS, ...ORG_BODY_IDS])("builds the %s student as a posable rig with the usual mounts, without a DOM for its painted textures", (bodyId) => {
     const rig = createStylizedRig(parseAppearance({ ...defaultAppearance, bodyId }));
     expect(rig.root.getObjectByName("Hips")).toBe(rig.hips);
     expect(rig.root.getObjectByName("Head")).toBe(rig.head);

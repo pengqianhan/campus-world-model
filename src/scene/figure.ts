@@ -27,7 +27,7 @@ import {
   type Material,
   type Object3D,
 } from "three";
-import { DEFAULT_VRM_ID, defaultAppearance, isDrawnBody, LOCAL_VRM_URI, parseAppearance, type Appearance } from "../shared/appearance.ts";
+import { defaultAppearance, DRAWN_BODY_IDS, isDrawnBody, LOCAL_VRM_URI, parseAppearance, type Appearance } from "../shared/appearance.ts";
 import { localVrmMeta } from "../app/vrmStorage.ts";
 import { makeBlot, type BodyAsset, type Gear } from "./figureBuild.ts";
 import { disposeAccessoryMeshes, updateFigureAccessories } from "./figureGear.ts";
@@ -208,7 +208,7 @@ export class Figure {
     const bodyId = this.appearance.bodyId;
     if (bodyId === "vrm") {
       const localRev = this.appearance.vrmUrl === LOCAL_VRM_URI ? (localVrmMeta.peek()?.rev ?? 0) : 0;
-      const vrmKey = `${this.appearance.vrmId ?? DEFAULT_VRM_ID}|${this.appearance.vrmUrl ?? ""}|${localRev}`;
+      const vrmKey = `${this.appearance.vrmUrl ?? ""}|${localRev}`;
       this.loadingBodyKind = undefined;
       if (this.vrmRig && this.loadedVrmKey === vrmKey) {
         this.teardownStylized();
@@ -1189,7 +1189,18 @@ uniform vec4 uTrailCol[${n * 2}];
     this.loadingVrmKey = vrmKey;
     const lookAtRequest = this.appearance;
     const { loadVrmRig } = await import("./vrmAvatar.ts");
-    const rig = await loadVrmRig(lookAtRequest);
+    let rig;
+    try {
+      rig = await loadVrmRig(lookAtRequest);
+    } catch (err) {
+      // The visitor's own model could not be had: stand in as the first drawn student rather than vanish.
+      if (this.disposed || seq !== this.loadSeq) return;
+      console.warn("Custom avatar failed to load; showing a drawn student instead:", err);
+      this.loadingVrmKey = undefined;
+      this.teardownVrm();
+      this.applyStylizedBody({ ...this.appearance, bodyId: DRAWN_BODY_IDS[0] });
+      return;
+    }
     if (this.disposed || seq !== this.loadSeq) {
       rig.dispose();
       return;
@@ -1258,11 +1269,11 @@ uniform vec4 uTrailCol[${n * 2}];
     }
   }
 
-  private applyStylizedBody(): void {
+  private applyStylizedBody(look: Appearance = this.appearance): void {
     this.undress();
     this.teardownGlbBody();
     this.teardownStylized();
-    const rig = createStylizedRig(this.appearance);
+    const rig = createStylizedRig(look);
     this.stylized = rig;
     this.mountRig(rig, "stylizedBlot", "StylizedRig");
   }

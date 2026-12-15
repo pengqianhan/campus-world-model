@@ -1,4 +1,4 @@
-// Open-standard VRM 0.x / 1.0 and rigged CC0 GLB avatar loader, animator, and accessory fitter.
+// Open-standard VRM 0.x / 1.0 and rigged GLB avatar loader, animator, and accessory fitter.
 import {
   AnimationClip,
   AnimationMixer,
@@ -17,7 +17,7 @@ import {
 } from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pixiv/three-vrm";
-import { DEFAULT_VRM_ID, LOCAL_VRM_URI, sanitizeVrmUrl, type Appearance } from "../shared/appearance.ts";
+import { LOCAL_VRM_URI, sanitizeVrmUrl, type Appearance } from "../shared/appearance.ts";
 import { MAX_VRM_BYTES, loadLocalVrm, validateVrmBuffer } from "../app/vrmStorage.ts";
 import { DECK } from "./rides.ts";
 import type { StylizedRig } from "./stylizedFigures.ts";
@@ -68,41 +68,24 @@ async function fetchRemoteVrm(url: string): Promise<ArrayBuffer> {
   return pending;
 }
 
-/** Where the built-in avatars are served, and the resource path their GLBs load against. */
-function builtinAvatarDir(): string {
-  return `${import.meta.env.BASE_URL}models/avatars/`;
-}
-
-function builtinAvatarUrl(look: Appearance): string {
-  return `${builtinAvatarDir()}${look.vrmId ?? DEFAULT_VRM_ID}.glb`;
-}
-
+/** The visitor's own model: from this browser's storage or from its URL. No model ships with the site, so a miss throws. */
 async function resolveVrmBuffer(look: Appearance): Promise<{ buffer: ArrayBuffer; resourcePath: string }> {
-  const builtinUrl = builtinAvatarUrl(look);
   const customUrl = sanitizeVrmUrl(look.vrmUrl, { allowLocalIdb: true });
 
   if (customUrl === LOCAL_VRM_URI) {
-    try {
-      const localBuf = await loadLocalVrm();
-      if (localBuf && validateVrmBuffer(localBuf).ok) {
-        return { buffer: localBuf, resourcePath: import.meta.env.BASE_URL };
-      }
-    } catch (err) {
-      console.warn("Failed to load local custom avatar, falling back to built-in avatar:", err);
+    const localBuf = await loadLocalVrm();
+    if (localBuf && validateVrmBuffer(localBuf).ok) {
+      return { buffer: localBuf, resourcePath: import.meta.env.BASE_URL };
     }
-  } else if (customUrl) {
-    try {
-      const remoteBuf = await fetchRemoteVrm(customUrl);
-      const slash = customUrl.lastIndexOf("/");
-      const resourcePath = slash > 8 ? customUrl.slice(0, slash + 1) : import.meta.env.BASE_URL;
-      return { buffer: remoteBuf, resourcePath };
-    } catch (err) {
-      console.warn(`Failed to load custom avatar URL (${customUrl}), falling back to built-in avatar:`, err);
-    }
+    throw new Error("no custom avatar stored in this browser");
   }
-
-  const builtinBuf = await fetchRemoteVrm(builtinUrl);
-  return { buffer: builtinBuf, resourcePath: builtinAvatarDir() };
+  if (customUrl) {
+    const remoteBuf = await fetchRemoteVrm(customUrl);
+    const slash = customUrl.lastIndexOf("/");
+    const resourcePath = slash > 8 ? customUrl.slice(0, slash + 1) : import.meta.env.BASE_URL;
+    return { buffer: remoteBuf, resourcePath };
+  }
+  throw new Error("a VRM look names no model");
 }
 
 function createVrmLoader(): GLTFLoader {
@@ -595,7 +578,7 @@ function headScaler(rawHead: Object3D, restHeadScale: Vector3): (visible: boolea
   };
 }
 
-function buildAnimatedGlbRig(gltf: GLTF, look: Appearance): VrmRig {
+function buildAnimatedGlbRig(gltf: GLTF): VrmRig {
   const sceneRoot = gltf.scene;
   const rigRoot = wrapRig(sceneRoot);
 
@@ -646,11 +629,8 @@ function buildAnimatedGlbRig(gltf: GLTF, look: Appearance): VrmRig {
 
   // Apply initial idle pose before measuring bounds so bind-pose crouch/T-pose normalizes cleanly.
   mixer.update(0);
-  const isChibi =
-    Boolean(sceneRoot.getObjectByName("head-mesh")) ||
-    (!look.vrmUrl && /^vrm-[1-6]$/.test(look.vrmId ?? ""));
-  const isRobot = !look.vrmUrl && look.vrmId === "vrm-7";
-  fitRigHeight(rigRoot, sceneRoot, 0.15, () => (isChibi ? 1.36 : isRobot ? 1.56 : 1.68));
+  const isChibi = Boolean(sceneRoot.getObjectByName("head-mesh"));
+  fitRigHeight(rigRoot, sceneRoot, 0.15, () => (isChibi ? 1.36 : 1.68));
 
   const rawHips =
     findBoneOrRigNode(sceneRoot, [/^hips$/i, /^torso$/i, /^root$/i]) ?? sceneRoot;
@@ -732,24 +712,14 @@ function buildAnimatedGlbRig(gltf: GLTF, look: Appearance): VrmRig {
   };
 }
 
-/** Loads, normalizes, and returns an animated VRM or rigged CC0 GLB avatar compatible with `Figure`. */
+/** Loads, normalizes, and returns an animated VRM or rigged GLB avatar compatible with `Figure`. */
 export async function loadVrmRig(look: Appearance): Promise<VrmRig> {
-  let { buffer, resourcePath } = await resolveVrmBuffer(look);
-  const loader = createVrmLoader();
-
-  let gltf;
-  try {
-    gltf = await loader.parseAsync(buffer.slice(0), resourcePath);
-  } catch (err) {
-    if (!look.vrmUrl) throw err;
-    console.warn("Custom avatar parseAsync failed, falling back to built-in avatar:", err);
-    buffer = await fetchRemoteVrm(builtinAvatarUrl(look));
-    gltf = await loader.parseAsync(buffer.slice(0), builtinAvatarDir());
-  }
+  const { buffer, resourcePath } = await resolveVrmBuffer(look);
+  const gltf = await createVrmLoader().parseAsync(buffer.slice(0), resourcePath);
 
   const vrm = gltf.userData.vrm as VRM | undefined;
   if (!vrm) {
-    return buildAnimatedGlbRig(gltf, look);
+    return buildAnimatedGlbRig(gltf);
   }
 
   try {

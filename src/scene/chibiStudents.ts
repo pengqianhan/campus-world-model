@@ -1,7 +1,8 @@
 // Nine round-headed chibi students drawn from code alone, facing -Z with feet at y = 0:
 // in ancient costume, "ruqun" (Hanfu Girl) and "scholar" (Scholar Boy); in modern clothes, "hoodie"
 // (Hoodie Girl), "varsity" (Varsity Boy), "gown" (Graduate Girl), "track" (Track Boy), "overalls"
-// (Overalls Girl), "raincoat" (Raincoat Boy) and "labcoat" (Lab Coat Boy). They share one skeleton, face painter and gait;
+// (Overalls Girl), "raincoat" (Raincoat Boy) and "labcoat" (Lab Coat Boy). A tenth, "coder" (the Vibe Coder), stands
+// only at the Vibe Coding Club's booth. They share one skeleton, face painter and gait;
 // clothes, hair and what they carry differ.
 // The build follows the maintainer's own procedural characters (open-sky-mirage-world, MIT): smooth lofted
 // garments, flat ribbon locks, a face painted onto the head. Their WebGPU node materials become WebGL
@@ -38,10 +39,10 @@ const TAU = Math.PI * 2;
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
-export type StudentKind = "ruqun" | "scholar" | "hoodie" | "varsity" | "gown" | "track" | "overalls" | "raincoat" | "labcoat";
+export type StudentKind = "ruqun" | "scholar" | "hoodie" | "varsity" | "gown" | "track" | "overalls" | "raincoat" | "labcoat" | "coder";
 
 // Three heads tall, in character units; the model scale brings the crown to about 1.5 m (about 1.65 m to the top of the futou).
-const MODEL_SCALE: Record<StudentKind, number> = { ruqun: 1.07, scholar: 1.05, hoodie: 1.07, varsity: 1.08, gown: 1.05, track: 1.08, overalls: 1.04, raincoat: 1.06, labcoat: 1.07 };
+const MODEL_SCALE: Record<StudentKind, number> = { ruqun: 1.07, scholar: 1.05, hoodie: 1.07, varsity: 1.08, gown: 1.05, track: 1.08, overalls: 1.04, raincoat: 1.06, labcoat: 1.07, coder: 1.07 };
 const HIPS_Y = 0.5, NECK_Y = 0.365, HEAD_HEIGHT = 0.54, HEAD_MID = HEAD_HEIGHT / 2, HEAD_SCALE = 0.9;
 const SHOULDER_Y = 0.27;
 const THIGH = 0.24, SHIN = 0.26, TOE = 0.136, HEEL = 0.076;
@@ -206,8 +207,31 @@ const LC = {
   hairLight: "#80695c",
 };
 
+// The Vibe Coder, the Vibe Coding Club's own figure: an open charcoal zip hoodie over an off-white tee with an
+// orange </> on the chest (the club's hardware orange), headphones round the neck, a stickered laptop, joggers and
+// white high-tops on orange soles.
+const K = {
+  skin: "#f1c9a8",
+  hoodie: "#2e3138",
+  hoodieDeep: "#1e2025",
+  tee: "#efeee9",
+  code: "#ff6e00",
+  led: "#ff3529",
+  joggers: "#454a54",
+  joggersDeep: "#33373f",
+  sneaker: "#f4f3ee",
+  sole: "#ff6e00",
+  laptop: "#c9cdd3",
+  laptopDeep: "#9a9fa8",
+  phones: "#efede7",
+  band: "#26282d",
+  hair: "#211b18",
+  hairDeep: "#100c0b",
+  hairLight: "#6e625b",
+};
+
 interface Pal { skin: string; hair: string; hairDeep: string; hairLight: string }
-const PALS: Record<StudentKind, Pal> = { ruqun: C, scholar: M, hoodie: H, varsity: V, gown: G, track: T, overalls: O, raincoat: R, labcoat: LC };
+const PALS: Record<StudentKind, Pal> = { ruqun: C, scholar: M, hoodie: H, varsity: V, gown: G, track: T, overalls: O, raincoat: R, labcoat: LC, coder: K };
 
 /** What tells the two faces apart. */
 interface FaceLook {
@@ -229,6 +253,7 @@ const FACE: Record<StudentKind, FaceLook> = {
   track: { blush: 0.22, eyeRy: 0.058, iris: ["#1d1712", "#3a2a1e", "#b08550"], browWidth: 0.0135, browArch: 0.003, browY: 0.288, flick: 0.3, huadian: false },
   overalls: { blush: 0.52, eyeRy: 0.068, iris: ["#25301f", "#4a5a32", "#b5c27a"], browWidth: 0.0085, browArch: 0.013, browY: 0.304, flick: 0.95, huadian: false },
   labcoat: { blush: 0.2, eyeRy: 0.06, iris: ["#1c2230", "#34405a", "#8ea6c8"], browWidth: 0.012, browArch: 0.005, browY: 0.292, flick: 0.4, huadian: false },
+  coder: { blush: 0.16, eyeRy: 0.06, iris: ["#1d1915", "#3a2e24", "#a8845a"], browWidth: 0.0125, browArch: 0.006, browY: 0.292, flick: 0.35, huadian: false },
   raincoat: { blush: 0.3, eyeRy: 0.062, iris: ["#2a1d15", "#55392a", "#c8925e"], browWidth: 0.011, browArch: 0.008, browY: 0.296, flick: 0.4, huadian: false },
 };
 
@@ -693,8 +718,8 @@ export function createStudentRig(kind: StudentKind): StylizedRig {
   const chestOut: [number, number, number] = [0, 0.12, 0];
 
   // The torso under everything, and the upper sleeves.
-  const top = { ruqun: C.ru, scholar: M.robe, hoodie: H.hoodie, varsity: V.tee, gown: G.gown, track: T.jacket, overalls: O.teeA, raincoat: R.coat, labcoat: LC.shirt }[kind];
-  const upperSleeve = kind === "varsity" ? V.sleeve : kind === "labcoat" ? LC.coat : top;
+  const top = { ruqun: C.ru, scholar: M.robe, hoodie: H.hoodie, varsity: V.tee, gown: G.gown, track: T.jacket, overalls: O.teeA, raincoat: R.coat, labcoat: LC.shirt, coder: K.tee }[kind];
+  const upperSleeve = kind === "varsity" ? V.sleeve : kind === "labcoat" ? LC.coat : kind === "coder" ? K.hoodie : top;
   // Painted parts take their colour from their own map, so they go in white.
   const cloth = (parent: Object3D, g: BufferGeometry, tint: string): void =>
     kind === "overalls" && tint === O.teeA ? add(parent, g, stripes) : solid(parent, g, tint);
@@ -758,6 +783,15 @@ export function createStudentRig(kind: StudentKind): StylizedRig {
       solid(knee, loft([[0.0, 0.055, 0.057], [-0.1, 0.051, 0.053], [-0.19, 0.05, 0.052]], { segments: 18 }), LC.pants);
       orb(knee, [0, -0.212, 0.03], [0.06, 0.042, 0.102], LC.shoes);
       orb(knee, [0, -0.245, 0.03], [0.064, 0.013, 0.106], LC.sole);
+    } else if (kind === "coder") {
+      // Joggers gathered into ribbed cuffs over white high-tops on orange soles.
+      solid(thigh, loft([[0.02, 0.068, 0.068], [-0.12, 0.065, 0.067], [-0.25, 0.058, 0.06]], { segments: 18 }), K.joggers);
+      solid(knee, loft([[0.0, 0.058, 0.06], [-0.1, 0.054, 0.056], [-0.14, 0.05, 0.052]], { segments: 18 }), K.joggers);
+      solid(knee, loft([[-0.13, 0.05, 0.052], [-0.16, 0.048, 0.05]], { segments: 18, perSpan: 1 }), K.joggersDeep);
+      solid(knee, loft([[-0.15, 0.05, 0.053], [-0.2, 0.056, 0.06]], { segments: 18 }), K.sneaker);
+      orb(knee, [0, -0.212, 0.03], [0.064, 0.046, 0.104], K.sneaker);
+      orb(knee, [0, -0.246, 0.03], [0.069, 0.017, 0.108], K.sole);
+      orb(knee, [sign * 0.056, -0.205, 0.035], [0.008, 0.016, 0.05], K.hoodie);
     } else if (kind === "raincoat") {
       // Grey trousers tucked into tall navy rain boots.
       solid(thigh, loft([[0.02, 0.066, 0.066], [-0.12, 0.062, 0.064], [-0.25, 0.056, 0.058]], { segments: 18 }), R.pants);
@@ -811,6 +845,9 @@ export function createStudentRig(kind: StudentKind): StylizedRig {
     } else if (kind === "labcoat") {
       solid(elbow, loft([[0.03, 0.064, 0.064], [-0.08, 0.064, 0.066], [-0.15, 0.063, 0.065]], { segments: 20 }), LC.coat);
       solid(elbow, loft([[-0.145, 0.052, 0.054], [-0.17, 0.05, 0.052]], { segments: 20, perSpan: 1 }), LC.shirt);
+    } else if (kind === "coder") {
+      solid(elbow, loft([[0.03, 0.064, 0.066], [-0.08, 0.065, 0.067], [-0.15, 0.061, 0.063]], { segments: 20 }), K.hoodie);
+      solid(elbow, loft([[-0.14, 0.052, 0.054], [-0.18, 0.05, 0.052]], { segments: 20, perSpan: 1 }), K.hoodieDeep);
     } else if (kind === "raincoat") {
       solid(elbow, loft([[0.03, 0.066, 0.066], [-0.08, 0.066, 0.068], [-0.15, 0.064, 0.066]], { segments: 20 }), R.coat);
       solid(elbow, loft([[-0.14, 0.06, 0.062], [-0.17, 0.059, 0.061]], { segments: 20, perSpan: 1 }), R.coatDeep);
@@ -851,6 +888,17 @@ export function createStudentRig(kind: StudentKind): StylizedRig {
       solid(flask, loft([[0.035, 0.012, 0.012], [-0.01, 0.013, 0.013], [-0.05, 0.034, 0.034], [-0.085, 0.048, 0.048], [-0.095, 0.046, 0.046]], { segments: 18 }), LC.glass);
       solid(flask, loft([[-0.058, 0.04, 0.04], [-0.085, 0.049, 0.049], [-0.096, 0.047, 0.047]], { segments: 18 }), LC.liquid);
       solid(flask, loft([[0.045, 0.014, 0.014], [0.032, 0.014, 0.014]], { segments: 14, perSpan: 1 }), LC.coatDeep);
+    }
+    if (kind === "coder" && sign > 0) {
+      // A closed laptop carried at the side, its lid stickered: an orange </> badge and a red dot.
+      const laptop = joint(hand, "laptop", [sign * 0.034, -0.05, 0.02]);
+      laptop.rotation.set(0.12, 0, 0);
+      solid(laptop, placed(withColour(new BoxGeometry(0.024, 0.19, 0.27)), [0, 0, 0], [1, 1, 1]), K.laptop);
+      solid(laptop, placed(withColour(new BoxGeometry(0.026, 0.012, 0.272)), [0, 0.092, 0], [1, 1, 1]), K.laptopDeep);
+      orb(laptop, [sign * 0.013, -0.01, 0.05], [0.002, 0.034, 0.034], K.code);
+      orb(laptop, [sign * 0.0145, -0.01, 0.05], [0.002, 0.024, 0.024], K.tee);
+      orb(laptop, [sign * 0.013, 0.04, -0.06], [0.002, 0.018, 0.018], K.led);
+      orb(laptop, [sign * 0.013, -0.05, -0.05], [0.002, 0.016, 0.03], K.hoodie);
     }
     if (kind === "raincoat" && sign > 0) {
       // A furled umbrella held like a walking stick: crook handle, shaft, the canopy strapped tight to a point.
@@ -951,6 +999,38 @@ export function createStudentRig(kind: StudentKind): StylizedRig {
     add(skirt, tinted(loft([[0, 0.158, 0.124], [-0.12, 0.178, 0.146], [-0.25, 0.194, 0.162]], { segments: 72, start: 0.36, arc: TAU - 0.72 }), LC.coat));
     solid(skirt, loft([[0, 0.148, 0.118], [-0.03, 0.15, 0.12]], { segments: 30, start: -0.36, arc: 0.72 }), LC.shirt);
     for (const sgn of [-1, 1]) solid(skirt, loft([[-0.06, 0.183, 0.152], [-0.12, 0.185, 0.155]], { segments: 10, start: sgn * 1.15 - 0.28, arc: 0.56 }), LC.coatDeep);
+  } else if (kind === "coder") {
+    // An open zip hoodie: two zipper edges, an orange pull, the hood rolled behind the neck, orange drawstrings.
+    const open = 0.5;
+    solid(torso, loft([[0.335, 0.09, 0.08], [0.285, 0.156, 0.114], [0.2, 0.172, 0.13], [0.1, 0.165, 0.129], [0.0, 0.152, 0.122], [-0.03, 0.152, 0.122]], { segments: 48, start: open, arc: TAU - 2 * open }), K.hoodie);
+    for (const sgn of [-1, 1]) {
+      const a = sgn * open;
+      const at = (y: number, rx: number, rz: number): [number, number, number] => [Math.sin(a) * rx, y, Math.cos(a) * rz];
+      strap(torso, [at(0.32, 0.1, 0.09), at(0.26, 0.158, 0.118), at(0.17, 0.17, 0.131), at(0.06, 0.162, 0.129), at(-0.02, 0.153, 0.124)], 0.012, 0.005, K.hoodieDeep, chestOut);
+      strap(torso, [[sgn * 0.058, 0.335, 0.075], [sgn * 0.066, 0.3, 0.108], [sgn * 0.07, 0.265, 0.124]], 0.005, 0.004, K.code, chestOut);
+      orb(torso, [sgn * 0.07, 0.258, 0.126], [0.007, 0.012, 0.007], K.code);
+    }
+    orb(torso, [Math.sin(open) * 0.164, 0.1, Math.cos(open) * 0.133], [0.006, 0.014, 0.005], K.code);
+    ring(torso, [0, 0.33, -0.035], 0.085, 0.03, K.hoodieDeep, [Math.PI / 2 - 0.45, 0, 0]);
+    orb(torso, [0, 0.29, -0.125], [0.12, 0.085, 0.065], K.hoodie);
+    // </> on the tee, in the club's orange.
+    const z = 0.122, glyph = (pts: [number, number][]): void =>
+      strap(torso, pts.map(([x, y]) => [x, y, z + 0.004 * (1 - (x / 0.06) ** 2)] as [number, number, number]), 0.011, 0.003, K.code, chestOut);
+    for (const sgn of [-1, 1]) {
+      glyph([[sgn * 0.03, 0.222], [sgn * 0.052, 0.192]]);
+      glyph([[sgn * 0.052, 0.192], [sgn * 0.03, 0.162]]);
+    }
+    glyph([[0.012, 0.224], [-0.012, 0.16]]);
+    // Over-ear headphones resting round the neck.
+    strap(torso, [[0.088, 0.335, 0.035], [0.075, 0.37, -0.04], [0, 0.39, -0.08], [-0.075, 0.37, -0.04], [-0.088, 0.335, 0.035]], 0.018, 0.008, K.band, [0, 0.3, 0]);
+    for (const sgn of [-1, 1]) {
+      orb(torso, [sgn * 0.092, 0.32, 0.045], [0.026, 0.044, 0.044], K.phones);
+      orb(torso, [sgn * 0.114, 0.32, 0.045], [0.006, 0.026, 0.026], K.code);
+    }
+    // The tee shows between the open hems; a ribbed hem round the hoodie.
+    solid(skirt, loft([[0.0, 0.152, 0.12], [-0.05, 0.154, 0.122]], { segments: 48 }), K.tee);
+    solid(skirt, loft([[0.0, 0.16, 0.128], [-0.03, 0.162, 0.13]], { segments: 48, start: open, arc: TAU - 2 * open }), K.hoodie);
+    solid(skirt, loft([[-0.025, 0.164, 0.132], [-0.065, 0.16, 0.128]], { segments: 48, start: open, arc: TAU - 2 * open, perSpan: 1 }), K.hoodieDeep);
   } else if (kind === "raincoat") {
     // Raincoat to mid-thigh: a placket of wooden toggles, the hood down behind the neck, a flared skirt.
     add(skirt, tinted(loft([[0, 0.156, 0.122], [-0.12, 0.182, 0.148], [-0.2, 0.198, 0.162]], { segments: 72, pleats: 0.03, pleatCount: 8 }), R.coat));

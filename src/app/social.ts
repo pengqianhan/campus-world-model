@@ -2,7 +2,6 @@
 import { computed, signal } from "@preact/signals";
 import type { CampusScene } from "../scene/CampusScene.ts";
 import {
-  DEFAULT_VRM_ID,
   appearanceKey,
   normalizeStudioAppearance,
   parseAppearance,
@@ -98,8 +97,9 @@ const BUILTIN_ENTITIES: readonly SocialEntity[] = [
     tags: [],
     appearance: parseAppearance({
       version: 1,
-      bodyId: "vrm",
-      vrmId: "vrm-6",
+      // The club's own drawn figure, the Vibe Coder: see chibiStudents.ts.
+      bodyId: "coder",
+      glassesId: "square",
       hairId: "sweep",
       topId: "jacket",
       bottomId: "trousers",
@@ -111,8 +111,9 @@ const BUILTIN_ENTITIES: readonly SocialEntity[] = [
         structureId: "kiosk",
         awningId: "arch",
         emblemId: "club",
-        primaryColor: 7,
-        secondaryColor: 7,
+        // The club site's hardware orange over slate, like its Vibe Coder.
+        primaryColor: 11,
+        secondaryColor: 6,
         hasClerk: true,
       },
     }),
@@ -816,7 +817,6 @@ function compactAppearanceForPrompt(look: Appearance): Record<string, unknown> {
   const out: Record<string, unknown> = {
     version: 1,
     bodyId: "vrm",
-    vrmId: look.vrmId ?? DEFAULT_VRM_ID,
     palette,
     entityKind: look.entityKind ?? "person",
   };
