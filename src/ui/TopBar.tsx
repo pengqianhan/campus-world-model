@@ -4,10 +4,10 @@
 import { pick, t } from "../app/i18n.ts";
 import { plazaEntities, sidebarOpen } from "../app/social.ts";
 import { data, goHome, panel, selBuilding, status, timeMode, type PanelId } from "../app/state.ts";
-import { MY_WALKER, setView, startLook, startWalking, stopWalking, walkerOn } from "../app/walker.ts";
+import { stopWalking, walkerOn } from "../app/walker.ts";
 import { Icon, IconButton, noCalendar } from "./common.tsx";
 import { settingsOpen } from "./SettingsPopover.tsx";
-import { useCompactSocialBar } from "./SocialSidebar.tsx";
+import { enterStreetWalk, useCompactSocialBar } from "./SocialSidebar.tsx";
 
 export function toggle(id: PanelId): void {
   panel.value = panel.value === id ? "none" : id;
@@ -76,11 +76,7 @@ export function TopBar() {
             class={`view-switch-btn${walkerOn.value ? " is-active" : ""}`}
             aria-pressed={walkerOn.value}
             onClick={() => {
-              if (!walkerOn.value) {
-                panel.value = "none";
-                const reply = startWalking();
-                setView({ view: "follow", name: MY_WALKER, ...startLook(reply) });
-              }
+              if (!walkerOn.value) enterStreetWalk();
             }}
           >
             <Icon name="walkLine" size={15} />

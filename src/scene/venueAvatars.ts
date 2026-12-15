@@ -439,6 +439,26 @@ export class VenueAvatars {
       priority: 9.8e6,
       className: "lbl-say lbl-venue-say",
     };
+    // What differs between a booth and a figure goes in `own`, in the place the fields always had.
+    const entry = (own: Pick<RemoteAvatar, "isOrg" | "root" | "figure" | "boothGroup" | "clerk" | "pickMeshes">): RemoteAvatar => ({
+      id: p.id,
+      name: p.name,
+      kind: p.kind,
+      ...own,
+      appearanceJson: sig,
+      at: [p.at[0], p.at[1]],
+      targetAt: [p.at[0], p.at[1]],
+      headingDeg,
+      targetHeadingDeg: headingDeg,
+      height: 0,
+      moving: 0,
+      pace: 0,
+      speech: carriedSpeech,
+      sayLift: meta.sayBase + stagger,
+      lastEmoteUntilMs: 0,
+      nameLabel,
+      sayLabel,
+    });
 
     if (isOrg) {
       const root = new Group();
@@ -453,29 +473,7 @@ export class VenueAvatars {
         root.add(clerk.root);
       }
 
-      return {
-        id: p.id,
-        name: p.name,
-        kind: p.kind,
-        isOrg: true,
-        root,
-        boothGroup,
-        clerk,
-        pickMeshes,
-        appearanceJson: sig,
-        at: [p.at[0], p.at[1]],
-        targetAt: [p.at[0], p.at[1]],
-        headingDeg,
-        targetHeadingDeg: headingDeg,
-        height: 0,
-        moving: 0,
-        pace: 0,
-        speech: carriedSpeech,
-        sayLift: meta.sayBase + stagger,
-        lastEmoteUntilMs: 0,
-        nameLabel,
-        sayLabel,
-      };
+      return entry({ isOrg: true, root, boothGroup, clerk, pickMeshes });
     }
 
     const ring = p.kind === "agent" ? AGENT_RING_COLOUR : this.host.ringColour();
@@ -485,28 +483,7 @@ export class VenueAvatars {
     const pickProxy = createAvatarPickMesh(p.id);
     figure.root.add(pickProxy);
 
-    return {
-      id: p.id,
-      name: p.name,
-      kind: p.kind,
-      isOrg: false,
-      root: figure.root,
-      figure,
-      pickMeshes: [pickProxy],
-      appearanceJson: sig,
-      at: [p.at[0], p.at[1]],
-      targetAt: [p.at[0], p.at[1]],
-      headingDeg,
-      targetHeadingDeg: headingDeg,
-      height: 0,
-      moving: 0,
-      pace: 0,
-      speech: carriedSpeech,
-      sayLift: meta.sayBase + stagger,
-      lastEmoteUntilMs: 0,
-      nameLabel,
-      sayLabel,
-    };
+    return entry({ isOrg: false, root: figure.root, figure, pickMeshes: [pickProxy] });
   }
 
   private createClerk(id: string, appearance: Appearance): Figure {

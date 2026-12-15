@@ -213,7 +213,7 @@ export class Figure {
       if (this.vrmRig && this.loadedVrmKey === vrmKey) {
         this.teardownStylized();
         this.teardownGlbBody();
-        this.syncVrmAccessories(this.vrmRig);
+        this.syncRigAccessories(this.vrmRig, "VrmRig");
         this.vrmRig.setHeadVisible(this.headVisible);
         this.markStencil();
         this.changed = true;
@@ -550,24 +550,16 @@ export class Figure {
   pose(moving: number, speed: number, t: number): void {
     this.stance = { moving, speed, t };
     const onScooter = this.ride === "scooter" || this.gameScooter;
-    if (this.vrmRig && !this.body && !this.stylized) {
+    // A stylized rig wins over a VRM one; a GLB body over both.
+    const rig = this.body ? undefined : (this.stylized ?? this.vrmRig);
+    if (rig) {
       const dt = this.last === undefined ? 0 : Math.max(0, Math.min(1, t - this.last));
       this.last = t;
       if (!onScooter && moving > 0.5) {
         const stride = speed > 3 ? RUN_CYCLE : WALK_CYCLE;
         this.footfalls += 2 * ((dt * Math.min(speed, RUN_CADENCE_MAX)) / stride);
       }
-      this.vrmRig.pose(moving, speed, t, onScooter);
-      return;
-    }
-    if (this.stylized && !this.body) {
-      const dt = this.last === undefined ? 0 : Math.max(0, Math.min(1, t - this.last));
-      this.last = t;
-      if (!onScooter && moving > 0.5) {
-        const stride = speed > 3 ? RUN_CYCLE : WALK_CYCLE;
-        this.footfalls += 2 * ((dt * Math.min(speed, RUN_CADENCE_MAX)) / stride);
-      }
-      this.stylized.pose(moving, speed, t, onScooter);
+      rig.pose(moving, speed, t, onScooter);
       return;
     }
     const b = this.body;
@@ -1151,7 +1143,8 @@ uniform vec4 uTrailCol[${n * 2}];
     }
   }
 
-  private syncVrmAccessories(rig: VrmRig): void {
+  /** Fits the accessories to a VRM or stylized rig's mounts; `label` names the rig in the error. */
+  private syncRigAccessories(rig: VrmRig, label: string): void {
     const lookup = (name: string): Bone => {
       const obj =
         name === "Hips"
@@ -1161,13 +1154,34 @@ uniform vec4 uTrailCol[${n * 2}];
             : name === "RightHand"
               ? rig.rightHand
               : rig.root.getObjectByName(name);
-      if (!obj) throw new Error(`VrmRig has no mount ${name}`);
+      if (!obj) throw new Error(`${label} has no mount ${name}`);
       return obj as Bone;
     };
     this.accessories = updateFigureAccessories(lookup, this.appearance, this.accessories, () => this.markStencil());
+    this.showHeadAccessories();
+  }
+
+  /** Head-mounted accessories follow the head's visibility. */
+  private showHeadAccessories(): void {
     for (const acc of this.accessories) {
       if (acc.userData.mount === "head") acc.visible = this.headVisible;
     }
+  }
+
+  /** Seats a freshly built VRM or stylized rig, its blot, accessories and head, and poses it. */
+  private mountRig(rig: VrmRig, blotField: "vrmBlot" | "stylizedBlot", label: string): void {
+    this.seat.add(rig.root);
+    const blot = makeBlot();
+    this[blotField] = blot;
+    this.root.add(blot);
+    const onScooter = this.ride === "scooter" || this.gameScooter;
+    rig.pose(0, 0, 0, onScooter);
+    this.root.updateMatrixWorld(true);
+    this.syncRigAccessories(rig, label);
+    rig.setHeadVisible(this.headVisible);
+    this.markStencil();
+    rig.pose(this.stance.moving, this.stance.speed, this.stance.t, onScooter);
+    this.changed = true;
   }
 
   private async loadVrmBody(vrmKey: string): Promise<void> {
@@ -1187,18 +1201,7 @@ uniform vec4 uTrailCol[${n * 2}];
     this.teardownVrm();
     this.vrmRig = rig;
     this.loadedVrmKey = vrmKey;
-    this.seat.add(rig.root);
-    const blot = makeBlot();
-    this.vrmBlot = blot;
-    this.root.add(blot);
-    const onScooter = this.ride === "scooter" || this.gameScooter;
-    rig.pose(0, 0, 0, onScooter);
-    this.root.updateMatrixWorld(true);
-    this.syncVrmAccessories(rig);
-    rig.setHeadVisible(this.headVisible);
-    this.markStencil();
-    rig.pose(this.stance.moving, this.stance.speed, this.stance.t, onScooter);
-    this.changed = true;
+    this.mountRig(rig, "vrmBlot", "VrmRig");
   }
 
   private teardownStylized(): void {
@@ -1261,32 +1264,7 @@ uniform vec4 uTrailCol[${n * 2}];
     this.teardownStylized();
     const rig = createStylizedRig(this.appearance);
     this.stylized = rig;
-    this.seat.add(rig.root);
-    const blot = makeBlot();
-    this.stylizedBlot = blot;
-    this.root.add(blot);
-    const onScooter = this.ride === "scooter" || this.gameScooter;
-    rig.pose(0, 0, 0, onScooter);
-    this.root.updateMatrixWorld(true);
-    const lookup = (name: string): Bone => {
-      const obj = name === "Hips"
-        ? rig.hips
-        : name === "Head"
-          ? rig.head
-          : name === "RightHand"
-            ? rig.rightHand
-            : rig.root.getObjectByName(name);
-      if (!obj) throw new Error(`StylizedRig has no mount ${name}`);
-      return obj as Bone;
-    };
-    this.accessories = updateFigureAccessories(lookup, this.appearance, this.accessories, () => this.markStencil());
-    rig.setHeadVisible(this.headVisible);
-    for (const acc of this.accessories) {
-      if (acc.userData.mount === "head") acc.visible = this.headVisible;
-    }
-    this.markStencil();
-    rig.pose(this.stance.moving, this.stance.speed, this.stance.t, onScooter);
-    this.changed = true;
+    this.mountRig(rig, "stylizedBlot", "StylizedRig");
   }
 
   private async loadGlbBody(kind: "student" | "tripo"): Promise<void> {
@@ -1426,9 +1404,7 @@ uniform vec4 uTrailCol[${n * 2}];
     if (prevScale < 0.1) {
       head.scale.setScalar(prevScale);
     }
-    for (const acc of this.accessories) {
-      if (acc.userData.mount === "head") acc.visible = this.headVisible;
-    }
+    this.showHeadAccessories();
   }
 
   /** Paints the body and fixes the hair, the backpack and the umbrella to it. */
@@ -1521,26 +1497,16 @@ uniform vec4 uTrailCol[${n * 2}];
 
   /** The head shows, or shrinks to nothing, for the view from the eyes. */
   private showHead(): void {
-    if (this.vrmRig && !this.body && !this.stylized) {
-      this.vrmRig.setHeadVisible(this.headVisible);
-      for (const acc of this.accessories) {
-        if (acc.userData.mount === "head") acc.visible = this.headVisible;
-      }
-      return;
-    }
-    if (this.stylized && !this.body) {
-      this.stylized.setHeadVisible(this.headVisible);
-      for (const acc of this.accessories) {
-        if (acc.userData.mount === "head") acc.visible = this.headVisible;
-      }
+    const rig = this.body ? undefined : (this.stylized ?? this.vrmRig);
+    if (rig) {
+      rig.setHeadVisible(this.headVisible);
+      this.showHeadAccessories();
       return;
     }
     const b = this.body;
     if (!b) return;
     b.bone("Head").scale.setScalar(this.headVisible ? 1 : 1e-3);
-    for (const acc of this.accessories) {
-      if (acc.userData.mount === "head") acc.visible = this.headVisible;
-    }
+    this.showHeadAccessories();
     // Seen through its own eyes, the walker has no shape to show through anything.
     if (this.xray) this.xray.visible = this.headVisible;
   }

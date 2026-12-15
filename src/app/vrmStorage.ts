@@ -118,6 +118,22 @@ function txSafeClose(db: IDBDatabase): void {
   });
 }
 
+/** Runs one readwrite change on the store; settles when the transaction ends, fails, or cannot start. */
+function writeStore(db: IDBDatabase, change: (store: IDBObjectStore) => void): Promise<void> {
+  return new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      change(tx.objectStore(STORE_NAME));
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    } finally {
+      txSafeClose(db);
+    }
+  });
+}
+
 /** Reads IndexedDB metadata on Studio open so saved local filenames show immediately. */
 export async function initLocalVrmMeta(): Promise<void> {
   const rec = await readRecord();
@@ -139,20 +155,7 @@ export async function saveLocalVrm(buf: ArrayBuffer, fileName: string): Promise<
   };
   memoryFallback.set(CUSTOM_KEY, record);
   const db = await openDb();
-  if (db) {
-    await new Promise<void>((resolve) => {
-      try {
-        const tx = db.transaction(STORE_NAME, "readwrite");
-        tx.objectStore(STORE_NAME).put(record, CUSTOM_KEY);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-      } catch {
-        resolve();
-      } finally {
-        txSafeClose(db);
-      }
-    });
-  }
+  if (db) await writeStore(db, (store) => store.put(record, CUSTOM_KEY));
   revCounter += 1;
   localVrmMeta.value = { fileName: cleanName, rev: revCounter };
 }
@@ -168,19 +171,6 @@ export async function loadLocalVrm(): Promise<ArrayBuffer | null> {
 export async function clearLocalVrm(): Promise<void> {
   memoryFallback.delete(CUSTOM_KEY);
   const db = await openDb();
-  if (db) {
-    await new Promise<void>((resolve) => {
-      try {
-        const tx = db.transaction(STORE_NAME, "readwrite");
-        tx.objectStore(STORE_NAME).delete(CUSTOM_KEY);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-      } catch {
-        resolve();
-      } finally {
-        txSafeClose(db);
-      }
-    });
-  }
+  if (db) await writeStore(db, (store) => store.delete(CUSTOM_KEY));
   localVrmMeta.value = null;
 }

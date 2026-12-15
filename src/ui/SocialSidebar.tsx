@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { t, tn } from "../app/i18n.ts";
 import {
@@ -18,23 +19,32 @@ import {
 import { data, panel } from "../app/state.ts";
 import { MY_WALKER, setView, startLook, startWalking, stopWalking, walkerOn } from "../app/walker.ts";
 import type { SocialEntity } from "../shared/social.ts";
-import { EntityCard, roleBadgeClass, roleTranslationKey } from "./EntityCard.tsx";
+import { EntityCard, formatClock, presenceDotClass, roleBadgeClass, roleTranslationKey } from "./EntityCard.tsx";
 import { Icon } from "./common.tsx";
 
 const TABS = ["plaza", "feed"] as const;
 
-function presenceDotClass(entity: SocialEntity): string {
-  if (entity.presence === "human-online") return "soc-presence-dot is-human-online";
-  if (entity.presence === "agent-online") return "soc-presence-dot is-agent-online";
-  return "soc-presence-dot";
+/** The top row of a plaza list card: its mark and name, then the unread count and role badges. */
+function cardTop(entity: SocialEntity, mark: ComponentChildren, count: number) {
+  return (
+    <div class="social-card-top">
+      <div class="social-card-author">
+        {mark}
+        <span class="social-card-name" title={entity.name}>{entity.name}</span>
+      </div>
+      <div class="entity-hero-badges">
+        {count > 0 && <span class="soc-badge social-inbox-count">{count}</span>}
+        <span class={roleBadgeClass(entity.role)}>{t(roleTranslationKey(entity.role))}</span>
+      </div>
+    </div>
+  );
 }
 
-function formatPostTime(ts: number): string {
-  try {
-    return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  } catch {
-    return "";
-  }
+/** Shut any panel, start the walk and follow the visitor's walker from its first look. */
+export function enterStreetWalk(): void {
+  panel.value = "none";
+  const reply = startWalking();
+  setView({ view: "follow", name: MY_WALKER, ...startLook(reply) });
 }
 
 export function useCompactSocialBar(): boolean {
@@ -141,6 +151,13 @@ export function SocialSidebar() {
       }, reduce ? 0 : 260);
     }
   };
+  /** The sheet drags down to close from its handle and from its header alike. */
+  const sheetDrag = {
+    onPointerDown: onSheetPointerDown,
+    onPointerMove: onSheetPointerMove,
+    onPointerUp: onSheetPointerEnd,
+    onPointerCancel: onSheetPointerEnd,
+  };
 
   if (!sidebarOpen.value) {
     if (!compact) return null;
@@ -179,19 +196,13 @@ export function SocialSidebar() {
       <div
         class="social-sheet-handle"
         aria-hidden="true"
-        onPointerDown={onSheetPointerDown}
-        onPointerMove={onSheetPointerMove}
-        onPointerUp={onSheetPointerEnd}
-        onPointerCancel={onSheetPointerEnd}
+        {...sheetDrag}
       >
         <span class="social-sheet-pill" />
       </div>
       <header
         class="social-head"
-        onPointerDown={onSheetPointerDown}
-        onPointerMove={onSheetPointerMove}
-        onPointerUp={onSheetPointerEnd}
-        onPointerCancel={onSheetPointerEnd}
+        {...sheetDrag}
       >
         <div class="social-head-title">
           <Icon name="users" size={16} />
@@ -206,9 +217,7 @@ export function SocialSidebar() {
                 if (walkerOn.value) {
                   stopWalking();
                 } else {
-                  panel.value = "none";
-                  const reply = startWalking();
-                  setView({ view: "follow", name: MY_WALKER, ...startLook(reply) });
+                  enterStreetWalk();
                 }
               }}
             >
@@ -267,18 +276,13 @@ export function SocialSidebar() {
                         }
                       }}
                     >
-                      <div class="social-card-top">
-                        <div class="social-card-author">
-                          <span class="social-shop-icon" aria-hidden="true">
-                            <Icon name="store" size={14} />
-                          </span>
-                          <span class="social-card-name" title={shop.name}>{shop.name}</span>
-                        </div>
-                        <div class="entity-hero-badges">
-                          {list.length > 0 && <span class="soc-badge social-inbox-count">{list.length}</span>}
-                          <span class={roleBadgeClass(shop.role)}>{t(roleTranslationKey(shop.role))}</span>
-                        </div>
-                      </div>
+                      {cardTop(
+                        shop,
+                        <span class="social-shop-icon" aria-hidden="true">
+                          <Icon name="store" size={14} />
+                        </span>,
+                        list.length,
+                      )}
                       {subtitle && <p class="social-card-bio">{subtitle}</p>}
                       {shop.url && (
                         <div class="social-shop-link-row">
@@ -310,16 +314,7 @@ export function SocialSidebar() {
                       class="social-list-card"
                       onClick={() => selectEntity(person.id)}
                     >
-                      <div class="social-card-top">
-                        <div class="social-card-author">
-                          <span class={presenceDotClass(person)} />
-                          <span class="social-card-name" title={person.name}>{person.name}</span>
-                        </div>
-                        <div class="entity-hero-badges">
-                          {list.length > 0 && <span class="soc-badge social-inbox-count">{list.length}</span>}
-                          <span class={roleBadgeClass(person.role)}>{t(roleTranslationKey(person.role))}</span>
-                        </div>
-                      </div>
+                      {cardTop(person, <span class={presenceDotClass(person)} />, list.length)}
                       {subtitle && <p class="social-card-bio">{subtitle}</p>}
                     </button>
                   );
@@ -384,7 +379,7 @@ export function SocialSidebar() {
                       <div class="social-post-meta">
                         <span class="social-post-place" title={post.placeLabel || undefined}>
                           {post.placeLabel ? `${post.placeLabel} · ` : ""}
-                          {formatPostTime(post.ts)}
+                          {formatClock(post.ts)}
                         </span>
                         <button
                           type="button"

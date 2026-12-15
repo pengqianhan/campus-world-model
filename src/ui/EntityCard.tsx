@@ -23,7 +23,13 @@ export function roleTranslationKey(role: ActorRole): string {
   return "social.role.human";
 }
 
-function formatClock(ts: number): string {
+export function presenceDotClass(entity: SocialEntity): string {
+  if (entity.presence === "human-online") return "soc-presence-dot is-human-online";
+  if (entity.presence === "agent-online") return "soc-presence-dot is-agent-online";
+  return "soc-presence-dot";
+}
+
+export function formatClock(ts: number): string {
   try {
     return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   } catch {
@@ -55,15 +61,7 @@ export function EntityCard({ entity, onBack }: { entity: SocialEntity; onBack: (
           <span>{t("social.actions.backToList")}</span>
         </button>
         <div class="entity-presence-line">
-          <span
-            class={`soc-presence-dot${
-              entity.presence === "human-online"
-                ? " is-human-online"
-                : entity.presence === "agent-online"
-                  ? " is-agent-online"
-                  : ""
-            }`}
-          />
+          <span class={presenceDotClass(entity)} />
           <span>{t(`social.presence.${entity.presence}`)}</span>
         </div>
       </div>

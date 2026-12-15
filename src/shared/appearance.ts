@@ -168,188 +168,46 @@ export interface CharacterPreset {
   appearance: Appearance;
 }
 
+/** A VRM starter look: sneakers, no back item, every palette slot set, a person. */
+function preset(
+  id: string,
+  vrmId: VrmId,
+  hairId: Appearance["hairId"],
+  topId: Appearance["topId"],
+  bottomId: Appearance["bottomId"],
+  [skin, clothes, hair, bottom, accent]: [number, number, number, number, number],
+): CharacterPreset {
+  return {
+    id,
+    appearance: {
+      version: 1,
+      bodyId: "vrm",
+      vrmId,
+      hairId,
+      topId,
+      bottomId,
+      shoesId: "sneakers",
+      backId: "",
+      palette: { skin, clothes, hair, bottom, accent },
+      entityKind: "person",
+    },
+  };
+}
+
 /** 12 curated CC0 starter characters: 6 Kenney chibi figurines + 6 Quaternius modern cartoon characters. */
 export const CHARACTER_PRESETS: readonly CharacterPreset[] = [
-  {
-    id: "campusBoy",
-    appearance: {
-      version: 1,
-      bodyId: "vrm",
-      vrmId: "vrm-1",
-      hairId: "sweep",
-      topId: "crew",
-      bottomId: "trousers",
-      shoesId: "sneakers",
-      backId: "",
-      palette: { skin: 1, clothes: 0, hair: 1, bottom: 2, accent: 0 },
-      entityKind: "person",
-    },
-  },
-  {
-    id: "bobaGirl",
-    appearance: {
-      version: 1,
-      bodyId: "vrm",
-      vrmId: "vrm-2",
-      hairId: "ponytail",
-      topId: "jacket",
-      bottomId: "skirt",
-      shoesId: "sneakers",
-      backId: "",
-      palette: { skin: 5, clothes: 12, hair: 3, bottom: 5, accent: 12 },
-      entityKind: "person",
-    },
-  },
-  {
-    id: "artGirl",
-    appearance: {
-      version: 1,
-      bodyId: "vrm",
-      vrmId: "vrm-3",
-      hairId: "longwave",
-      topId: "cardigan",
-      bottomId: "skirt",
-      shoesId: "sneakers",
-      backId: "",
-      palette: { skin: 2, clothes: 15, hair: 5, bottom: 3, accent: 15 },
-      entityKind: "person",
-    },
-  },
-  {
-    id: "streetCrew",
-    appearance: {
-      version: 1,
-      bodyId: "vrm",
-      vrmId: "vrm-4",
-      hairId: "bob",
-      topId: "jacket",
-      bottomId: "shorts",
-      shoesId: "sneakers",
-      backId: "",
-      palette: { skin: 3, clothes: 13, hair: 0, bottom: 1, accent: 14 },
-      entityKind: "person",
-    },
-  },
-  {
-    id: "chibiPal",
-    appearance: {
-      version: 1,
-      bodyId: "vrm",
-      vrmId: "vrm-5",
-      hairId: "buns",
-      topId: "cardigan",
-      bottomId: "skirt",
-      shoesId: "sneakers",
-      backId: "",
-      palette: { skin: 0, clothes: 12, hair: 6, bottom: 13, accent: 12 },
-      entityKind: "person",
-    },
-  },
-  {
-    id: "voxelMaker",
-    appearance: {
-      version: 1,
-      bodyId: "vrm",
-      vrmId: "vrm-6",
-      hairId: "curls",
-      topId: "jacket",
-      bottomId: "shorts",
-      shoesId: "sneakers",
-      backId: "",
-      palette: { skin: 2, clothes: 14, hair: 4, bottom: 0, accent: 15 },
-      entityKind: "person",
-    },
-  },
-  {
-    id: "cyberBot",
-    appearance: {
-      version: 1,
-      bodyId: "vrm",
-      vrmId: "vrm-7",
-      hairId: "crop",
-      topId: "jacket",
-      bottomId: "trousers",
-      shoesId: "sneakers",
-      backId: "",
-      palette: { skin: 1, clothes: 14, hair: 1, bottom: 1, accent: 14 },
-      entityKind: "person",
-    },
-  },
-  {
-    id: "techLab",
-    appearance: {
-      version: 1,
-      bodyId: "vrm",
-      vrmId: "vrm-8",
-      hairId: "crop",
-      topId: "jacket",
-      bottomId: "trousers",
-      shoesId: "sneakers",
-      backId: "",
-      palette: { skin: 4, clothes: 4, hair: 1, bottom: 4, accent: 14 },
-      entityKind: "person",
-    },
-  },
-  {
-    id: "curlyScholar",
-    appearance: {
-      version: 1,
-      bodyId: "vrm",
-      vrmId: "vrm-9",
-      hairId: "curls",
-      topId: "cardigan",
-      bottomId: "trousers",
-      shoesId: "sneakers",
-      backId: "",
-      palette: { skin: 6, clothes: 6, hair: 2, bottom: 0, accent: 6 },
-      entityKind: "person",
-    },
-  },
-  {
-    id: "hoodieBoy",
-    appearance: {
-      version: 1,
-      bodyId: "vrm",
-      vrmId: "vrm-10",
-      hairId: "crop",
-      topId: "crew",
-      bottomId: "trousers",
-      shoesId: "sneakers",
-      backId: "",
-      palette: { skin: 1, clothes: 1, hair: 0, bottom: 3, accent: 14 },
-      entityKind: "person",
-    },
-  },
-  {
-    id: "streetGirl",
-    appearance: {
-      version: 1,
-      bodyId: "vrm",
-      vrmId: "vrm-11",
-      hairId: "sweep",
-      topId: "jacket",
-      bottomId: "trousers",
-      shoesId: "sneakers",
-      backId: "",
-      palette: { skin: 3, clothes: 5, hair: 12, bottom: 1, accent: 12 },
-      entityKind: "person",
-    },
-  },
-  {
-    id: "sunnyScholar",
-    appearance: {
-      version: 1,
-      bodyId: "vrm",
-      vrmId: "vrm-12",
-      hairId: "sweep",
-      topId: "crew",
-      bottomId: "shorts",
-      shoesId: "sneakers",
-      backId: "",
-      palette: { skin: 0, clothes: 7, hair: 1, bottom: 2, accent: 7 },
-      entityKind: "person",
-    },
-  },
+  preset("campusBoy", "vrm-1", "sweep", "crew", "trousers", [1, 0, 1, 2, 0]),
+  preset("bobaGirl", "vrm-2", "ponytail", "jacket", "skirt", [5, 12, 3, 5, 12]),
+  preset("artGirl", "vrm-3", "longwave", "cardigan", "skirt", [2, 15, 5, 3, 15]),
+  preset("streetCrew", "vrm-4", "bob", "jacket", "shorts", [3, 13, 0, 1, 14]),
+  preset("chibiPal", "vrm-5", "buns", "cardigan", "skirt", [0, 12, 6, 13, 12]),
+  preset("voxelMaker", "vrm-6", "curls", "jacket", "shorts", [2, 14, 4, 0, 15]),
+  preset("cyberBot", "vrm-7", "crop", "jacket", "trousers", [1, 14, 1, 1, 14]),
+  preset("techLab", "vrm-8", "crop", "jacket", "trousers", [4, 4, 1, 4, 14]),
+  preset("curlyScholar", "vrm-9", "curls", "cardigan", "trousers", [6, 6, 2, 0, 6]),
+  preset("hoodieBoy", "vrm-10", "crop", "crew", "trousers", [1, 1, 0, 3, 14]),
+  preset("streetGirl", "vrm-11", "sweep", "jacket", "trousers", [3, 5, 12, 1, 12]),
+  preset("sunnyScholar", "vrm-12", "sweep", "crew", "shorts", [0, 7, 1, 2, 7]),
 ];
 
 function validColor(n: unknown, max: number, fallback = 0): number {
@@ -358,19 +216,13 @@ function validColor(n: unknown, max: number, fallback = 0): number {
 
 export function parseBoothAppearance(input: unknown): BoothAppearance {
   const obj = input && typeof input === "object" ? (input as Partial<BoothAppearance>) : {};
-  const structureId = (boothCatalogue.structureId as readonly unknown[]).includes(obj.structureId)
-    ? obj.structureId!
-    : defaultBoothAppearance.structureId;
-  const awningId = (boothCatalogue.awningId as readonly unknown[]).includes(obj.awningId)
-    ? obj.awningId!
-    : defaultBoothAppearance.awningId;
-  const emblemId = (boothCatalogue.emblemId as readonly unknown[]).includes(obj.emblemId)
-    ? obj.emblemId!
-    : defaultBoothAppearance.emblemId;
+  function id<K extends keyof typeof boothCatalogue>(k: K): BoothAppearance[K] {
+    return (boothCatalogue[k] as readonly unknown[]).includes(obj[k]) ? obj[k]! : defaultBoothAppearance[k];
+  }
   return {
-    structureId,
-    awningId,
-    emblemId,
+    structureId: id("structureId"),
+    awningId: id("awningId"),
+    emblemId: id("emblemId"),
     primaryColor: validColor(obj.primaryColor, BOOTH_PALETTES.length, defaultBoothAppearance.primaryColor),
     secondaryColor: validColor(obj.secondaryColor, BOOTH_PALETTES.length, defaultBoothAppearance.secondaryColor),
     hasClerk: typeof obj.hasClerk === "boolean" ? obj.hasClerk : defaultBoothAppearance.hasClerk,
@@ -430,14 +282,9 @@ export function parseAppearance(input: unknown): Appearance {
     skin: validColor(value.palette?.skin, HUMAN_PALETTES.length),
     clothes: validColor(value.palette?.clothes, HUMAN_PALETTES.length),
   };
-  if (typeof value.palette?.hair === "number" && Number.isInteger(value.palette.hair) && value.palette.hair >= 0 && value.palette.hair < HUMAN_PALETTES.length) {
-    palette.hair = value.palette.hair;
-  }
-  if (typeof value.palette?.bottom === "number" && Number.isInteger(value.palette.bottom) && value.palette.bottom >= 0 && value.palette.bottom < HUMAN_PALETTES.length) {
-    palette.bottom = value.palette.bottom;
-  }
-  if (typeof value.palette?.accent === "number" && Number.isInteger(value.palette.accent) && value.palette.accent >= 0 && value.palette.accent < HUMAN_PALETTES.length) {
-    palette.accent = value.palette.accent;
+  for (const k of ["hair", "bottom", "accent"] as const) {
+    const n = validColor(value.palette?.[k], HUMAN_PALETTES.length, -1);
+    if (n >= 0) palette[k] = n;
   }
 
   const out: Appearance = {
@@ -460,14 +307,10 @@ export function parseAppearance(input: unknown): Appearance {
   const vrmUrl = sanitizeVrmUrl(value.vrmUrl, { allowLocalIdb: true });
   if (vrmUrl) out.vrmUrl = vrmUrl;
 
-  const hatId = opt("hatId");
-  if (hatId) out.hatId = hatId;
-  const glassesId = opt("glassesId");
-  if (glassesId) out.glassesId = glassesId;
-  const headsetId = opt("headsetId");
-  if (headsetId) out.headsetId = headsetId;
-  const handPropId = opt("handPropId");
-  if (handPropId) out.handPropId = handPropId;
+  for (const k of ["hatId", "glassesId", "headsetId", "handPropId"] as const) {
+    const v = opt(k);
+    if (v) (out as Record<typeof k, string>)[k] = v;
+  }
 
   if (value.entityKind === "org") {
     out.entityKind = "org";

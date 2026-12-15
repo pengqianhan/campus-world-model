@@ -20,16 +20,10 @@ import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pix
 import { LOCAL_VRM_URI, sanitizeVrmUrl, type Appearance } from "../shared/appearance.ts";
 import { MAX_VRM_BYTES, loadLocalVrm, validateVrmBuffer } from "../app/vrmStorage.ts";
 import { DECK } from "./rides.ts";
+import type { StylizedRig } from "./stylizedFigures.ts";
 
-export interface VrmRig {
-  root: Group;
-  hips: Object3D;
-  head: Object3D;
-  rightHand: Object3D;
-  pose(moving: number, speed: number, t: number, onScooter: boolean): void;
-  setHeadVisible(visible: boolean): void;
-  dispose(): void;
-}
+/** The same shape as a stylized rig, so `Figure` drives both alike. */
+export type VrmRig = StylizedRig;
 
 const MAX_BUFFER_CACHE = 16;
 const REMOTE_TIMEOUT_MS = 15_000;
@@ -74,8 +68,17 @@ async function fetchRemoteVrm(url: string): Promise<ArrayBuffer> {
   return pending;
 }
 
+/** Where the built-in avatars are served, and the resource path their GLBs load against. */
+function builtinAvatarDir(): string {
+  return `${import.meta.env.BASE_URL}models/avatars/`;
+}
+
+function builtinAvatarUrl(look: Appearance): string {
+  return `${builtinAvatarDir()}${look.vrmId ?? "vrm-1"}.glb`;
+}
+
 async function resolveVrmBuffer(look: Appearance): Promise<{ buffer: ArrayBuffer; resourcePath: string }> {
-  const builtinUrl = `${import.meta.env.BASE_URL}models/avatars/${look.vrmId ?? "vrm-1"}.glb`;
+  const builtinUrl = builtinAvatarUrl(look);
   const customUrl = sanitizeVrmUrl(look.vrmUrl, { allowLocalIdb: true });
 
   if (customUrl === LOCAL_VRM_URI) {
@@ -99,7 +102,7 @@ async function resolveVrmBuffer(look: Appearance): Promise<{ buffer: ArrayBuffer
   }
 
   const builtinBuf = await fetchRemoteVrm(builtinUrl);
-  return { buffer: builtinBuf, resourcePath: `${import.meta.env.BASE_URL}models/avatars/` };
+  return { buffer: builtinBuf, resourcePath: builtinAvatarDir() };
 }
 
 function createVrmLoader(): GLTFLoader {
@@ -555,14 +558,46 @@ function disposeGlbScene(root: Object3D): void {
   });
 }
 
+/**
+ * The rig's root in Figure's -Z forward, +Y up frame, with `scene` (facing +Z, as source GLBs and
+ * VRMs after rotateVRM0 do) turned half round inside it.
+ */
+function wrapRig(scene: Object3D): Group {
+  const rigRoot = new Group();
+  rigRoot.name = "stylized-rig";
+  const turnGroup = new Group();
+  turnGroup.rotation.y = Math.PI;
+  turnGroup.add(scene);
+  rigRoot.add(turnGroup);
+  return rigRoot;
+}
+
+/**
+ * Scales `scene` so the rig stands `wantHeight(rawHeight)` tall, feet on y = 0; a rig shorter than
+ * `minRawHeight` (or with no bounds) is left as it is.
+ */
+function fitRigHeight(rigRoot: Object3D, scene: Object3D, minRawHeight: number, wantHeight: (rawHeight: number) => number): void {
+  const rawBounds = computeSkinnedBounds(rigRoot);
+  if (rawBounds.isEmpty()) return;
+  const rawHeight = rawBounds.max.y - rawBounds.min.y;
+  if (!(rawHeight > minRawHeight)) return;
+  scene.scale.multiplyScalar(wantHeight(rawHeight) / rawHeight);
+  const scaledBounds = computeSkinnedBounds(rigRoot);
+  if (!scaledBounds.isEmpty() && Number.isFinite(scaledBounds.min.y)) {
+    scene.position.y -= scaledBounds.min.y;
+  }
+}
+
+/** Shrinks the head to nothing, or brings it back to its rest scale. */
+function headScaler(rawHead: Object3D, restHeadScale: Vector3): (visible: boolean) => void {
+  return (visible) => {
+    rawHead.scale.copy(restHeadScale).multiplyScalar(visible ? 1 : 1e-3);
+  };
+}
+
 function buildAnimatedGlbRig(gltf: GLTF, look: Appearance): VrmRig {
   const sceneRoot = gltf.scene;
-  const rigRoot = new Group();
-  rigRoot.name = "stylized-rig"; // Matches Figure's -Z forward, +Y up frame.
-  const turnGroup = new Group();
-  turnGroup.rotation.y = Math.PI; // Source GLBs face +Z; turn into -Z forward.
-  turnGroup.add(sceneRoot);
-  rigRoot.add(turnGroup);
+  const rigRoot = wrapRig(sceneRoot);
 
   sceneRoot.traverse((node) => {
     node.userData.noPick = true;
@@ -615,18 +650,7 @@ function buildAnimatedGlbRig(gltf: GLTF, look: Appearance): VrmRig {
     Boolean(sceneRoot.getObjectByName("head-mesh")) ||
     (!look.vrmUrl && /^vrm-[1-6]$/.test(look.vrmId ?? ""));
   const isRobot = !look.vrmUrl && look.vrmId === "vrm-7";
-  const rawBounds = computeSkinnedBounds(rigRoot);
-  if (!rawBounds.isEmpty()) {
-    const rawHeight = rawBounds.max.y - rawBounds.min.y;
-    if (rawHeight > 0.15) {
-      const wantHeight = isChibi ? 1.36 : isRobot ? 1.56 : 1.68;
-      sceneRoot.scale.multiplyScalar(wantHeight / rawHeight);
-      const scaledBounds = computeSkinnedBounds(rigRoot);
-      if (!scaledBounds.isEmpty() && Number.isFinite(scaledBounds.min.y)) {
-        sceneRoot.position.y -= scaledBounds.min.y;
-      }
-    }
-  }
+  fitRigHeight(rigRoot, sceneRoot, 0.15, () => (isChibi ? 1.36 : isRobot ? 1.56 : 1.68));
 
   const rawHips =
     findBoneOrRigNode(sceneRoot, [/^hips$/i, /^torso$/i, /^root$/i]) ?? sceneRoot;
@@ -698,9 +722,7 @@ function buildAnimatedGlbRig(gltf: GLTF, look: Appearance): VrmRig {
       }
     },
 
-    setHeadVisible(visible: boolean): void {
-      rawHead.scale.copy(restHeadScale).multiplyScalar(visible ? 1 : 1e-3);
-    },
+    setHeadVisible: headScaler(rawHead, restHeadScale),
 
     dispose(): void {
       mixer.stopAllAction();
@@ -721,9 +743,8 @@ export async function loadVrmRig(look: Appearance): Promise<VrmRig> {
   } catch (err) {
     if (!look.vrmUrl) throw err;
     console.warn("Custom avatar parseAsync failed, falling back to built-in avatar:", err);
-    const fallbackUrl = `${import.meta.env.BASE_URL}models/avatars/${look.vrmId ?? "vrm-1"}.glb`;
-    buffer = await fetchRemoteVrm(fallbackUrl);
-    gltf = await loader.parseAsync(buffer.slice(0), `${import.meta.env.BASE_URL}models/avatars/`);
+    buffer = await fetchRemoteVrm(builtinAvatarUrl(look));
+    gltf = await loader.parseAsync(buffer.slice(0), builtinAvatarDir());
   }
 
   const vrm = gltf.userData.vrm as VRM | undefined;
@@ -739,12 +760,7 @@ export async function loadVrmRig(look: Appearance): Promise<VrmRig> {
   }
   VRMUtils.rotateVRM0(vrm);
 
-  const rigRoot = new Group();
-  rigRoot.name = "stylized-rig";
-  const turnGroup = new Group();
-  turnGroup.rotation.y = Math.PI; // Figure faces -Z; VRM after rotateVRM0 faces +Z.
-  turnGroup.add(vrm.scene);
-  rigRoot.add(turnGroup);
+  const rigRoot = wrapRig(vrm.scene);
 
   vrm.scene.traverse((node) => {
     node.userData.noPick = true;
@@ -812,19 +828,9 @@ export async function loadVrmRig(look: Appearance): Promise<VrmRig> {
   };
 
   applyRestPose();
-  const rawBounds = computeSkinnedBounds(rigRoot);
-  if (!rawBounds.isEmpty()) {
-    const rawHeight = rawBounds.max.y - rawBounds.min.y;
-    if (rawHeight > 0.2) {
-      const wantHeight =
-        rawHeight < 0.8 || rawHeight > 2.15 ? 1.68 : clamp(rawHeight, 1.44, 1.76);
-      vrm.scene.scale.multiplyScalar(wantHeight / rawHeight);
-      const scaledBounds = computeSkinnedBounds(rigRoot);
-      if (!scaledBounds.isEmpty() && Number.isFinite(scaledBounds.min.y)) {
-        vrm.scene.position.y -= scaledBounds.min.y;
-      }
-    }
-  }
+  fitRigHeight(rigRoot, vrm.scene, 0.2, (rawHeight) =>
+    rawHeight < 0.8 || rawHeight > 2.15 ? 1.68 : clamp(rawHeight, 1.44, 1.76),
+  );
 
   const rawHips = norm.getRawBoneNode("hips") ?? vrm.scene;
   const rawHead = norm.getRawBoneNode("head") ?? rawHips;
@@ -951,9 +957,7 @@ export async function loadVrmRig(look: Appearance): Promise<VrmRig> {
       }
     },
 
-    setHeadVisible(visible: boolean): void {
-      rawHead.scale.copy(restHeadScale).multiplyScalar(visible ? 1 : 1e-3);
-    },
+    setHeadVisible: headScaler(rawHead, restHeadScale),
 
     dispose(): void {
       rigRoot.removeFromParent();

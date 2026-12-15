@@ -17,8 +17,8 @@ import {
   type Material,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { HUMAN_PALETTES, type Appearance, type HumanPalette } from "../shared/appearance.ts";
-import { merged, paintCorners } from "./figureBuild.ts";
+import { HUMAN_PALETTES, type Appearance } from "../shared/appearance.ts";
+import { merged, paintCorners, paletteAt } from "./figureBuild.ts";
 import { DECK } from "./rides.ts";
 
 export type StylizedBodyId = "bot" | "chibi" | "voxel";
@@ -60,11 +60,6 @@ interface RigJoints {
   rightShin: Group;
   baseHipsY: number;
   scooterReach: { armX: number; armZ: number; foreX: number };
-}
-
-function paletteAt(idx: number | undefined, fallback: number): HumanPalette {
-  const valid = typeof idx === "number" && Number.isInteger(idx) && idx >= 0 && idx < HUMAN_PALETTES.length ? idx : fallback;
-  return HUMAN_PALETTES[valid] ?? HUMAN_PALETTES[0]!;
 }
 
 function resolveColours(look: Appearance): PaletteSet {
@@ -383,7 +378,6 @@ function buildCyberBot(b: RigBuilder, look: Appearance, c: PaletteSet): RigJoint
     ]);
   }
 
-  markNoPick(j.root);
   return j;
 }
 
@@ -593,7 +587,6 @@ function buildChibi(b: RigBuilder, look: Appearance, c: PaletteSet): RigJoints {
     ]);
   }
 
-  markNoPick(j.root);
   return j;
 }
 
@@ -781,7 +774,6 @@ function buildVoxelCraft(b: RigBuilder, look: Appearance, c: PaletteSet): RigJoi
     ]);
   }
 
-  markNoPick(j.root);
   return j;
 }
 
@@ -796,6 +788,7 @@ export function createStylizedRig(look: Appearance): StylizedRig {
     : bodyId === "voxel"
       ? buildVoxelCraft(b, look, colours)
       : buildCyberBot(b, look, colours);
+  markNoPick(joints.root);
 
   let phase = 0;
   let lastT: number | undefined;

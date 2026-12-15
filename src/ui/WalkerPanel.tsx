@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import { Component } from "preact";
+import { Component, type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { gameMenu, gameOn, gameOver, gameView, loadGame } from "../app/gameState.ts";
 import { formatDate, t } from "../app/i18n.ts";
@@ -56,6 +56,26 @@ function vehicleLabel(ride: Exclude<Ride, "walk">, carKind: SocialCarKind | unde
   if (ride === "mecha") return `${t(`ride.mecha_${styleIdx}`)} ${t("ride.mecha")}`;
   if (ride === "fly") return t("ride.dronePad");
   return t("ride.scooter");
+}
+
+/** The F-key pill to board a parked ride nearby, or to step off the current one. */
+function rideBar(
+  id: string,
+  kind: "board" | "exit",
+  vehicle: Exclude<Ride, "walk">,
+  label: string,
+  hint?: ComponentChildren,
+) {
+  return (
+    <div class="campus-ride-bar">
+      <button type="button" id={id} class={`campus-ride-pill is-${kind}`} onClick={() => boardOrExitCampusRide()}>
+        <Icon name={RIDE_ICON[vehicle]} size={16} />
+        <span>{t(`ride.${kind}Prompt`, { vehicle: label })}</span>
+        <kbd>F</kbd>
+      </button>
+      {hint}
+    </div>
+  );
 }
 
 /** Study Quest's panel (GameHud.tsx), loaded with the game the first time it is started. */
@@ -305,16 +325,7 @@ export function WalkerPanel() {
     setMore(false);
     const flyingNow = ride === "fly" || (ride === "mecha" && (walkerGauge.peek()?.altitude ?? 0) > 0.35);
     setMessage(t(flyingNow ? "walker.flying" : ride === "scooter" || ride === "car" ? "walker.riding" : "walker.walking"));
-    const speed =
-      ride === "fly"
-        ? PACE.fly.forward
-        : ride === "car"
-          ? PACE.car.forward
-          : ride === "mecha"
-            ? PACE.mecha.forward
-            : ride === "scooter"
-              ? PACE.scooter.forward
-              : 3;
+    const speed = ride === "walk" ? 3 : PACE[ride].forward;
     const r = await run("walk", { name: MY_WALKER, to: where, speed });
     if (r.error) setMessage(String(r.error));
     else setMessage(r.arrived ? t("walker.arrived", { place: String(r.to) }) : t("walker.stopped"));
@@ -558,44 +569,22 @@ export function WalkerPanel() {
         {touch && playing && !gameMenuUp && <Stick onSteer={() => setMessage(undefined)} />}
       </div>
 
-      {!playing && !hidden && !indoor && ride === "walk" && nearbyCampusRide.value && (
-        <div class="campus-ride-bar">
-          <button
-            type="button"
-            id="campus-ride-prompt"
-            class="campus-ride-pill is-board"
-            onClick={() => boardOrExitCampusRide()}
-          >
-            <Icon name={RIDE_ICON[nearbyCampusRide.value.ride]} size={16} />
-            <span>
-              {t("ride.boardPrompt", {
-                vehicle: vehicleLabel(nearbyCampusRide.value.ride, nearbyCampusRide.value.carKind, nearbyCampusRide.value.styleIdx),
-              })}
-            </span>
-            <kbd>F</kbd>
-          </button>
-        </div>
-      )}
+      {!playing && !hidden && !indoor && ride === "walk" && nearbyCampusRide.value &&
+        rideBar(
+          "campus-ride-prompt",
+          "board",
+          nearbyCampusRide.value.ride,
+          vehicleLabel(nearbyCampusRide.value.ride, nearbyCampusRide.value.carKind, nearbyCampusRide.value.styleIdx),
+        )}
 
-      {!playing && !hidden && !indoor && ride !== "walk" && (
-        <div class="campus-ride-bar">
-          <button
-            type="button"
-            id="campus-ride-exit"
-            class="campus-ride-pill is-exit"
-            onClick={() => boardOrExitCampusRide()}
-          >
-            <Icon name={RIDE_ICON[ride]} size={16} />
-            <span>
-              {t("ride.exitPrompt", {
-                vehicle: vehicleLabel(ride, walkerCarKind.value, walkerMechaStyle.value),
-              })}
-            </span>
-            <kbd>F</kbd>
-          </button>
-          {(ride === "mecha" || ride === "fly") && <span class="campus-ride-hint">{t("ride.flyControlsHint")}</span>}
-        </div>
-      )}
+      {!playing && !hidden && !indoor && ride !== "walk" &&
+        rideBar(
+          "campus-ride-exit",
+          "exit",
+          ride,
+          vehicleLabel(ride, walkerCarKind.value, walkerMechaStyle.value),
+          (ride === "mecha" || ride === "fly") && <span class="campus-ride-hint">{t("ride.flyControlsHint")}</span>,
+        )}
 
       {moves && !gameMenuUp && (
         <div class="hud-corner hud-moves">

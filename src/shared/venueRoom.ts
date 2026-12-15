@@ -128,6 +128,11 @@ interface Waiter {
 
 type StreamSubscriber = (event: VenueEvent) => void;
 
+/** A say addressed by name to this recipient, heard whatever the distance. */
+function isDirectSay(event: VenueEvent, recipient: Participant): boolean {
+  return event.kind === "say" && Boolean(event.to) && event.to!.toLowerCase() === recipient.name.toLowerCase();
+}
+
 function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }
@@ -889,8 +894,7 @@ export class VenueRoom {
     }
 
     const isSender = senderId === recipient.id;
-    const isDirectToRecipient =
-      event.kind === "say" && Boolean(event.to) && event.to!.toLowerCase() === recipient.name.toLowerCase();
+    const isDirectToRecipient = isDirectSay(event, recipient);
     const dist = originAt ? distanceM(recipient.at, originAt) : undefined;
     if (event.kind === "say" || event.kind === "emote" || event.kind === "turn") {
       if (!isSender && !isDirectToRecipient && dist !== undefined && dist > this.hearRadiusM) return null;
@@ -907,8 +911,7 @@ export class VenueRoom {
     }
     if (senderId === recipient.id) return null;
 
-    const isDirectToRecipient =
-      event.kind === "say" && Boolean(event.to) && event.to!.toLowerCase() === recipient.name.toLowerCase();
+    const isDirectToRecipient = isDirectSay(event, recipient);
     const dist = originAt ? distanceM(recipient.at, originAt) : undefined;
     if (event.kind === "pose") {
       if (!originAt || !prevAt || dist === undefined) return null;

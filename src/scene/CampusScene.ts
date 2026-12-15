@@ -2878,12 +2878,16 @@ export class CampusScene {
     this.needsRender = true;
   };
 
+  private removePlacementGhost(group: Group): void {
+    this.scene.remove(group);
+    disposeBoothGroup(group);
+  }
+
   /** Shows, updates, or clears the translucent placement ghost on the ground. */
   setPlacementGhost(look: Appearance | undefined, at?: [number, number], valid = true): void {
     if (!look || !at) {
       if (this.placementGhost) {
-        this.scene.remove(this.placementGhost.group);
-        disposeBoothGroup(this.placementGhost.group);
+        this.removePlacementGhost(this.placementGhost.group);
         this.placementGhost = undefined;
         this.needsRender = true;
       }
@@ -2891,10 +2895,7 @@ export class CampusScene {
     }
     const sig = `${valid ? 1 : 0}|${JSON.stringify(look)}`;
     if (!this.placementGhost || this.placementGhost.sig !== sig) {
-      if (this.placementGhost) {
-        this.scene.remove(this.placementGhost.group);
-        disposeBoothGroup(this.placementGhost.group);
-      }
+      if (this.placementGhost) this.removePlacementGhost(this.placementGhost.group);
       const group = buildPlacementGhost(look, valid);
       this.scene.add(group);
       this.placementGhost = { group, sig };
@@ -3002,21 +3003,7 @@ export class CampusScene {
         return;
       }
       if (drag && !drag.moved && e.button === 0) {
-        if (this.onPlacementClick) {
-          const pt = this.groundRayAt(e.clientX, e.clientY);
-          if (pt && this.onPlacementClick(pt)) return;
-        }
-        const label = this.labelAt(e.clientX, e.clientY);
-        if (label?.onClick) {
-          label.onClick();
-          return;
-        }
-        this.setRayFromClient(e.clientX, e.clientY);
-        const socialId = this.venueAvatars.pickAtRay(this.raycaster);
-        if (socialId && this.onSocialPick) {
-          this.onSocialPick(socialId);
-          return;
-        }
+        if (this.clickTaken(e)) return;
         const pick = this.walkPickAt(e.clientX, e.clientY);
         if (pick && (pick.building || pick.at)) this.onWalkPick?.(pick);
       }
@@ -3026,26 +3013,35 @@ export class CampusScene {
     this.pointerDown = undefined;
     if (!d || e.button !== 0) return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6 || performance.now() - d.t > 600) return;
-    if (this.onPlacementClick) {
-      const pt = this.groundRayAt(e.clientX, e.clientY);
-      if (pt && this.onPlacementClick(pt)) return;
-    }
-    const label = this.labelAt(e.clientX, e.clientY);
-    if (label?.onClick) {
-      label.onClick();
-      return;
-    }
-    this.setRayFromClient(e.clientX, e.clientY);
-    const socialId = this.venueAvatars.pickAtRay(this.raycaster);
-    if (socialId && this.onSocialPick) {
-      this.onSocialPick(socialId);
-      return;
-    }
+    if (this.clickTaken(e)) return;
     const { pick, space } = this.probeAt(e.clientX, e.clientY);
     // A tapped space says what it is; it is not selected.
     this.showSpace(space, e.clientX, e.clientY);
     if (pick) this.onPick?.(pick);
   };
+
+  /**
+   * A click taken, in this order, by a placement, a label, or a social avatar; true if one took it.
+   * Leaves the raycaster aimed at the click when it gets as far as the avatars.
+   */
+  private clickTaken(e: PointerEvent): boolean {
+    if (this.onPlacementClick) {
+      const pt = this.groundRayAt(e.clientX, e.clientY);
+      if (pt && this.onPlacementClick(pt)) return true;
+    }
+    const label = this.labelAt(e.clientX, e.clientY);
+    if (label?.onClick) {
+      label.onClick();
+      return true;
+    }
+    this.setRayFromClient(e.clientX, e.clientY);
+    const socialId = this.venueAvatars.pickAtRay(this.raycaster);
+    if (socialId && this.onSocialPick) {
+      this.onSocialPick(socialId);
+      return true;
+    }
+    return false;
+  }
 
   /** A touch the browser took over (a scroll, a system gesture) ends a drag, and selects nothing. */
   private onPointerCancel = (): void => {

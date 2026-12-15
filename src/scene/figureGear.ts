@@ -16,15 +16,13 @@ import {
   type Material,
 } from "three";
 import {
-  HUMAN_PALETTES,
   type Appearance,
   type GlassesId,
   type HandPropId,
   type HatId,
   type HeadsetId,
-  type HumanPalette,
 } from "../shared/appearance.ts";
-import { merged, paintCorners } from "./figureBuild.ts";
+import { merged, paintCorners, paletteAt } from "./figureBuild.ts";
 
 const solidGeoCache = new Map<string, BufferGeometry>();
 const glowGeoCache = new Map<string, BufferGeometry>();
@@ -42,11 +40,6 @@ function glowMat(): MeshBasicMaterial {
   return sharedGlowMat;
 }
 
-function paletteAt(idx: number | undefined, fallback: number): HumanPalette {
-  const valid = typeof idx === "number" && Number.isInteger(idx) && idx >= 0 && idx < HUMAN_PALETTES.length ? idx : fallback;
-  return HUMAN_PALETTES[valid] ?? HUMAN_PALETTES[0]!;
-}
-
 function accentColour(look: Appearance): string {
   return paletteAt(look.palette.accent, look.palette.clothes).pack;
 }
@@ -55,26 +48,18 @@ function topColour(look: Appearance): string {
   return paletteAt(look.palette.clothes, 0).top;
 }
 
-function cachedSolid(key: string, build: () => BufferGeometry[]): BufferGeometry {
-  let g = solidGeoCache.get(key);
+/** The merged geometry `build` makes, made once per key in `cache`. */
+function cachedGeo(cache: Map<string, BufferGeometry>, key: string, build: () => BufferGeometry[]): BufferGeometry {
+  let g = cache.get(key);
   if (!g) {
     g = merged(build());
-    solidGeoCache.set(key, g);
-  }
-  return g;
-}
-
-function cachedGlow(key: string, build: () => BufferGeometry[]): BufferGeometry {
-  let g = glowGeoCache.get(key);
-  if (!g) {
-    g = merged(build());
-    glowGeoCache.set(key, g);
+    cache.set(key, g);
   }
   return g;
 }
 
 function buildHatGeometry(id: Exclude<HatId, "">, accent: string, primary: string): BufferGeometry {
-  return cachedSolid(`hat:${id}:${accent}:${primary}`, () => {
+  return cachedGeo(solidGeoCache, `hat:${id}:${accent}:${primary}`, () => {
     switch (id) {
       case "cap": {
         const crown = new SphereGeometry(0.154, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.54);
@@ -167,7 +152,7 @@ function buildGlassesParts(
   id: Exclude<GlassesId, "">,
   accent: string,
 ): { solid: BufferGeometry; glow?: BufferGeometry } {
-  const solid = cachedSolid(`glasses:solid:${id}:${accent}`, () => {
+  const solid = cachedGeo(solidGeoCache, `glasses:solid:${id}:${accent}`, () => {
     const parts: BufferGeometry[] = [];
     const templeColor = "#242933";
     const addTemples = (y: number) => {
@@ -242,7 +227,7 @@ function buildGlassesParts(
   });
 
   if (id === "visor") {
-    const glow = cachedGlow("glasses:glow:visor", () => {
+    const glow = cachedGeo(glowGeoCache, "glasses:glow:visor", () => {
       const band = new CylinderGeometry(0.138, 0.138, 0.044, 16, 1, false, -Math.PI * 0.34, Math.PI * 0.68);
       band.rotateY(Math.PI);
       band.translate(0, 0.148, -0.012);
@@ -259,7 +244,7 @@ function buildHeadsetParts(
   id: Exclude<HeadsetId, "">,
   accent: string,
 ): { solid: BufferGeometry; glow?: BufferGeometry } {
-  const solid = cachedSolid(`headset:solid:${id}:${accent}`, () => {
+  const solid = cachedGeo(solidGeoCache, `headset:solid:${id}:${accent}`, () => {
     const parts: BufferGeometry[] = [];
     switch (id) {
       case "headphones": {
@@ -304,7 +289,7 @@ function buildHeadsetParts(
   });
 
   if (id === "earpiece") {
-    const glow = cachedGlow("headset:glow:earpiece", () => {
+    const glow = cachedGeo(glowGeoCache, "headset:glow:earpiece", () => {
       const tip = new SphereGeometry(0.011, 8, 6);
       tip.translate(0.095, 0.092, -0.095);
       return [paintCorners(tip, "#2dd4bf")];
@@ -312,7 +297,7 @@ function buildHeadsetParts(
     return { solid, glow };
   }
   if (id === "antenna") {
-    const glow = cachedGlow("headset:glow:antenna", () => {
+    const glow = cachedGeo(glowGeoCache, "headset:glow:antenna", () => {
       const parts: BufferGeometry[] = [];
       for (const side of [-1, 1]) {
         const orb = new SphereGeometry(0.019, 10, 8);
@@ -327,7 +312,7 @@ function buildHeadsetParts(
 }
 
 function buildHandPropGeometry(id: Exclude<HandPropId, "">, accent: string): BufferGeometry {
-  return cachedSolid(`hand:${id}:${accent}`, () => {
+  return cachedGeo(solidGeoCache, `hand:${id}:${accent}`, () => {
     switch (id) {
       case "boba": {
         const cup = new CylinderGeometry(0.044, 0.032, 0.135, 12);

@@ -66,6 +66,11 @@ function loadGameModels(): Promise<typeof import("./gameModels.ts")> {
   if (gameModelsMod) return Promise.resolve(gameModelsMod);
   return (gameModelsPromise ??= import("./gameModels.ts").then((m) => (gameModelsMod = m)));
 }
+/** Runs `attach` now if gameModels.ts has loaded, else once it has; a failed load is dropped. */
+function withGameModels(attach: (mod: typeof import("./gameModels.ts")) => void): void {
+  if (gameModelsMod) attach(gameModelsMod);
+  else void loadGameModels().then(attach).catch(() => {});
+}
 /**
  * Metres above the ground a drone flies at most: 120 m, the most New Zealand's rules for small
  * drones allow without an approval (Civil Aviation Rules, Part 101).
@@ -352,25 +357,37 @@ export class WalkerWorld {
       this.group.remove(w.drone.root);
       w.drone.dispose();
     }
-    this.disposeCarMount(w);
-    this.disposeMechaMount(w);
+    this.disposeMount(w, "carMount");
+    this.disposeMount(w, "mechaMount");
     this.walkers.delete(name);
     this.labelsVersion++;
     return true;
   }
 
-  private disposeCarMount(w: Walker): void {
-    if (!w.carMount) return;
-    this.group.remove(w.carMount.group);
-    w.carMount.actor.dispose();
-    w.carMount = undefined;
+  private disposeMount(w: Walker, key: "carMount" | "mechaMount"): void {
+    const mount = w[key];
+    if (!mount) return;
+    this.group.remove(mount.group);
+    mount.actor.dispose();
+    w[key] = undefined;
   }
 
-  private disposeMechaMount(w: Walker): void {
-    if (!w.mechaMount) return;
-    this.group.remove(w.mechaMount.group);
-    w.mechaMount.actor.dispose();
-    w.mechaMount = undefined;
+  /** A vehicle actor turned to face -Z in an unpickable group, added to the world. */
+  private addVehicleGroup(
+    mod: typeof import("./gameModels.ts"),
+    kind: SocialCarKind | "mecha",
+    styleIdx: number,
+    visible: boolean,
+  ): { group: Group; actor: VehicleActor } {
+    const actor = mod.createVehicleActor(kind, undefined, styleIdx, this.host.lite?.() ?? false);
+    const group = new Group();
+    group.userData.noPick = true;
+    // createVehicleActor faces +Z; WalkerWorld faces -Z (north) at heading 0.
+    actor.root.rotation.y = Math.PI;
+    group.add(actor.root);
+    group.visible = visible;
+    this.group.add(group);
+    return { group, actor };
   }
 
   private ensureCarMount(w: Walker): void {
@@ -383,26 +400,17 @@ export class WalkerWorld {
       this.dirty = true;
       return;
     }
-    this.disposeCarMount(w);
+    this.disposeMount(w, "carMount");
     const reqId = ++w.carReqId;
     const kind = w.carKind;
     const styleIdx = w.carColorIdx;
-    const attach = (mod: typeof import("./gameModels.ts")) => {
+    withGameModels((mod) => {
       if (w.disposed || w.carReqId !== reqId) return;
-      const actor = mod.createVehicleActor(kind, undefined, styleIdx, this.host.lite?.() ?? false);
-      const group = new Group();
-      group.userData.noPick = true;
-      // createVehicleActor faces +Z; WalkerWorld faces -Z (north) at heading 0.
-      actor.root.rotation.y = Math.PI;
-      group.add(actor.root);
-      group.visible = w.ride === "car";
-      this.group.add(group);
+      const { group, actor } = this.addVehicleGroup(mod, kind, styleIdx, w.ride === "car");
       w.carMount = { group, actor, kind, styleIdx, wheelSpin: 0 };
       this.place(w);
       this.dirty = true;
-    };
-    if (gameModelsMod) attach(gameModelsMod);
-    else void loadGameModels().then(attach).catch(() => {});
+    });
   }
 
   private ensureMechaMount(w: Walker): void {
@@ -417,21 +425,13 @@ export class WalkerWorld {
     }
     const reqId = ++w.mechaReqId;
     const styleIdx = w.mechaStyle;
-    const attach = (mod: typeof import("./gameModels.ts")) => {
+    withGameModels((mod) => {
       if (w.disposed || w.mechaReqId !== reqId) return;
-      const actor = mod.createVehicleActor("mecha", undefined, styleIdx, this.host.lite?.() ?? false);
-      const group = new Group();
-      group.userData.noPick = true;
-      actor.root.rotation.y = Math.PI;
-      group.add(actor.root);
-      group.visible = w.ride === "mecha";
-      this.group.add(group);
+      const { group, actor } = this.addVehicleGroup(mod, "mecha", styleIdx, w.ride === "mecha");
       w.mechaMount = { group, actor, styleIdx, wheelSpin: 0 };
       this.place(w);
       this.dirty = true;
-    };
-    if (gameModelsMod) attach(gameModelsMod);
-    else void loadGameModels().then(attach).catch(() => {});
+    });
   }
 
   state(name: string): WalkerState | undefined {
@@ -540,7 +540,7 @@ export class WalkerWorld {
     w.carKind = kind;
     if (styleIdx !== undefined) w.carColorIdx = styleIdx;
     if (w.ride === "car") this.ensureCarMount(w);
-    else if (w.carMount && w.carMount.kind !== kind) this.disposeCarMount(w);
+    else if (w.carMount && w.carMount.kind !== kind) this.disposeMount(w, "carMount");
   }
 
   /** Sets the Exo-Suit armor trim (`0..3`). */
@@ -605,7 +605,7 @@ export class WalkerWorld {
       } else {
         const modelKind = spec.ride === "mecha" ? "mecha" : (spec.carKind ?? "sports");
         const styleIdx = spec.styleIdx;
-        const attach = (mod: typeof import("./gameModels.ts")) => {
+        withGameModels((mod) => {
           if (entry.disposed) return;
           const actor = mod.createVehicleActor(modelKind, undefined, styleIdx, this.host.lite?.() ?? false);
           actor.root.rotation.y = Math.PI;
@@ -616,9 +616,7 @@ export class WalkerWorld {
           entry.actor = actor;
           this.placeParkedEntry(entry);
           this.dirty = true;
-        };
-        if (gameModelsMod) attach(gameModelsMod);
-        else void loadGameModels().then(attach).catch(() => {});
+        });
       }
 
       this.placeParkedEntry(entry);
@@ -1324,11 +1322,7 @@ export class WalkerWorld {
         w.climb = approach(w.climb, w.drive.climb, MECHA_CLIMB_ACCEL * dt);
         if (w.climb) this.rise(w, w.climb * dt);
         const groundLevel = this.host.groundAt(w.at[0], w.at[1]) + GROUND_PAINT;
-        if (w.drive.climb <= 0 && w.climb <= 0 && this.walkable(w, w.at) && w.alt <= groundLevel + 0.18) {
-          w.mechaAirborne = false;
-          w.alt = groundLevel;
-          w.climb = 0;
-        }
+        if (w.drive.climb <= 0 && w.climb <= 0 && this.walkable(w, w.at)) this.landMecha(w, groundLevel);
       }
     } else if (w.ride === "fly") {
       w.speed = approach(w.speed, w.drive.forward, DRONE_ACCEL * dt);
@@ -1485,6 +1479,17 @@ export class WalkerWorld {
     return Math.max(this.host.groundAt(p[0], p[1]), roof ?? -Infinity) + DRONE_CLEAR;
   }
 
+  /** The mecha touches down if it is within 0.18 m of `groundLevel`; true if it did. */
+  private landMecha(w: Walker, groundLevel: number): boolean {
+    if (w.alt <= groundLevel + 0.18) {
+      w.mechaAirborne = false;
+      w.alt = groundLevel;
+      w.climb = 0;
+      return true;
+    }
+    return false;
+  }
+
   /** Raises the drone by `dz` metres (negative: lowers it), between what is under it and the ceiling. */
   private rise(w: Walker, dz: number): void {
     const floor = this.floorUnder(w.at);
@@ -1530,21 +1535,13 @@ export class WalkerWorld {
       w.speed = 0;
       if (f.land && w.ride === "mecha" && this.walkable(w, w.at)) {
         const groundLevel = this.host.groundAt(w.at[0], w.at[1]) + GROUND_PAINT;
-        if (w.alt <= groundLevel + 0.18) {
-          w.mechaAirborne = false;
-          w.alt = groundLevel;
-          w.climb = 0;
+        if (this.landMecha(w, groundLevel)) {
           this.finishFlight(w, true);
           return 0;
         }
         w.climb = -MECHA_CLIMB;
         this.rise(w, w.climb * dt);
-        if (w.alt <= groundLevel + 0.18) {
-          w.mechaAirborne = false;
-          w.alt = groundLevel;
-          w.climb = 0;
-          this.finishFlight(w, true);
-        }
+        if (this.landMecha(w, groundLevel)) this.finishFlight(w, true);
         return 0;
       }
       w.climb = 0;

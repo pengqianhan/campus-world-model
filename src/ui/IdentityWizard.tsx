@@ -64,6 +64,27 @@ function matchPresetId(a: Appearance): string | undefined {
   })?.id;
 }
 
+/** One labelled row of choice chips; "" is the "none" option. */
+function chipSection<T extends string>(field: string, options: readonly T[], active: string, onPick: (id: T) => void) {
+  return (
+    <div class="studio-section">
+      <span class="studio-label">{t(`studio.fields.${field}`)}</span>
+      <div class="chip-picker">
+        {options.map((id) => (
+          <button
+            key={id || "none"}
+            type="button"
+            class={`chip-option${active === id ? " is-active" : ""}`}
+            onClick={() => onPick(id)}
+          >
+            {t(`studio.opt.${id || "none"}`)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function IdentityWizard() {
   const isOpen = studioOpen.value;
   const placement = placementMode.value;
@@ -89,20 +110,15 @@ export function IdentityWizard() {
       const nextRole: "human" | "org" = existing?.role === "org" ? "org" : "human";
       setRole(nextRole);
       setVrmError(null);
-      if (existing) {
-        const cloned = normalizeStudioAppearance(cloneAppearance(existing.appearance));
-        setAppearance(cloned);
-        setVrmUrlDraft(cloned.vrmUrl && cloned.vrmUrl !== LOCAL_VRM_URI ? cloned.vrmUrl : "");
-        setName(existing.name);
-        setBio(existing.bio);
-        setHomepageUrl(existing.url ?? "");
-      } else {
-        setAppearance(cloneAppearance(CHARACTER_PRESETS[0]!.appearance));
-        setVrmUrlDraft("");
-        setName("");
-        setBio("");
-        setHomepageUrl("");
-      }
+      // Presets carry no vrmUrl, so a fresh studio's draft URL is always "".
+      const cloned = existing
+        ? normalizeStudioAppearance(cloneAppearance(existing.appearance))
+        : cloneAppearance(CHARACTER_PRESETS[0]!.appearance);
+      setAppearance(cloned);
+      setVrmUrlDraft(cloned.vrmUrl && cloned.vrmUrl !== LOCAL_VRM_URI ? cloned.vrmUrl : "");
+      setName(existing?.name ?? "");
+      setBio(existing?.bio ?? "");
+      setHomepageUrl(existing?.url ?? "");
     }
     wasOpen.current = isOpen;
   }, [isOpen]);
@@ -163,6 +179,9 @@ export function IdentityWizard() {
     setAppearance(isOrg ? randomBoothAppearance() : randomPersonAppearance());
   };
 
+  const setVrmBody = (vrmUrl: string) =>
+    setAppearance((prev) => ({ ...prev, bodyId: "vrm", vrmId: prev.vrmId ?? "vrm-1", vrmUrl }));
+
   const handleVrmFile = async (file: File | undefined | null) => {
     if (!file) return;
     setVrmError(null);
@@ -175,12 +194,7 @@ export function IdentityWizard() {
       }
       await saveLocalVrm(buf, file.name);
       setVrmUrlDraft("");
-      setAppearance((prev) => ({
-        ...prev,
-        bodyId: "vrm",
-        vrmId: prev.vrmId ?? "vrm-1",
-        vrmUrl: LOCAL_VRM_URI,
-      }));
+      setVrmBody(LOCAL_VRM_URI);
     } catch {
       setVrmError(t("studio.vrm.errInvalid"));
     }
@@ -194,12 +208,7 @@ export function IdentityWizard() {
       return;
     }
     setVrmUrlDraft(clean);
-    setAppearance((prev) => ({
-      ...prev,
-      bodyId: "vrm",
-      vrmId: prev.vrmId ?? "vrm-1",
-      vrmUrl: clean,
-    }));
+    setVrmBody(clean);
   };
 
   const handleClearCustomVrm = () => {
@@ -488,53 +497,11 @@ export function IdentityWizard() {
 
                         <div class="studio-group-card">
                           <span class="studio-group-title">{t("studio.groups.gear")}</span>
-                          <div class="studio-section">
-                            <span class="studio-label">{t("studio.fields.hatId")}</span>
-                            <div class="chip-picker">
-                              {accessoryCatalogue.hatId.map((id) => (
-                                <button
-                                  key={id || "none"}
-                                  type="button"
-                                  class={`chip-option${(appearance.hatId ?? "") === id ? " is-active" : ""}`}
-                                  onClick={() => selectHat(id)}
-                                >
-                                  {t(`studio.opt.${id || "none"}`)}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-
-                          <div class="studio-section">
-                            <span class="studio-label">{t("studio.fields.glassesId")}</span>
-                            <div class="chip-picker">
-                              {accessoryCatalogue.glassesId.map((id) => (
-                                <button
-                                  key={id || "none"}
-                                  type="button"
-                                  class={`chip-option${(appearance.glassesId ?? "") === id ? " is-active" : ""}`}
-                                  onClick={() => setAppearance((p) => ({ ...p, glassesId: id || undefined }))}
-                                >
-                                  {t(`studio.opt.${id || "none"}`)}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-
-                          <div class="studio-section">
-                            <span class="studio-label">{t("studio.fields.headsetId")}</span>
-                            <div class="chip-picker">
-                              {accessoryCatalogue.headsetId.map((id) => (
-                                <button
-                                  key={id || "none"}
-                                  type="button"
-                                  class={`chip-option${(appearance.headsetId ?? "") === id ? " is-active" : ""}`}
-                                  onClick={() => selectHeadset(id)}
-                                >
-                                  {t(`studio.opt.${id || "none"}`)}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
+                          {chipSection("hatId", accessoryCatalogue.hatId, appearance.hatId ?? "", selectHat)}
+                          {chipSection("glassesId", accessoryCatalogue.glassesId, appearance.glassesId ?? "", (id) =>
+                            setAppearance((p) => ({ ...p, glassesId: id || undefined })),
+                          )}
+                          {chipSection("headsetId", accessoryCatalogue.headsetId, appearance.headsetId ?? "", selectHeadset)}
 
                           {hasAnyGear && (
                             <div class="studio-section" data-testid="accessory-accent-row">
@@ -567,53 +534,11 @@ export function IdentityWizard() {
               ) : (
                 <div class="studio-group-card">
                   <span class="studio-group-title">{t("studio.groups.boothDesign")}</span>
-                  <div class="studio-section">
-                    <span class="studio-label">{t("studio.fields.structureId")}</span>
-                    <div class="chip-picker">
-                      {boothCatalogue.structureId.map((id) => (
-                        <button
-                          key={id}
-                          type="button"
-                          class={`chip-option${booth.structureId === id ? " is-active" : ""}`}
-                          onClick={() => updateBooth({ structureId: id })}
-                        >
-                          {t(`studio.opt.${id}`)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div class="studio-section">
-                    <span class="studio-label">{t("studio.fields.awningId")}</span>
-                    <div class="chip-picker">
-                      {boothCatalogue.awningId.map((id) => (
-                        <button
-                          key={id}
-                          type="button"
-                          class={`chip-option${booth.awningId === id ? " is-active" : ""}`}
-                          onClick={() => updateBooth({ awningId: id })}
-                        >
-                          {t(`studio.opt.${id}`)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div class="studio-section">
-                    <span class="studio-label">{t("studio.fields.emblemId")}</span>
-                    <div class="chip-picker">
-                      {boothCatalogue.emblemId.map((id) => (
-                        <button
-                          key={id}
-                          type="button"
-                          class={`chip-option${booth.emblemId === id ? " is-active" : ""}`}
-                          onClick={() => updateBooth({ emblemId: id })}
-                        >
-                          {t(`studio.opt.${id}`)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  {chipSection("structureId", boothCatalogue.structureId, booth.structureId, (id) =>
+                    updateBooth({ structureId: id }),
+                  )}
+                  {chipSection("awningId", boothCatalogue.awningId, booth.awningId, (id) => updateBooth({ awningId: id }))}
+                  {chipSection("emblemId", boothCatalogue.emblemId, booth.emblemId, (id) => updateBooth({ emblemId: id }))}
 
                   <div class="studio-section">
                     <span class="studio-label">{t("studio.fields.boothTheme")}</span>

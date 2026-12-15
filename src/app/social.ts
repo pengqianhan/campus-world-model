@@ -1,5 +1,5 @@
 // Reactive Social Campus store, Personal Agent pairing/hosting state, and built-in Demo entities.
-import { batch, computed, signal } from "@preact/signals";
+import { computed, signal } from "@preact/signals";
 import type { CampusScene } from "../scene/CampusScene.ts";
 import {
   appearanceKey,
@@ -17,7 +17,7 @@ import {
   type SocialPost,
   type SocialThreadMessage,
 } from "../shared/social.ts";
-import { VENUE_LANDMARKS, sanitizeSayText } from "../shared/venue.ts";
+import { VENUE_LANDMARKS, sanitizeSayText, type Participant } from "../shared/venue.ts";
 import { t } from "./i18n.ts";
 import { data } from "./state.ts";
 import {
@@ -378,6 +378,29 @@ function notifyPlacementPreview(): void {
 /** Effective entity ID for the local visitor (saved Studio identity ID, or live auto-joined Venue participant ID). */
 export const selfEntityId = computed<string | null>(() => myIdentity.value?.id ?? venueSelf.value?.id ?? null);
 
+/** A live Venue participant as a SocialEntity: orgs stay put; agents and orgs count as agent-online. */
+function liveEntity(
+  p: Pick<Participant, "id" | "name" | "at" | "heading">,
+  appearance: Appearance,
+  isAgent: boolean,
+  bio: string,
+): SocialEntity {
+  const isOrg = appearance.entityKind === "org";
+  return {
+    id: p.id,
+    name: p.name,
+    role: isOrg ? "org" : isAgent ? "personal-agent" : "human",
+    presence: isOrg || isAgent ? "agent-online" : "human-online",
+    movable: !isOrg,
+    at: p.at,
+    heading: p.heading,
+    bio,
+    tags: [],
+    appearance,
+    menuItems: [],
+  };
+}
+
 /** Merged list of all visible social entities: self (if created or live-joined), placed anchors, remote live participants, and built-in campus club booth. */
 export const socialEntities = computed<SocialEntity[]>(() => {
   const byId = new Map<string, SocialEntity>();
@@ -395,23 +418,7 @@ export const socialEntities = computed<SocialEntity[]>(() => {
     }
 
     for (const p of venueRemoteParticipants.value) {
-      const appearance = parseAppearance(p.appearance);
-      const isOrg = appearance.entityKind === "org";
-      const role: ActorRole = isOrg ? "org" : p.kind === "agent" ? "personal-agent" : "human";
-      const entity: SocialEntity = {
-        id: p.id,
-        name: p.name,
-        role,
-        presence: isOrg || p.kind === "agent" ? "agent-online" : "human-online",
-        movable: !isOrg,
-        at: p.at,
-        heading: p.heading,
-        bio: p.lastSay?.text ?? "",
-        tags: [],
-        appearance,
-        menuItems: [],
-      };
-      byId.set(entity.id, entity);
+      byId.set(p.id, liveEntity(p, parseAppearance(p.appearance), p.kind === "agent", p.lastSay?.text ?? ""));
     }
   }
 
@@ -423,20 +430,7 @@ export const socialEntities = computed<SocialEntity[]>(() => {
       ...(liveSelf && me.role !== "org" ? { at: liveSelf.at, heading: liveSelf.heading } : {}),
     });
   } else if (liveSelf) {
-    const isOrg = liveSelf.appearance.entityKind === "org";
-    byId.set(liveSelf.id, {
-      id: liveSelf.id,
-      name: liveSelf.name,
-      role: isOrg ? "org" : "human",
-      presence: isOrg ? "agent-online" : "human-online",
-      movable: !isOrg,
-      at: liveSelf.at,
-      heading: liveSelf.heading,
-      bio: "",
-      tags: [],
-      appearance: liveSelf.appearance,
-      menuItems: [],
-    });
+    byId.set(liveSelf.id, liveEntity(liveSelf, liveSelf.appearance, false, ""));
   }
 
   return Array.from(byId.values());
@@ -591,23 +585,24 @@ export function saveMyIdentity(entity: SocialEntity): void {
   };
   myIdentity.value = normalized;
 
-  if (normalized.role !== "org" && normalized.appearance.entityKind !== "org") {
-    wearAppearance(normalized.appearance);
-  } else {
-    writeAppearanceToStorage(normalized.appearance);
-  }
+  wearOrStore(normalized.appearance, normalized.role === "org");
   persistState();
   connectSocialVenue();
+}
+
+/** Puts a person's look on the walker; an org's look is only saved. */
+function wearOrStore(appearance: Appearance, isOrg = false): void {
+  if (!isOrg && appearance.entityKind !== "org") {
+    wearAppearance(appearance);
+  } else {
+    writeAppearanceToStorage(appearance);
+  }
 }
 
 /** Updates the local user's appearance in both the walker wardrobe and saved social identity. */
 export function updateMyAppearance(appearance: Appearance): void {
   const parsed = parseAppearance(appearance);
-  if (parsed.entityKind !== "org") {
-    wearAppearance(parsed);
-  } else {
-    writeAppearanceToStorage(parsed);
-  }
+  wearOrStore(parsed);
   const cur = myIdentity.peek();
   if (cur) {
     myIdentity.value = { ...cur, appearance: parsed };
@@ -622,6 +617,15 @@ function validateForDraft(at: Pt, draft?: SocialEntity) {
   });
 }
 
+/** The verdict fields of placement mode; reason and distance are set only for a refused spot. */
+function placementVerdict(res: ReturnType<typeof validateForDraft>) {
+  return {
+    valid: res.ok,
+    reason: res.ok ? undefined : res.reason,
+    nearestHomeM: res.ok ? undefined : res.nearestHomeM,
+  };
+}
+
 /** Begins interactive map placement for a booth or starting spot. */
 export function startPlacementOnMap(draft: SocialEntity): void {
   const res = validateForDraft(draft.at, draft);
@@ -629,9 +633,7 @@ export function startPlacementOnMap(draft: SocialEntity): void {
     active: true,
     draft,
     hoverAt: [draft.at[0], draft.at[1]],
-    valid: res.ok,
-    reason: res.ok ? undefined : res.reason,
-    nearestHomeM: res.ok ? undefined : res.nearestHomeM,
+    ...placementVerdict(res),
   };
   notifyPlacementPreview();
 }
@@ -644,9 +646,7 @@ export function updatePlacementHover(at: Pt): void {
   placementMode.value = {
     ...cur,
     hoverAt: [at[0], at[1]],
-    valid: res.ok,
-    reason: res.ok ? undefined : res.reason,
-    nearestHomeM: res.ok ? undefined : res.nearestHomeM,
+    ...placementVerdict(res),
   };
   notifyPlacementPreview();
 }
@@ -662,9 +662,7 @@ export function confirmPlacementAt(at: Pt): boolean {
       active: true,
       draft,
       hoverAt: [at[0], at[1]],
-      valid: false,
-      reason: res.reason,
-      nearestHomeM: res.nearestHomeM,
+      ...placementVerdict(res),
     };
     notifyPlacementPreview();
     return false;
@@ -843,26 +841,9 @@ export function buildPairingSnippet(mode: PairingSnippetMode): string {
     case "codex":
       return `codex mcp add world-venue --url "${mcpUrl}"`;
     case "antigravity":
-      return JSON.stringify(
-        {
-          mcpServers: {
-            "world-venue": {
-              serverUrl: mcpUrl,
-            },
-          },
-        },
-        null,
-        2,
-      );
     case "cursor":
       return JSON.stringify(
-        {
-          mcpServers: {
-            "world-venue": {
-              url: mcpUrl,
-            },
-          },
-        },
+        { mcpServers: { "world-venue": { [mode === "cursor" ? "url" : "serverUrl"]: mcpUrl } } },
         null,
         2,
       );
@@ -933,7 +914,5 @@ export function socialWalkToEntity(entityId: string, teleport?: boolean): void {
     }
   }
 
-  batch(() => {
-    selectedEntityId.value = entityId;
-  });
+  selectedEntityId.value = entityId;
 }

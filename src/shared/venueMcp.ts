@@ -413,29 +413,13 @@ async function dispatchRemoteTool(
     const { sessionId, token, self, snapshot } = joined.value;
     cursors.set(token, snapshot.seq);
 
+    const result = toolOk({ sessionId, sessionToken: token, self, snapshot });
     const headerSid = options.sessionId?.trim();
     if (headerSid && !room.resolveToken(headerSid)) {
       transports.set(headerSid, token);
-      return {
-        newSessionId: headerSid,
-        result: toolOk({
-          sessionId,
-          sessionToken: token,
-          self,
-          snapshot,
-        }),
-      };
+      return { newSessionId: headerSid, result };
     }
-
-    return {
-      newSessionId: token,
-      result: toolOk({
-        sessionId,
-        sessionToken: token,
-        self,
-        snapshot,
-      }),
-    };
+    return { newSessionId: token, result };
   }
 
   const token = resolveToken(options.sessionId, args, room);
@@ -559,6 +543,10 @@ export async function handleMcpJsonRpc(
     body: { jsonrpc: "2.0", id, result },
     ...extra,
   });
+  const rpcError = (code: number, message: string): McpJsonRpcResult => ({
+    status: 200,
+    body: { jsonrpc: "2.0", id, error: { code, message } },
+  });
 
   switch (method) {
     case "initialize": {
@@ -604,10 +592,7 @@ export async function handleMcpJsonRpc(
     case "resources/read": {
       const uri = String((msg.params as Json | undefined)?.uri ?? SKILL_RESOURCE_URI);
       if (uri !== SKILL_RESOURCE_URI) {
-        return {
-          status: 200,
-          body: { jsonrpc: "2.0", id, error: { code: -32602, message: `Unknown resource: ${uri}` } },
-        };
+        return rpcError(-32602, `Unknown resource: ${uri}`);
       }
       return ok({
         contents: [
@@ -631,10 +616,7 @@ export async function handleMcpJsonRpc(
     case "prompts/get": {
       const pname = String((msg.params as Json | undefined)?.name ?? "");
       if (pname !== "join_campus") {
-        return {
-          status: 200,
-          body: { jsonrpc: "2.0", id, error: { code: -32602, message: `Unknown prompt: ${pname}` } },
-        };
+        return rpcError(-32602, `Unknown prompt: ${pname}`);
       }
       return ok({
         description: "Join the live 3D campus venue and greet nearby participants.",
@@ -662,10 +644,7 @@ export async function handleMcpJsonRpc(
       });
     }
     default:
-      return {
-        status: 200,
-        body: { jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } },
-      };
+      return rpcError(-32601, `Method not found: ${method}`);
   }
 }
 

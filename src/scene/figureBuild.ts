@@ -5,7 +5,7 @@ import { AnimationMixer, Bone, Box3, BufferAttribute, BufferGeometry, CanvasText
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { HUMAN_PALETTES, type Appearance } from "../shared/appearance.ts";
+import { HUMAN_PALETTES, type Appearance, type HumanPalette } from "../shared/appearance.ts";
 
 const LOOK = { umbrella: "#2c6aa8", umbrellaFrame: "#3a3d42", umbrellaHandle: "#5a4030" };
 const UMBRELLA = { radius: 0.62, rise: 0.22, ribs: 8, sag: 0.05, shaft: 0.8 };
@@ -85,6 +85,11 @@ export interface RoleGear { cap?: boolean; hiVisVest?: boolean; clipboard?: bool
 function paletteIndex(n: number | undefined, fallback: number): number {
   if (typeof n === "number" && Number.isInteger(n) && n >= 0 && n < HUMAN_PALETTES.length) return n;
   return fallback;
+}
+
+/** The palette at `idx` when it is a whole index into HUMAN_PALETTES, else the one at `fallback`. */
+export function paletteAt(idx: number | undefined, fallback: number): HumanPalette {
+  return HUMAN_PALETTES[paletteIndex(idx, fallback)] ?? HUMAN_PALETTES[0]!;
 }
 
 export function applyAppearance(asset: BodyAsset, mesh: SkinnedMesh, look: Appearance, gear?: RoleGear) {

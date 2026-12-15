@@ -23,7 +23,7 @@ import { walkToFromSearch, walkerOn } from "../app/walker.ts";
 import { representativeTeachingDate } from "../shared/calendar.ts";
 import { runsOnDate } from "../shared/schedule.ts";
 import { addDays, mondayOf } from "../shared/time.ts";
-import type { Session } from "../shared/types.ts";
+import type { Building, Session } from "../shared/types.ts";
 import { Icon, IconButton, buildingCode, buildingTitle, noIndoor, campusName, componentName, sessionDates, sessionDay, sessionTimes } from "./common.tsx";
 
 /** Query text survives closing and reopening the panel. */
@@ -31,34 +31,18 @@ let lastQuery = "";
 
 function choose(item: SearchItem): void {
   if (walkerOn.value && !gameOn.value) {
-    switch (item.type) {
-      case "building":
-        if (!item.building.offMap) {
-          panel.value = "none";
-          walkToFromSearch(item.building.id, item.building.center);
-          return;
-        }
-        break;
-      case "room": {
-        const b = data.value?.buildingById.get(item.room.b);
-        if (b && !b.offMap) {
-          panel.value = "none";
-          walkToFromSearch(item.room.code, b.center);
-          return;
-        }
-        break;
-      }
-      case "marker": {
-        const b = data.value?.buildingById.get(item.marker.building);
-        if (b && !b.offMap) {
-          panel.value = "none";
-          walkToFromSearch(item.marker.code, b.center);
-          return;
-        }
-        break;
-      }
-      default:
-        break;
+    const [code, b]: [string, Building | undefined] =
+      item.type === "building"
+        ? [item.building.id, item.building]
+        : item.type === "room"
+          ? [item.room.code, data.value?.buildingById.get(item.room.b)]
+          : item.type === "marker"
+            ? [item.marker.code, data.value?.buildingById.get(item.marker.building)]
+            : ["", undefined];
+    if (b && !b.offMap) {
+      panel.value = "none";
+      walkToFromSearch(code, b.center);
+      return;
     }
   }
   switch (item.type) {

@@ -211,8 +211,8 @@ export function buildVenueWsUrl(baseUrl: string, schoolId: string, room: string)
   return parsed.toString();
 }
 
-/** Returns the Streamable HTTP Remote MCP endpoint URL for a Venue server (`<http(s)Base>/mcp?world=...&room=...`). */
-export function mcpEndpointUrl(baseUrl: string, schoolId = school.id, room = "main"): string {
+/** `<http(s)Base>/<leaf>?world=...&room=...`, after `strip` takes any known leaf off the base path. */
+function httpEndpointUrl(baseUrl: string, schoolId: string, room: string, leaf: string, strip: RegExp): string {
   const trimmed = (baseUrl.trim() || DEFAULT_VENUE_URL).replace(/\/+$/, "");
   const withScheme = /^[a-z]+:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
   const cleanWorld = normalizeVenueId(schoolId, school.id);
@@ -221,34 +221,24 @@ export function mcpEndpointUrl(baseUrl: string, schoolId = school.id, room = "ma
     const parsed = new URL(withScheme);
     if (parsed.protocol === "ws:") parsed.protocol = "http:";
     else if (parsed.protocol === "wss:") parsed.protocol = "https:";
-    const basePath = parsed.pathname.replace(/\/+(?:ws|mcp)?$/i, "");
-    parsed.pathname = `${basePath}/mcp`;
+    const basePath = parsed.pathname.replace(strip, "");
+    parsed.pathname = `${basePath}/${leaf}`;
     parsed.searchParams.set("world", cleanWorld);
     parsed.searchParams.set("room", cleanRoom);
     return parsed.toString();
   } catch {
-    return `${DEFAULT_VENUE_URL}/mcp?world=${encodeURIComponent(cleanWorld)}&room=${encodeURIComponent(cleanRoom)}`;
+    return `${DEFAULT_VENUE_URL}/${leaf}?world=${encodeURIComponent(cleanWorld)}&room=${encodeURIComponent(cleanRoom)}`;
   }
+}
+
+/** Returns the Streamable HTTP Remote MCP endpoint URL for a Venue server (`<http(s)Base>/mcp?world=...&room=...`). */
+export function mcpEndpointUrl(baseUrl: string, schoolId = school.id, room = "main"): string {
+  return httpEndpointUrl(baseUrl, schoolId, room, "mcp", /\/+(?:ws|mcp)?$/i);
 }
 
 /** Returns the Agent Skill Markdown URL for a Venue server (`<http(s)Base>/skill.md?world=...&room=...`). */
 export function skillEndpointUrl(baseUrl: string, schoolId = school.id, room = "main"): string {
-  const trimmed = (baseUrl.trim() || DEFAULT_VENUE_URL).replace(/\/+$/, "");
-  const withScheme = /^[a-z]+:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
-  const cleanWorld = normalizeVenueId(schoolId, school.id);
-  const cleanRoom = normalizeVenueId(room, "main");
-  try {
-    const parsed = new URL(withScheme);
-    if (parsed.protocol === "ws:") parsed.protocol = "http:";
-    else if (parsed.protocol === "wss:") parsed.protocol = "https:";
-    const basePath = parsed.pathname.replace(/\/+(?:ws|mcp|skill\.md)?$/i, "");
-    parsed.pathname = `${basePath}/skill.md`;
-    parsed.searchParams.set("world", cleanWorld);
-    parsed.searchParams.set("room", cleanRoom);
-    return parsed.toString();
-  } catch {
-    return `${DEFAULT_VENUE_URL}/skill.md?world=${encodeURIComponent(cleanWorld)}&room=${encodeURIComponent(cleanRoom)}`;
-  }
+  return httpEndpointUrl(baseUrl, schoolId, room, "skill.md", /\/+(?:ws|mcp|skill\.md)?$/i);
 }
 
 function sendRaw(msg: ClientMessage): boolean {
