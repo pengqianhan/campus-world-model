@@ -262,16 +262,6 @@ function buildHeadsetParts(
         }
         break;
       }
-      case "earpiece": {
-        const pod = new BoxGeometry(0.022, 0.042, 0.032);
-        pod.translate(0.142, 0.132, -0.014);
-        const boom = new BoxGeometry(0.01, 0.008, 0.095);
-        boom.rotateY(-0.38);
-        boom.rotateX(0.28);
-        boom.translate(0.118, 0.106, -0.056);
-        parts.push(paintCorners(pod, "#1e293b"), paintCorners(boom, "#334155"));
-        break;
-      }
       case "antenna": {
         const band = new TorusGeometry(0.152, 0.01, 6, 16, Math.PI);
         band.translate(0, 0.155, 0.004);
@@ -288,14 +278,6 @@ function buildHeadsetParts(
     return parts;
   });
 
-  if (id === "earpiece") {
-    const glow = cachedGeo(glowGeoCache, "headset:glow:earpiece", () => {
-      const tip = new SphereGeometry(0.011, 8, 6);
-      tip.translate(0.095, 0.092, -0.095);
-      return [paintCorners(tip, "#2dd4bf")];
-    });
-    return { solid, glow };
-  }
   if (id === "antenna") {
     const glow = cachedGeo(glowGeoCache, "headset:glow:antenna", () => {
       const parts: BufferGeometry[] = [];

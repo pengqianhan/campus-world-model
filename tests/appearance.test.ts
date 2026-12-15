@@ -241,8 +241,8 @@ describe("local appearance v1", () => {
       const accent = preset.appearance.palette.accent;
       if (accent !== undefined) expect(STUDIO_ACCENT_INDICES).toContain(accent);
     }
-    // Only the four light accessory colours are offered.
-    expect([...STUDIO_ACCENT_INDICES]).toEqual([12, 13, 14, 15]);
+    // Only the three light accessory colours are offered.
+    expect([...STUDIO_ACCENT_INDICES]).toEqual([13, 14, 15]);
   });
 
   it("sanitizes VRM URLs and strips local IndexedDB URIs on Venue join messages", () => {

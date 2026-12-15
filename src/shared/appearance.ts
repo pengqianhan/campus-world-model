@@ -74,8 +74,8 @@ export const isDrawnBody = (bodyId: string): bodyId is DrawnBodyId => (DRAWN_BOD
 export const STUDIO_BODY_IDS = ["vrm", "tripo", ...DRAWN_BODY_IDS] as const;
 export type StudioBodyId = (typeof STUDIO_BODY_IDS)[number];
 
-/** The four light accessory colours: peach, lilac, mint and orange. */
-export const STUDIO_ACCENT_INDICES = [12, 13, 14, 15] as const;
+/** The three light accessory colours: lilac, mint and orange. */
+export const STUDIO_ACCENT_INDICES = [13, 14, 15] as const;
 
 export const catalogue = {
   bodyId: ["vrm", "student", "feminine", "tripo", "bot", "chibi", "voxel", "hanfu", "scholar", "hoodie", "varsity", "gown", "track", "overalls", "raincoat"],
@@ -89,7 +89,7 @@ export const catalogue = {
 export const accessoryCatalogue = {
   hatId: ["", "cap", "beanie", "sunhat", "gradcap", "beret"],
   glassesId: ["", "round", "square", "sunglasses", "visor"],
-  headsetId: ["", "headphones", "earpiece", "antenna"],
+  headsetId: ["", "headphones", "antenna"],
   handPropId: ["", "boba", "coffee", "laptop", "book", "clipboard"],
 } as const;
 
@@ -170,13 +170,13 @@ export const CHARACTER_PRESETS: readonly CharacterPreset[] = [
   ...(
     [
       // [id, body, the palette its card is drawn in, its light accessory accent]
-      ["hanfuGirl", "hanfu", 14, 12],
+      ["hanfuGirl", "hanfu", 14, 15],
       ["scholarBoy", "scholar", 5, 15],
       ["hoodieGirl", "hoodie", 13, 13],
       ["varsityBoy", "varsity", 10, 15],
       ["graduateGirl", "gown", 9, 15],
       ["trackBoy", "track", 14, 14],
-      ["overallsGirl", "overalls", 2, 12],
+      ["overallsGirl", "overalls", 2, 13],
       ["raincoatBoy", "raincoat", 15, 14],
     ] as const
   ).map(([id, bodyId, clothes, accent]): CharacterPreset => ({
