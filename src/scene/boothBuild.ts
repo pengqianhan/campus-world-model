@@ -26,6 +26,8 @@ import {
 import { merged, paintCorners } from "./figureBuild.ts";
 
 const BOOTH_RING_COLOUR = 0x177e75;
+/** Where a booth's clerk stands: out front at its left corner, in full view rather than hidden by the counter. */
+export const CLERK_SPOT: readonly [number, number, number] = [-1.5, 0, -0.85];
 const VALID_GHOST_COLOUR = 0x22c55e;
 const INVALID_GHOST_COLOUR = 0xef4444;
 
@@ -245,11 +247,12 @@ function addAwningParts(
 
     case "arch": {
       const vault = new CylinderGeometry(1.18, 1.18, 1.98, 18, 1, false, -Math.PI / 2, Math.PI);
-      vault.rotateX(Math.PI / 2);
+      // Turned so the half-shell arches up over the booth (rotateX(+PI/2) hung it below like a bowl).
+      vault.rotateX(-Math.PI / 2);
       vault.scale(1, 0.36, 1);
       vault.translate(0, roofY + 0.04, -0.05);
       const frontRib = new CylinderGeometry(1.21, 1.21, 0.14, 18, 1, false, -Math.PI / 2, Math.PI);
-      frontRib.rotateX(Math.PI / 2);
+      frontRib.rotateX(-Math.PI / 2);
       frontRib.scale(1, 0.38, 1);
       frontRib.translate(0, roofY + 0.04, -0.99);
       parts.push(paintCorners(vault, c.primary), paintCorners(frontRib, c.secondary));

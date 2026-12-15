@@ -16,7 +16,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { parseAppearance, type Appearance } from "../shared/appearance.ts";
-import { buildBoothMesh, disposeBoothGroup } from "./boothBuild.ts";
+import { buildBoothMesh, CLERK_SPOT, disposeBoothGroup } from "./boothBuild.ts";
 import { Figure } from "./figure.ts";
 
 export interface AvatarPreviewController {
@@ -109,6 +109,13 @@ export function mountAvatarPreview(
   const measureBox = new Box3();
   const childBox = new Box3();
 
+  // A booth fills its own width (2.2 m) and, with a clerk beside it, reaches out to CLERK_SPOT: fit both across the canvas.
+  const frameBoothStage = (): void => {
+    const halfV = (camera.fov * Math.PI) / 360;
+    const halfW = clerkFigure ? Math.abs(CLERK_SPOT[0]) + 0.6 : 1.3;
+    targetDist = Math.max(4.6, (halfW / (Math.tan(halfV) * camera.aspect)) * 1.15);
+  };
+
   const framePersonStage = (snap: boolean): void => {
     if (!personFigure || disposed) return;
     personFigure.pose(0, 0, lastNow / 1000);
@@ -169,7 +176,7 @@ export function mountAvatarPreview(
         if (!clerkFigure) {
           clerkFigure = new Figure(PERSON_RING);
           clerkFigure.setRingVisible(false);
-          clerkFigure.root.position.set(0, 0, 0.35);
+          clerkFigure.root.position.set(...CLERK_SPOT);
           boothRoot.add(clerkFigure.root);
         }
         clerkFigure.setAppearance({ ...look, entityKind: "person" });
@@ -179,7 +186,7 @@ export function mountAvatarPreview(
         clerkFigure = undefined;
       }
 
-      targetDist = 4.6;
+      frameBoothStage();
       targetY = 1.35;
       targetElev = 0.26;
       floor.scale.setScalar(1.35);
@@ -218,6 +225,7 @@ export function mountAvatarPreview(
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     if (personFigure) framePersonStage(false);
+    else if (boothRoot) frameBoothStage();
   };
 
   const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => resize()) : undefined;

@@ -10,7 +10,7 @@ import {
 import { parseAppearance, type Appearance } from "../shared/appearance.ts";
 import type { Pt } from "../shared/geo.ts";
 import type { ActorKind, EmoteKind, Participant } from "../shared/venue.ts";
-import { buildBoothMesh, disposeBoothGroup } from "./boothBuild.ts";
+import { buildBoothMesh, CLERK_SPOT, disposeBoothGroup } from "./boothBuild.ts";
 import { Figure } from "./figure.ts";
 import type { LabelSpec } from "./labels.ts";
 import { GROUND_PAINT } from "./walkers.ts";
@@ -498,7 +498,7 @@ export class VenueAvatars {
     const clerk = new Figure(AGENT_RING_COLOUR);
     clerk.setRingVisible(false);
     clerk.setAppearance({ ...appearance, entityKind: "person" });
-    clerk.root.position.set(0, 0, 0.35);
+    clerk.root.position.set(...CLERK_SPOT);
     clerk.root.userData.venuePickId = id;
     return clerk;
   }
