@@ -27,7 +27,7 @@ import {
   type Material,
   type Object3D,
 } from "three";
-import { DEFAULT_VRM_ID, defaultAppearance, LOCAL_VRM_URI, parseAppearance, type Appearance } from "../shared/appearance.ts";
+import { DEFAULT_VRM_ID, defaultAppearance, isDrawnBody, LOCAL_VRM_URI, parseAppearance, type Appearance } from "../shared/appearance.ts";
 import { localVrmMeta } from "../app/vrmStorage.ts";
 import { makeBlot, type BodyAsset, type Gear } from "./figureBuild.ts";
 import { disposeAccessoryMeshes, updateFigureAccessories } from "./figureGear.ts";
@@ -228,7 +228,7 @@ export class Figure {
       return;
     }
 
-    if (bodyId === "bot" || bodyId === "chibi" || bodyId === "voxel" || bodyId === "hanfu" || bodyId === "scholar" || bodyId === "hoodie" || bodyId === "varsity") {
+    if (bodyId === "bot" || bodyId === "chibi" || bodyId === "voxel" || isDrawnBody(bodyId)) {
       this.loadSeq++;
       this.loadingBodyKind = undefined;
       this.loadingVrmKey = undefined;

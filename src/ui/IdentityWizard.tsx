@@ -45,26 +45,9 @@ function cloneAppearance(a: Appearance): Appearance {
   return parseAppearance(JSON.parse(JSON.stringify(a)));
 }
 
+/** Every preset is one fixed figure, so a look matches the preset with its body. */
 function matchPresetId(a: Appearance): string | undefined {
-  return CHARACTER_PRESETS.find((preset) => {
-    const p = preset.appearance;
-    if (a.bodyId === "vrm" && p.bodyId === "vrm") {
-      return !a.vrmUrl && (a.vrmId ?? DEFAULT_VRM_ID) === p.vrmId;
-    }
-    // The Tripo walker and the four drawn students are fixed figures, so each stays chosen whatever it wears.
-    if (p.bodyId !== "vrm") return a.bodyId === p.bodyId;
-    return (
-      a.bodyId === p.bodyId &&
-      a.hairId === p.hairId &&
-      a.topId === p.topId &&
-      a.bottomId === p.bottomId &&
-      a.backId === p.backId &&
-      (a.hatId ?? "") === (p.hatId ?? "") &&
-      (a.glassesId ?? "") === (p.glassesId ?? "") &&
-      (a.headsetId ?? "") === (p.headsetId ?? "") &&
-      a.palette.clothes === p.palette.clothes
-    );
-  })?.id;
+  return CHARACTER_PRESETS.find((preset) => preset.appearance.bodyId === a.bodyId)?.id;
 }
 
 /** One labelled row of choice chips; "" is the "none" option. */
@@ -372,12 +355,7 @@ export function IdentityWizard() {
                               const accent =
                                 HUMAN_PALETTES[preset.appearance.palette.accent ?? preset.appearance.palette.clothes] ?? pal;
                               const active = activePresetId === preset.id;
-                              const iconName =
-                                preset.id === "cyberBot"
-                                  ? "bot"
-                                  : preset.appearance.vrmId && /^vrm-[1-6]$/.test(preset.appearance.vrmId)
-                                    ? "star"
-                                    : "user";
+                              const iconName = "user";
                               return (
                                 <button
                                   key={preset.id}

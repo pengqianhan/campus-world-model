@@ -1135,22 +1135,12 @@
     },
     "groups": {
       "presets": "Quick characters",
-      "presetsHint": "5 CC0 characters, this site’s own walker and four original students drawn from code",
+      "presetsHint": "This site’s own walker and eight round-headed students drawn from code",
       "gear": "Accessories",
       "boothDesign": "Booth look",
       "profile": "Profile card"
     },
     "presets": {
-      "bobaGirl": "Chibi Boba Girl",
-      "bobaGirlTag": "Chibi · Cute Toy",
-      "artGirl": "Chibi Studio",
-      "artGirlTag": "Chibi · Casual Coat",
-      "voxelMaker": "Chibi Formal",
-      "voxelMakerTag": "Chibi · Dark Suit",
-      "cyberBot": "Quaternius Bot",
-      "cyberBotTag": "Cartoon · Friendly Bot",
-      "sunnyScholar": "Quad Casual",
-      "sunnyScholarTag": "Cartoon · Light Tee",
       "campusWalker": "Campus Walker",
       "campusWalkerTag": "Original · This site’s own",
       "hanfuGirl": "Hanfu Girl",
@@ -1160,7 +1150,15 @@
       "hoodieGirl": "Hoodie Girl",
       "hoodieGirlTag": "Original · Streetwear",
       "varsityBoy": "Varsity Boy",
-      "varsityBoyTag": "Original · Varsity jacket"
+      "varsityBoyTag": "Original · Varsity jacket",
+      "graduateGirl": "Graduate Girl",
+      "graduateGirlTag": "Original · Graduation gown",
+      "trackBoy": "Track Boy",
+      "trackBoyTag": "Original · Tracksuit",
+      "overallsGirl": "Overalls Girl",
+      "overallsGirlTag": "Original · Dungarees",
+      "raincoatBoy": "Raincoat Boy",
+      "raincoatBoyTag": "Original · Rainy day"
     },
     "fields": {
       "hatId": "Hat",

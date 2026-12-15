@@ -9,7 +9,7 @@ test("the modular wardrobe & accessories survive a reload, a second walker, and 
   await page.locator("#identity-capsule button").first().click();
   const studio = page.locator(".identity-wizard");
   await expect(studio).toBeVisible();
-  await studio.locator('[data-preset-id="bobaGirl"]').click();
+  await studio.locator('[data-preset-id="overallsGirl"]').click();
   await studio.getByRole("button", { name: "Beret", exact: true }).click();
   await studio.getByRole("button", { name: "Tech visor", exact: true }).click();
   await expect(studio.getByText("Hand prop", { exact: true })).toHaveCount(0);
@@ -20,8 +20,7 @@ test("the modular wardrobe & accessories survive a reload, a second walker, and 
   await page.waitForFunction(() => (window.__scene as unknown as CampusScene)?.walkers.figure("Walker")?.ready);
   const read = () => page.evaluate(() => (window.__scene as unknown as CampusScene).walkers.figure("Walker")?.appearance);
   expect(await read()).toMatchObject({
-    bodyId: "vrm",
-    vrmId: "vrm-2",
+    bodyId: "overalls",
     hatId: "beret",
     glassesId: "visor",
   });
@@ -38,7 +37,7 @@ test("the modular wardrobe & accessories survive a reload, a second walker, and 
   });
   expect(separate).toMatchObject({ peer: { bodyId: "student", topId: "crew", backId: "pack", palette: { skin: 2 } }, differentBones: true });
   const player = await read();
-  expect(player?.vrmId).toBe("vrm-2");
+  expect(player?.bodyId).toBe("overalls");
   await expect(page.locator("#game-radar")).toHaveCount(0);
   await page.keyboard.press("v");
   await expect(page.locator("#walker-panel")).toHaveClass(/view-eyes/);

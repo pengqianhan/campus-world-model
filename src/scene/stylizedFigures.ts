@@ -17,10 +17,10 @@ import {
   type Material,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { HUMAN_PALETTES, type Appearance } from "../shared/appearance.ts";
+import { HUMAN_PALETTES, isDrawnBody, type Appearance } from "../shared/appearance.ts";
 import { merged, paintCorners, paletteAt } from "./figureBuild.ts";
 import { DECK } from "./rides.ts";
-import { createStudentRig, type StudentKind } from "./chibiStudents.ts";
+import { createStudentRig } from "./chibiStudents.ts";
 
 export type StylizedBodyId = "bot" | "chibi" | "voxel";
 
@@ -780,8 +780,7 @@ function buildVoxelCraft(b: RigBuilder, look: Appearance, c: PaletteSet): RigJoi
 
 /** Instantiates a procedural stylized character rig ("bot", "chibi", or "voxel"). */
 export function createStylizedRig(look: Appearance): StylizedRig {
-  const student: StudentKind | undefined = look.bodyId === "hanfu" ? "ruqun" : look.bodyId === "scholar" || look.bodyId === "hoodie" || look.bodyId === "varsity" ? look.bodyId : undefined;
-  if (student) return createStudentRig(student);
+  if (isDrawnBody(look.bodyId)) return createStudentRig(look.bodyId === "hanfu" ? "ruqun" : look.bodyId);
   const b = new RigBuilder();
   const colours = resolveColours(look);
   const bodyId = look.bodyId === "chibi" || look.bodyId === "voxel" ? look.bodyId : "bot";

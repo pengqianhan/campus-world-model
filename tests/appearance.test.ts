@@ -4,9 +4,11 @@ import { describe, expect, it } from "vitest";
 import {
   BOOTH_PALETTES,
   CHARACTER_PRESETS,
+  DRAWN_BODY_IDS,
   DEFAULT_VRM_ID,
   HUMAN_PALETTES,
   LOCAL_VRM_URI,
+  STUDIO_ACCENT_INDICES,
   STUDIO_BODY_IDS,
   VRM_IDS,
   accessoryCatalogue,
@@ -158,8 +160,8 @@ describe("local appearance v1", () => {
     expect(b1.booth).not.toEqual(b2.booth);
   });
 
-  it("supports all 11 body styles, 7 hairstyles, 3 tops, 3 bottom styles, and 16 palettes through parseAppearance", () => {
-    expect(catalogue.bodyId).toEqual(["vrm", "student", "feminine", "tripo", "bot", "chibi", "voxel", "hanfu", "scholar", "hoodie", "varsity"]);
+  it("supports all 15 body styles, 7 hairstyles, 3 tops, 3 bottom styles, and 16 palettes through parseAppearance", () => {
+    expect(catalogue.bodyId).toEqual(["vrm", "student", "feminine", "tripo", "bot", "chibi", "voxel", "hanfu", "scholar", "hoodie", "varsity", "gown", "track", "overalls", "raincoat"]);
     expect(catalogue.hairId).toEqual(["sweep", "crop", "bob", "ponytail", "longwave", "buns", "curls"]);
     expect(catalogue.topId).toEqual(["crew", "jacket", "cardigan"]);
     expect(catalogue.bottomId).toEqual(["trousers", "skirt", "shorts"]);
@@ -199,33 +201,28 @@ describe("local appearance v1", () => {
     }
   });
 
-  it("samples across curated CC0 characters and non-conflicting props in randomPersonAppearance", () => {
+  it("samples across the studio's own figures and non-conflicting props in randomPersonAppearance", () => {
     const bodies = new Set<string>();
-    const vrmIds = new Set<string>();
 
     for (let seed = 1; seed <= 180; seed++) {
       const look = randomPersonAppearance(seed * 37);
       expect(parseAppearance(look)).toEqual(look);
       bodies.add(look.bodyId);
-      if (look.vrmId) vrmIds.add(look.vrmId);
       expect(look.palette.clothes).toBeLessThan(HUMAN_PALETTES.length);
-      expect(look.palette.accent).toBeLessThan(HUMAN_PALETTES.length);
+      expect(STUDIO_ACCENT_INDICES).toContain(look.palette.accent);
       if (look.hatId) {
         expect(look.headsetId === "headphones" || look.headsetId === "antenna").toBe(false);
       }
     }
 
-    // Random looks draw from the CC0 rigs only; the site's own walker is a preset to choose.
-    expect(bodies).toEqual(new Set(["vrm"]));
-    expect(STUDIO_BODY_IDS).toContain("tripo");
-    expect(vrmIds).toEqual(new Set(VRM_IDS));
+    // Random looks draw from the figures the studio offers: the walker and the drawn students.
+    expect(bodies).toEqual(new Set(["tripo", ...DRAWN_BODY_IDS]));
 
     const own = { ...defaultAppearance, bodyId: "tripo" as const };
     expect(normalizeStudioAppearance(own)).toEqual(own);
     for (const retired of ["student", "feminine", "chibi", "bot", "voxel"] as const) {
       const upgraded = normalizeStudioAppearance({ ...defaultAppearance, bodyId: retired });
-      expect(upgraded.bodyId).toBe("vrm");
-      expect(upgraded.vrmId).toBe(DEFAULT_VRM_ID);
+      expect(upgraded.bodyId).toBe("tripo");
     }
     // A look saved with a character no longer bundled falls back to the default one.
     expect(parseAppearance({ ...defaultAppearance, bodyId: "vrm", vrmId: "vrm-4" }).vrmId).toBe(DEFAULT_VRM_ID);
@@ -233,23 +230,19 @@ describe("local appearance v1", () => {
     expect(orgKept.bodyId).toBe("student");
   });
 
-  it("exposes 5 unique CC0 starter character presets, the site's own walker and the four drawn students, all round-tripping cleanly through parseAppearance", () => {
-    expect(CHARACTER_PRESETS).toHaveLength(10);
+  it("offers the site's own walker first, then the eight drawn students, each a fixed figure that round-trips through parseAppearance", () => {
     const ids = CHARACTER_PRESETS.map((p) => p.id);
-    const [own, ...drawn] = CHARACTER_PRESETS.slice(-5);
-    expect(own!.id).toBe("campusWalker");
-    expect(own!.appearance.bodyId).toBe("tripo");
-    expect(drawn.map((p) => p.appearance.bodyId)).toEqual(["hanfu", "scholar", "hoodie", "varsity"]);
-    for (const p of drawn) expect(STUDIO_BODY_IDS).toContain(p.appearance.bodyId);
-    expect(CHARACTER_PRESETS[0]!.appearance.bodyId).toBe("vrm");
-    const cc0 = CHARACTER_PRESETS.slice(0, -5);
-    const vrmIds = cc0.map((p) => p.appearance.vrmId);
-    expect(new Set(vrmIds)).toEqual(new Set(VRM_IDS));
-    expect(ids).toEqual(["bobaGirl", "artGirl", "voxelMaker", "cyberBot", "sunnyScholar", "campusWalker", "hanfuGirl", "scholarBoy", "hoodieGirl", "varsityBoy"]);
-    for (const preset of cc0) expect(preset.appearance.bodyId).toBe("vrm");
+    expect(ids).toEqual(["campusWalker", "hanfuGirl", "scholarBoy", "hoodieGirl", "varsityBoy", "graduateGirl", "trackBoy", "overallsGirl", "raincoatBoy"]);
+    expect(CHARACTER_PRESETS.map((p) => p.appearance.bodyId)).toEqual(["tripo", ...DRAWN_BODY_IDS]);
+    expect(new Set(CHARACTER_PRESETS.map((p) => p.appearance.bodyId)).size).toBe(CHARACTER_PRESETS.length);
     for (const preset of CHARACTER_PRESETS) {
+      expect(STUDIO_BODY_IDS).toContain(preset.appearance.bodyId);
       expect(parseAppearance(preset.appearance)).toEqual(preset.appearance);
+      const accent = preset.appearance.palette.accent;
+      if (accent !== undefined) expect(STUDIO_ACCENT_INDICES).toContain(accent);
     }
+    // Only the four light accessory colours are offered.
+    expect([...STUDIO_ACCENT_INDICES]).toEqual([12, 13, 14, 15]);
   });
 
   it("sanitizes VRM URLs and strips local IndexedDB URIs on Venue join messages", () => {
@@ -372,7 +365,7 @@ describe("local appearance v1", () => {
     }
   });
 
-  it.each(["hanfu", "scholar", "hoodie", "varsity"] as const)("builds the %s student as a posable rig with the usual mounts, without a DOM for its painted textures", (bodyId) => {
+  it.each(DRAWN_BODY_IDS)("builds the %s student as a posable rig with the usual mounts, without a DOM for its painted textures", (bodyId) => {
     const rig = createStylizedRig(parseAppearance({ ...defaultAppearance, bodyId }));
     expect(rig.root.getObjectByName("Hips")).toBe(rig.hips);
     expect(rig.root.getObjectByName("Head")).toBe(rig.head);

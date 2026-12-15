@@ -255,7 +255,7 @@ test("break-ui: long unbreakable text does not overflow social drawer or entity 
   expect(cardOverflow).toBeLessThanOrEqual(1);
 });
 
-test("redesigned 10-character 1-screen Studio & in-world campus vehicles with [F] boarding and jet-flight", async ({ page }) => {
+test("redesigned 9-character 1-screen Studio & in-world campus vehicles with [F] boarding and jet-flight", async ({ page }) => {
   await open(page, "?walk=1&view=follow&light=day&time=preview&date=2026-03-20&t=15:00");
   await page.waitForFunction(() => window.__walker?.ready(), undefined, { timeout: 30_000 });
   await expect(page.locator("#game-panel")).toHaveCount(0);
@@ -276,20 +276,20 @@ test("redesigned 10-character 1-screen Studio & in-world campus vehicles with [F
     expect(m.radius, m.id).toBe("999px");
   }
 
-  // Open 1-screen Studio directly, check the 10 preset characters and tall full-body preview canvas.
+  // Open 1-screen Studio directly, check the 9 preset characters and tall full-body preview canvas.
   await page.locator("#identity-capsule button").first().click();
   const studio = page.locator(".identity-wizard");
   await expect(studio).toBeVisible();
 
-  await expect(studio.locator(".studio-preset-card")).toHaveCount(10);
+  await expect(studio.locator(".studio-preset-card")).toHaveCount(9);
   await expect(studio.getByRole("button", { name: "Classic Male", exact: true })).toHaveCount(0);
   await expect(studio.getByRole("button", { name: "Slim Female", exact: true })).toHaveCount(0);
   await expect(studio.getByRole("button", { name: "Cute Chibi", exact: true })).toHaveCount(0);
   const canvasBox = await studio.locator(".studio-preview-canvas").boundingBox();
   expect(canvasBox?.height ?? 0).toBeGreaterThanOrEqual(360);
 
-  // Pick Boba Senior VRM preset (vrm-2) and save directly.
-  await studio.locator('[data-preset-id="bobaGirl"]').click();
+  // Pick the Hoodie Girl (a drawn student) and save directly.
+  await studio.locator('[data-preset-id="hoodieGirl"]').click();
   await studio.getByRole("button", { name: "Save look", exact: true }).click();
   await expect(studio).toHaveCount(0);
 
@@ -301,9 +301,9 @@ test("redesigned 10-character 1-screen Studio & in-world campus vehicles with [F
         return f?.ready ? f.appearance : undefined;
       }),
     )
-    .toMatchObject({ bodyId: "vrm", vrmId: "vrm-2" });
+    .toMatchObject({ bodyId: "hoodie" });
 
-  // Re-open Studio, expand custom .vrm/.glb drawer, upload a custom local model -> save -> verify persistence, then test conditional gear swatches, headgear mutual exclusion, and Cyber Bot preset.
+  // Re-open Studio, expand custom .vrm/.glb drawer, upload a custom local model -> save -> verify persistence, then test conditional gear swatches, headgear mutual exclusion, and the Track Boy preset.
   await page.locator("#identity-capsule button").first().click();
   await expect(studio).toBeVisible();
   await expect(studio.locator('[data-testid="accessory-accent-row"]')).toHaveCount(0);
@@ -329,7 +329,7 @@ test("redesigned 10-character 1-screen Studio & in-world campus vehicles with [F
   await expect(studio.locator('[data-testid="accessory-accent-row"]')).toBeVisible();
   await studio.getByRole("button", { name: "Headphones", exact: true }).click();
   await expect(studio.getByRole("button", { name: "Cap", exact: true })).not.toHaveClass(/is-active/);
-  await studio.locator('[data-preset-id="cyberBot"]').click();
+  await studio.locator('[data-preset-id="trackBoy"]').click();
   await studio.getByRole("button", { name: "Save look", exact: true }).click();
   await expect(studio).toHaveCount(0);
 
@@ -341,7 +341,7 @@ test("redesigned 10-character 1-screen Studio & in-world campus vehicles with [F
         return f?.ready ? f.appearance : undefined;
       }),
     )
-    .toMatchObject({ bodyId: "vrm", vrmId: "vrm-7" });
+    .toMatchObject({ bodyId: "track" });
 
   // Move beside the Quad Mark-IV Exo-Suit Mecha ([-41, 211]), see [F] board prompt, press F to board & Space to jet-fly.
   await page.evaluate(() => {
@@ -412,11 +412,11 @@ test("two browser tabs auto-connect on load, sync live appearance/name changes, 
     await expect(pageB.locator("#social-sidebar")).toContainText("Visitor", { timeout: 10_000 });
     await expect(pageB.locator("#identity-capsule .capsule-live-dot")).toBeVisible();
 
-    // Tab A customizes character (Cyber Bot) & renames to "Alex" -> Tab B sees "Alex" live in sidebar & 3D scene.
+    // Tab A customizes character (Track Boy) & renames to "Alex" -> Tab B sees "Alex" live in sidebar & 3D scene.
     await pageA.locator("#identity-capsule button").first().click();
     const studioA = pageA.locator(".identity-wizard");
     await expect(studioA).toBeVisible();
-    await studioA.locator('[data-preset-id="cyberBot"]').click();
+    await studioA.locator('[data-preset-id="trackBoy"]').click();
     await studioA.getByRole("textbox", { name: "名称" }).fill("Alex");
     await studioA.getByRole("button", { name: "保存外观", exact: true }).click();
     await expect(studioA).toHaveCount(0);

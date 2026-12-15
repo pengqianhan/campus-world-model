@@ -65,15 +65,20 @@ export const DEFAULT_VRM_ID: VrmId = "vrm-2";
 /** URI marker referencing a user-uploaded .vrm binary stored locally in IndexedDB. */
 export const LOCAL_VRM_URI = "idb://custom-avatar" as const;
 
-/** Body styles selectable in Appearance Studio: 5 curated CC0 rigs and custom VRM/GLB, the site's own Tripo walker, and four students drawn from code (two in ancient costume, two in modern clothes). */
-export const STUDIO_BODY_IDS = ["vrm", "tripo", "hanfu", "scholar", "hoodie", "varsity"] as const;
+/** The round-headed students drawn from code (src/scene/chibiStudents.ts): fixed designs, each its own body. */
+export const DRAWN_BODY_IDS = ["hanfu", "scholar", "hoodie", "varsity", "gown", "track", "overalls", "raincoat"] as const;
+export type DrawnBodyId = (typeof DRAWN_BODY_IDS)[number];
+export const isDrawnBody = (bodyId: string): bodyId is DrawnBodyId => (DRAWN_BODY_IDS as readonly string[]).includes(bodyId);
+
+/** Body styles kept by Appearance Studio: the site's own Tripo walker, the drawn students, and a custom VRM/GLB (or a bundled CC0 VRM an agent asks for). */
+export const STUDIO_BODY_IDS = ["vrm", "tripo", ...DRAWN_BODY_IDS] as const;
 export type StudioBodyId = (typeof STUDIO_BODY_IDS)[number];
 
-/** Eight distinct accessory colour palette indices (excludes duplicate skin/uniform swatches). */
-export const STUDIO_ACCENT_INDICES = [0, 3, 6, 12, 13, 14, 15, 2] as const;
+/** The four light accessory colours: peach, lilac, mint and orange. */
+export const STUDIO_ACCENT_INDICES = [12, 13, 14, 15] as const;
 
 export const catalogue = {
-  bodyId: ["vrm", "student", "feminine", "tripo", "bot", "chibi", "voxel", "hanfu", "scholar", "hoodie", "varsity"],
+  bodyId: ["vrm", "student", "feminine", "tripo", "bot", "chibi", "voxel", "hanfu", "scholar", "hoodie", "varsity", "gown", "track", "overalls", "raincoat"],
   hairId: ["sweep", "crop", "bob", "ponytail", "longwave", "buns", "curls"],
   topId: ["crew", "jacket", "cardigan"],
   bottomId: ["trousers", "skirt", "shorts"],
@@ -158,47 +163,26 @@ export interface CharacterPreset {
   appearance: Appearance;
 }
 
-/** A VRM starter look: sneakers, no back item, every palette slot set, a person. */
-function preset(
-  id: string,
-  vrmId: VrmId,
-  hairId: Appearance["hairId"],
-  topId: Appearance["topId"],
-  bottomId: Appearance["bottomId"],
-  [skin, clothes, hair, bottom, accent]: [number, number, number, number, number],
-): CharacterPreset {
-  return {
-    id,
-    appearance: {
-      version: 1,
-      bodyId: "vrm",
-      vrmId,
-      hairId,
-      topId,
-      bottomId,
-      shoesId: "sneakers",
-      backId: "",
-      palette: { skin, clothes, hair, bottom, accent },
-      entityKind: "person",
-    },
-  };
-}
-
-/** 5 curated CC0 starter characters (3 Kenney chibi figurines, a Quaternius robot and a Quaternius modern cartoon character), then the site's own walker. */
+/** Studio characters: the site's own walker, then the drawn students. Each is one fixed figure. */
 export const CHARACTER_PRESETS: readonly CharacterPreset[] = [
-  preset("bobaGirl", "vrm-2", "ponytail", "jacket", "skirt", [5, 12, 3, 5, 12]),
-  preset("artGirl", "vrm-3", "longwave", "cardigan", "skirt", [2, 15, 5, 3, 15]),
-  preset("voxelMaker", "vrm-6", "curls", "jacket", "shorts", [2, 14, 4, 0, 15]),
-  preset("cyberBot", "vrm-7", "crop", "jacket", "trousers", [1, 14, 1, 1, 14]),
-  preset("sunnyScholar", "vrm-12", "sweep", "crew", "shorts", [0, 7, 1, 2, 7]),
-  // The site's own walker (models/walker-tripo.glb, the visitor's figure before the CC0 rigs), kept as a choice; the CC0 characters stay first.
+  // The site's own walker (models/walker-tripo.glb), and the look a new visitor starts with.
   { id: "campusWalker", appearance: { ...defaultAppearance, bodyId: "tripo", backId: "", entityKind: "person" } },
-  // Four original students drawn from code (src/scene/chibiStudents.ts), fixed designs like the walker:
-  // two in ancient costume, two in modern clothes.
-  { id: "hanfuGirl", appearance: { ...defaultAppearance, bodyId: "hanfu", backId: "", entityKind: "person" } },
-  { id: "scholarBoy", appearance: { ...defaultAppearance, bodyId: "scholar", backId: "", entityKind: "person" } },
-  { id: "hoodieGirl", appearance: { ...defaultAppearance, bodyId: "hoodie", backId: "", entityKind: "person" } },
-  { id: "varsityBoy", appearance: { ...defaultAppearance, bodyId: "varsity", backId: "", entityKind: "person" } },
+  ...(
+    [
+      // [id, body, the palette its card is drawn in, its light accessory accent]
+      ["hanfuGirl", "hanfu", 14, 12],
+      ["scholarBoy", "scholar", 5, 15],
+      ["hoodieGirl", "hoodie", 13, 13],
+      ["varsityBoy", "varsity", 10, 15],
+      ["graduateGirl", "gown", 9, 15],
+      ["trackBoy", "track", 14, 14],
+      ["overallsGirl", "overalls", 2, 12],
+      ["raincoatBoy", "raincoat", 15, 14],
+    ] as const
+  ).map(([id, bodyId, clothes, accent]): CharacterPreset => ({
+    id,
+    appearance: { ...defaultAppearance, bodyId, backId: "", palette: { skin: 0, clothes, accent }, entityKind: "person" },
+  })),
 ];
 
 function validColor(n: unknown, max: number, fallback = 0): number {
@@ -313,11 +297,11 @@ export function parseAppearance(input: unknown): Appearance {
   return out;
 }
 
-/** Upgrades retired body styles to CC0 default and strips retired Studio hand props. */
+/** Upgrades retired body styles to the site's own walker and strips retired Studio hand props. */
 export function normalizeStudioAppearance(a: Appearance): Appearance {
   const { handPropId: _retiredProp, ...rest } = a;
   if (rest.entityKind !== "org" && !(STUDIO_BODY_IDS as readonly string[]).includes(rest.bodyId)) {
-    return { ...rest, bodyId: "vrm", vrmId: rest.vrmId ?? DEFAULT_VRM_ID };
+    return { ...rest, bodyId: "tripo", backId: "" };
   }
   return rest;
 }
@@ -364,8 +348,7 @@ export function randomPersonAppearance(seed = Math.floor(Math.random() * 1_000_0
 
   const out: Appearance = {
     version: 1,
-    bodyId: "vrm",
-    vrmId: pick(VRM_IDS),
+    bodyId: pick(["tripo", ...DRAWN_BODY_IDS] as const),
     hairId: pick(catalogue.hairId),
     topId: pick(catalogue.topId),
     bottomId: pick(catalogue.bottomId),

@@ -1135,22 +1135,12 @@
     },
     "groups": {
       "presets": "快捷角色方案",
-      "presetsHint": "5 款 CC0 角色、本站原创的漫步者，以及四位用代码画的原创学生",
+      "presetsHint": "本站原创的漫步者，以及八位用代码画的圆脑袋学生",
       "gear": "配饰",
       "boothDesign": "摊位外观",
       "profile": "资料名片"
     },
     "presets": {
-      "bobaGirl": "Q版元气女生",
-      "bobaGirlTag": "潮玩Q版 · 甜酷日常",
-      "artGirl": "Q版艺术女生",
-      "artGirlTag": "潮玩Q版 · 学院外套",
-      "voxelMaker": "Q版小西装",
-      "voxelMakerTag": "潮玩Q版 · 橙领带",
-      "cyberBot": "潮流小黄机器人",
-      "cyberBotTag": "现代卡通 · 呆萌伙伴",
-      "sunnyScholar": "阳光短袖男生",
-      "sunnyScholarTag": "现代卡通 · 晴空短T",
       "campusWalker": "校园漫步者",
       "campusWalkerTag": "原创 · 本站自制角色",
       "hanfuGirl": "汉服少女",
@@ -1160,7 +1150,15 @@
       "hoodieGirl": "卫衣少女",
       "hoodieGirlTag": "原创 · 现代街头卫衣",
       "varsityBoy": "棒球服少年",
-      "varsityBoyTag": "原创 · 现代棒球夹克"
+      "varsityBoyTag": "原创 · 现代棒球夹克",
+      "graduateGirl": "学士服少女",
+      "graduateGirlTag": "原创 · 毕业学位服",
+      "trackBoy": "运动少年",
+      "trackBoyTag": "原创 · 运动套装",
+      "overallsGirl": "背带裤少女",
+      "overallsGirlTag": "原创 · 牛仔背带裤",
+      "raincoatBoy": "雨衣少年",
+      "raincoatBoyTag": "原创 · 雨天出行"
     },
     "fields": {
       "hatId": "帽子",
