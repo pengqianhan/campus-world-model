@@ -1911,7 +1911,7 @@
   gap: 6px;
   min-height: 40px;
   max-width: min(360px, calc(100vw - var(--edge-l) - var(--edge-r)));
-  padding: 3px 6px 3px 5px;
+  padding: 3px 6px 3px 3px;
   border: 1px solid var(--glass-line);
   border-radius: 999px;
   background: var(--glass-bg);
@@ -1926,8 +1926,33 @@
 .capsule-main {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-height: 32px;
+}
+
+.capsule-profile-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 8px 2px 2px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-out), transform 110ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .capsule-profile-btn:hover {
+    background: rgba(255, 255, 255, 0.09);
+  }
+}
+
+.capsule-profile-btn:active {
+  transform: scale(0.97);
 }
 
 .capsule-avatar-chip {
@@ -1969,17 +1994,9 @@
 }
 
 .capsule-name {
-  font-size: 12.5px;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 600;
   letter-spacing: -0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.capsule-sub {
-  font-size: 10px;
-  color: var(--soc-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
