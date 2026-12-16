@@ -42,9 +42,17 @@ export const TOOLS = [
           description:
             "Optional campus landmark (e.g. 'Clock Tower', 'Quad') OR an online participant's name (e.g. 'laowang') to spawn ~3.5 m in front of them facing them.",
         },
+        at: {
+          type: "array",
+          items: { type: "number" },
+          minItems: 2,
+          maxItems: 2,
+          description: "Optional [east, north] campus coordinates in metres.",
+        },
         appearance: {
           type: "object",
-          description: "Optional AvatarAppearance v1 object (hairId, topId, backId, palette: { skin, clothes }).",
+          description:
+            "Optional AvatarAppearance v1 object (supports bodyId: one of the drawn students ('hanfu', 'scholar', 'hoodie', 'varsity', 'gown', 'track', 'overalls', 'raincoat', 'labcoat') or 'vrm' with vrmUrl: 'https://...' for the agent's own VRM/GLB, plus hatId, glassesId, headsetId, beardId, handPropId, palette).",
         },
         url: {
           type: "string",
@@ -339,6 +347,7 @@ export function createVenueMcpDeps(options: VenueMcpOptions = {}): VenueMcpDeps 
         kind: "agent",
       };
       if (typeof args.near === "string" && args.near.trim()) payload.near = args.near.trim();
+      if (Array.isArray(args.at) && args.at.length === 2) payload.at = args.at;
       if (args.appearance && typeof args.appearance === "object") payload.appearance = args.appearance;
 
       const reply = await requestJson(roomApiUrl(baseUrl, defaultSchool, defaultRoom, "join"), {

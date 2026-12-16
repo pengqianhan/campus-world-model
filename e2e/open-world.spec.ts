@@ -72,14 +72,15 @@ function until(page: Page, expr: string, timeout = 90_000) {
   );
 }
 
-test("plain ?walk=1&view=follow drops straight into Study Quest without a title screen", async ({ page }) => {
+test("plain ?walk=1&view=follow enters clean Social Walk mode without Study Quest HUD", async ({ page }) => {
   await open(page, `?walk=1&view=follow&${QUERY}`);
   await expect(page.locator("#walker-panel")).toBeVisible();
-  await expect(page.locator("#game-panel")).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator("#game-title")).toHaveCount(0);
-  await expect(page.locator("#walker-game")).toHaveCount(0);
+  await expect(page.locator(".topbar")).toBeVisible();
+  await expect(page.locator("#game-panel")).toHaveCount(0);
+  await expect(page.locator("#game-radar")).toHaveCount(0);
+  await expect(page.locator("#walker-stick")).toHaveCount(0);
   await expect(page.locator(".hud-rides")).toHaveCount(0);
-  expect(await readGame(page)).toBeDefined();
+  expect(await readGame(page)).toBeUndefined();
 });
 
 test("?walk=1&view=follow&game=1 drops straight into open-campus GTA play: drive vehicle, use phone, brawl rivals, eat pizza, trigger wanted stars, and exit cleanly", async ({ page }) => {
@@ -133,6 +134,7 @@ test("?walk=1&view=follow&game=1 drops straight into open-campus GTA play: drive
       walkers: {
         figure(n: string): {
           isGameScooter: boolean;
+          scooterBarY: number;
           root: {
             position: { clone(): { x: number; y: number; z: number } };
             getObjectByName(n: string): { getWorldPosition(v: unknown): unknown } | undefined;
@@ -148,11 +150,14 @@ test("?walk=1&view=follow&game=1 drops straight into open-campus GTA play: drive
       b.getWorldPosition(v);
       return fig.root.worldToLocal(v);
     };
-    return { isGameScooter: fig.isGameScooter, r: sample("RightHand"), l: sample("LeftHand") };
+    return { isGameScooter: fig.isGameScooter, barY: fig.scooterBarY, r: sample("RightHand"), l: sample("LeftHand") };
   });
   expect(scooterGrip.isGameScooter).toBe(true);
-  expect(scooterGrip.r.y).toBeGreaterThan(1.0);
-  expect(scooterGrip.l.y).toBeGreaterThan(1.0);
+  // Both hands on the grips: the stem adjusts to the rider (Figure.fitScooter), so a shorter drawn
+  // figure has its bars lower, and the hands stand at the bars whatever the figure.
+  expect(scooterGrip.barY).toBeGreaterThan(0.55);
+  expect(Math.abs(scooterGrip.r.y - scooterGrip.barY)).toBeLessThan(0.1);
+  expect(Math.abs(scooterGrip.l.y - scooterGrip.barY)).toBeLessThan(0.1);
   expect(scooterGrip.r.z).toBeLessThan(-0.2);
   expect(scooterGrip.l.z).toBeLessThan(-0.2);
   await page.keyboard.press("f");

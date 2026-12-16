@@ -4,7 +4,7 @@ import { localAppearance } from "../shared/appearance.ts";
 // along the ways planned by the walking map, and can say things that other walkers near it hear.
 // It can ride a scooter the same ways, faster, or fly a drone in its place over the roofs
 // (rides.ts). Nothing here is about a real person or where one is.
-import { Group } from "three";
+import { CircleGeometry, Group, Mesh, MeshBasicMaterial, RingGeometry } from "three";
 import type { Pt } from "../shared/geo.ts";
 import { keepCircle, latchView, newLatch, newMotion, pressJump, stepJump, stepMotion, stickBearing, turnBetween, type Latch, type Motion } from "../shared/locomotion.ts";
 import type { RoofMap } from "../shared/roofmap.ts";
@@ -13,9 +13,10 @@ import type { WalkGrid } from "../shared/walkpath.ts";
 import { cellOf } from "../shared/walkpath.ts";
 import { EYE_HEIGHT, Figure } from "./figure.ts";
 import type { LabelSpec } from "./labels.ts";
-import { DECK, DRONE_MIDDLE, DRONE_REACH, Drone, type Ride } from "./rides.ts";
+import { DECK, DRONE_MIDDLE, DRONE_REACH, Drone, Scooter, type Ride, type SocialCarKind } from "./rides.ts";
+import type { VehicleActor } from "./gameModels.ts";
 
-export type { Ride } from "./rides.ts";
+export type { Ride, SocialCarKind } from "./rides.ts";
 
 /** Metres a second: an easy walk. */
 export const WALK_SPEED = 1.4;
@@ -46,6 +47,30 @@ export const SCOOTER_TOP = 25 / 3.6;
 const SCOOTER_ACCEL = 2.6;
 const SCOOTER_BRAKE = 5;
 const SCOOTER_COAST = 1.8;
+/** Metres a second at most in a campus car/bus, and how fast it speeds up, brakes, and coasts. */
+export const CAR_TOP = 15;
+const CAR_ACCEL = 8;
+const CAR_BRAKE = 16;
+const CAR_COAST = 3.5;
+/** Metres a second at most in the Exo-Suit mecha, and its ground/flight rates. */
+export const MECHA_TOP = 13;
+const MECHA_ACCEL = 11;
+const MECHA_BRAKE = 18;
+const MECHA_COAST = 7;
+export const MECHA_CLIMB = 6;
+const MECHA_CLIMB_ACCEL = 12;
+
+let gameModelsMod: typeof import("./gameModels.ts") | undefined;
+let gameModelsPromise: Promise<typeof import("./gameModels.ts")> | undefined;
+function loadGameModels(): Promise<typeof import("./gameModels.ts")> {
+  if (gameModelsMod) return Promise.resolve(gameModelsMod);
+  return (gameModelsPromise ??= import("./gameModels.ts").then((m) => (gameModelsMod = m)));
+}
+/** Runs `attach` now if gameModels.ts has loaded, else once it has; a failed load is dropped. */
+function withGameModels(attach: (mod: typeof import("./gameModels.ts")) => void): void {
+  if (gameModelsMod) attach(gameModelsMod);
+  else void loadGameModels().then(attach).catch(() => {});
+}
 /**
  * Metres above the ground a drone flies at most: 120 m, the most New Zealand's rules for small
  * drones allow without an approval (Civil Aviation Rules, Part 101).
@@ -81,6 +106,8 @@ export interface WalkerHost {
    * when no camera follows it (the stick is then read against the way it faces).
    */
   viewYaw?(name: string): number | undefined;
+  /** True on software renderers or mobile devices so procedural vehicles use basic-tier materials. */
+  lite?: () => boolean;
 }
 
 export interface Speech {
@@ -120,6 +147,8 @@ interface Flight {
    * after the flight starts (a walk the address asks for), so `alt` follows it.
    */
   above?: number;
+  /** Descend back to walkable ground on arrival (Exo-Suit click-to-fly). */
+  land?: boolean;
   speed: number;
   metres: number;
   startedAt: number;
@@ -172,9 +201,19 @@ class Walker {
   speed = 0;
   /** Flying: metres a second it climbs (negative: comes down). */
   climb = 0;
-  /** Flying: the height of the drone's skids, metres above sea level. */
+  /** Flying: the height of the drone's skids (or airborne Exo-Suit), metres above sea level. */
   alt = 0;
   drone?: Drone;
+  carKind: SocialCarKind = "sports";
+  carColorIdx = 0;
+  mechaStyle = 0;
+  mechaAirborne = false;
+  boardedRideId?: string;
+  carReqId = 0;
+  mechaReqId = 0;
+  disposed = false;
+  carMount?: { group: Group; actor: VehicleActor; kind: SocialCarKind; styleIdx: number; wheelSpin: number };
+  mechaMount?: { group: Group; actor: VehicleActor; styleIdx: number; wheelSpin: number };
   /** A flight it makes by itself: to a height, or to a place. Steering by hand ends it. */
   flight?: Flight;
   /**
@@ -229,17 +268,54 @@ class Walker {
   }
 }
 
+export interface CampusRideSpec {
+  id: string;
+  ride: Exclude<Ride, "walk">;
+  carKind?: SocialCarKind;
+  styleIdx: number;
+  at: Pt;
+  heading: number;
+}
+
+export interface NearbyCampusRide {
+  id: string;
+  ride: Exclude<Ride, "walk">;
+  carKind?: SocialCarKind;
+  styleIdx: number;
+  distance: number;
+}
+
+interface ParkedRideEntry {
+  spec: CampusRideSpec;
+  at: Pt;
+  heading: number;
+  boardRadius: number;
+  occupiedBy?: string;
+  group: Group;
+  ring: Mesh;
+  pad?: Mesh;
+  scooter?: Scooter;
+  drone?: Drone;
+  actor?: VehicleActor;
+  disposed: boolean;
+}
+
 export class WalkerWorld {
   readonly group = new Group();
+  private parkedGroup = new Group();
   private walkers = new Map<string, Walker>();
+  private parked = new Map<string, ParkedRideEntry>();
   private said: Speech[] = [];
   private local?: { grid: WalkGrid; box: [number, number, number, number] };
   private now = 0;
+  private dirty = false;
   /** Bumped when labels must be rebuilt (a walker came, went, or spoke). */
   labelsVersion = 0;
 
   constructor(private host: WalkerHost) {
     this.group.userData.noPick = true;
+    this.parkedGroup.userData.noPick = true;
+    this.group.add(this.parkedGroup);
   }
 
   get size(): number {
@@ -269,6 +345,10 @@ export class WalkerWorld {
   remove(name: string): boolean {
     const w = this.walkers.get(name);
     if (!w) return false;
+    w.disposed = true;
+    w.carReqId++;
+    w.mechaReqId++;
+    this.releaseParkedFor(name);
     this.cancel(w, "removed");
     this.endLift(w);
     this.group.remove(w.figure.root);
@@ -277,9 +357,81 @@ export class WalkerWorld {
       this.group.remove(w.drone.root);
       w.drone.dispose();
     }
+    this.disposeMount(w, "carMount");
+    this.disposeMount(w, "mechaMount");
     this.walkers.delete(name);
     this.labelsVersion++;
     return true;
+  }
+
+  private disposeMount(w: Walker, key: "carMount" | "mechaMount"): void {
+    const mount = w[key];
+    if (!mount) return;
+    this.group.remove(mount.group);
+    mount.actor.dispose();
+    w[key] = undefined;
+  }
+
+  /** A vehicle actor turned to face -Z in an unpickable group, added to the world. */
+  private addVehicleGroup(
+    mod: typeof import("./gameModels.ts"),
+    kind: SocialCarKind | "mecha",
+    styleIdx: number,
+    visible: boolean,
+  ): { group: Group; actor: VehicleActor } {
+    const actor = mod.createVehicleActor(kind, undefined, styleIdx, this.host.lite?.() ?? false);
+    const group = new Group();
+    group.userData.noPick = true;
+    // createVehicleActor faces +Z; WalkerWorld faces -Z (north) at heading 0.
+    actor.root.rotation.y = Math.PI;
+    group.add(actor.root);
+    group.visible = visible;
+    this.group.add(group);
+    return { group, actor };
+  }
+
+  private ensureCarMount(w: Walker): void {
+    if (w.carMount && w.carMount.kind === w.carKind) {
+      if (w.carMount.styleIdx !== w.carColorIdx) {
+        w.carMount.styleIdx = w.carColorIdx;
+        w.carMount.actor.setStyle?.(w.carColorIdx);
+      }
+      w.carMount.group.visible = w.ride === "car";
+      this.dirty = true;
+      return;
+    }
+    this.disposeMount(w, "carMount");
+    const reqId = ++w.carReqId;
+    const kind = w.carKind;
+    const styleIdx = w.carColorIdx;
+    withGameModels((mod) => {
+      if (w.disposed || w.carReqId !== reqId) return;
+      const { group, actor } = this.addVehicleGroup(mod, kind, styleIdx, w.ride === "car");
+      w.carMount = { group, actor, kind, styleIdx, wheelSpin: 0 };
+      this.place(w);
+      this.dirty = true;
+    });
+  }
+
+  private ensureMechaMount(w: Walker): void {
+    if (w.mechaMount) {
+      if (w.mechaMount.styleIdx !== w.mechaStyle) {
+        w.mechaMount.styleIdx = w.mechaStyle;
+        w.mechaMount.actor.setStyle?.(w.mechaStyle);
+      }
+      w.mechaMount.group.visible = w.ride === "mecha";
+      this.dirty = true;
+      return;
+    }
+    const reqId = ++w.mechaReqId;
+    const styleIdx = w.mechaStyle;
+    withGameModels((mod) => {
+      if (w.disposed || w.mechaReqId !== reqId) return;
+      const { group, actor } = this.addVehicleGroup(mod, "mecha", styleIdx, w.ride === "mecha");
+      w.mechaMount = { group, actor, styleIdx, wheelSpin: 0 };
+      this.place(w);
+      this.dirty = true;
+    });
   }
 
   state(name: string): WalkerState | undefined {
@@ -295,7 +447,10 @@ export class WalkerWorld {
       saying: w.speech && (w.speech.until === undefined || w.speech.until > this.now) ? w.speech.text : undefined,
       ride: w.ride,
       speed: Math.round(w.pace * 10) / 10,
-      altitude: w.ride === "fly" ? Math.round((w.alt - this.host.groundAt(w.at[0], w.at[1])) * 10) / 10 : undefined,
+      altitude:
+        w.ride === "fly" || (w.ride === "mecha" && w.mechaAirborne)
+          ? Math.round((w.alt - this.host.groundAt(w.at[0], w.at[1])) * 10) / 10
+          : undefined,
       footfalls: w.ride === "walk" ? w.figure.footfalls : undefined,
       ...(w.stick ? { air: Math.round(this.airOf(w) * 1000) / 1000, jumps: w.motion.jumps, landings: w.motion.landings, hard: w.motion.hard } : {}),
     };
@@ -333,14 +488,27 @@ export class WalkerWorld {
     if (!w) return undefined;
     const lift = w.ride === "scooter" || w.figure.isGameScooter ? DECK : 0;
     const flying = w.ride === "fly";
+    const base = w.ride === "mecha" ? (w.mechaAirborne ? w.alt : w.height) : w.height;
     return {
       at: w.at,
       heading: w.heading,
       height: w.height,
       indoor: !!w.indoor,
       ride: w.ride,
-      eye: flying ? w.alt + DRONE_MIDDLE - 0.1 : w.height + lift + EYE_HEIGHT,
-      aim: flying ? w.alt + DRONE_MIDDLE : w.height + lift + 1.35,
+      eye: flying
+        ? w.alt + DRONE_MIDDLE - 0.1
+        : w.ride === "car"
+          ? w.height + (w.carKind === "bus" ? 2.15 : 1.35)
+          : w.ride === "mecha"
+            ? base + 2.15
+            : w.height + lift + EYE_HEIGHT,
+      aim: flying
+        ? w.alt + DRONE_MIDDLE
+        : w.ride === "car"
+          ? w.height + (w.carKind === "bus" ? 1.85 : 1.15)
+          : w.ride === "mecha"
+            ? base + 1.65
+            : w.height + lift + 1.35,
       air: this.airOf(w),
     };
   }
@@ -356,32 +524,260 @@ export class WalkerWorld {
     return w?.ride === "fly" ? w.drone : undefined;
   }
 
+  /** The vehicle or Exo-Suit group mounted for `name`, while riding a car or Exo-Suit. */
+  vehicleGroupOf(name: string): Group | undefined {
+    const w = this.walkers.get(name);
+    if (!w) return undefined;
+    if (w.ride === "car") return w.carMount?.group;
+    if (w.ride === "mecha") return w.mechaMount?.group;
+    return undefined;
+  }
+
+  /** Sets the social vehicle model (`sports`, `sedan`, `suv`, `pickup`, `taxi`, `bus`) and optional fleet style index. */
+  setCarKind(name: string, kind: SocialCarKind, styleIdx?: number): void {
+    const w = this.walkers.get(name);
+    if (!w) return;
+    w.carKind = kind;
+    if (styleIdx !== undefined) w.carColorIdx = styleIdx;
+    if (w.ride === "car") this.ensureCarMount(w);
+    else if (w.carMount && w.carMount.kind !== kind) this.disposeMount(w, "carMount");
+  }
+
+  /** Sets the Exo-Suit armor trim (`0..3`). */
+  setMechaStyle(name: string, styleIdx: number): void {
+    const w = this.walkers.get(name);
+    if (!w) return;
+    w.mechaStyle = styleIdx;
+    if (w.ride === "mecha") this.ensureMechaMount(w);
+    else if (w.mechaMount) {
+      w.mechaMount.styleIdx = styleIdx;
+      w.mechaMount.actor.setStyle?.(styleIdx);
+    }
+  }
+
+  /** Sets the parked campus vehicles/Exo-Suits placed around walkable outdoor streets and plazas. */
+  setParkedRides(specs: CampusRideSpec[]): void {
+    this.clearParkedRides();
+    for (const spec of specs) {
+      const group = new Group();
+      group.userData.noPick = true;
+      const boardRadius = spec.ride === "car" ? 4.8 : 4.0;
+      const ringRadius = spec.ride === "car" ? (spec.carKind === "bus" ? 3.4 : 2.5) : spec.ride === "mecha" ? 1.55 : 1.1;
+      const ringGeo = new RingGeometry(ringRadius - 0.14, ringRadius, 36);
+      ringGeo.rotateX(-Math.PI / 2);
+      const ringColor = spec.ride === "mecha" ? 0xf59e0b : spec.ride === "fly" ? 0x6ed3c8 : 0xeab308;
+      const ringMat = new MeshBasicMaterial({ color: ringColor, transparent: true, opacity: 0.65, depthWrite: false });
+      const ring = new Mesh(ringGeo, ringMat);
+      ring.position.y = 0.04;
+      ring.renderOrder = 2;
+      ring.userData.noPick = true;
+      group.add(ring);
+
+      const entry: ParkedRideEntry = {
+        spec,
+        at: [spec.at[0], spec.at[1]],
+        heading: spec.heading,
+        boardRadius,
+        group,
+        ring,
+        disposed: false,
+      };
+
+      if (spec.ride === "scooter") {
+        const scooter = new Scooter();
+        scooter.root.userData.noPick = true;
+        group.add(scooter.root);
+        entry.scooter = scooter;
+      } else if (spec.ride === "fly") {
+        const padGeo = new CircleGeometry(0.68, 24);
+        padGeo.rotateX(-Math.PI / 2);
+        const padMat = new MeshBasicMaterial({ color: 0x1e2c3a, transparent: true, opacity: 0.85, depthWrite: false });
+        const pad = new Mesh(padGeo, padMat);
+        pad.position.y = 0.025;
+        pad.userData.noPick = true;
+        group.add(pad);
+        entry.pad = pad;
+        const drone = new Drone();
+        drone.root.position.y = 0.04;
+        drone.root.userData.noPick = true;
+        group.add(drone.root);
+        entry.drone = drone;
+      } else {
+        const modelKind = spec.ride === "mecha" ? "mecha" : (spec.carKind ?? "sports");
+        const styleIdx = spec.styleIdx;
+        withGameModels((mod) => {
+          if (entry.disposed) return;
+          const actor = mod.createVehicleActor(modelKind, undefined, styleIdx, this.host.lite?.() ?? false);
+          actor.root.rotation.y = Math.PI;
+          actor.root.traverse((o) => {
+            o.userData.noPick = true;
+          });
+          group.add(actor.root);
+          entry.actor = actor;
+          this.placeParkedEntry(entry);
+          this.dirty = true;
+        });
+      }
+
+      this.placeParkedEntry(entry);
+      this.parkedGroup.add(group);
+      this.parked.set(spec.id, entry);
+    }
+    this.dirty = true;
+  }
+
+  /** Shows or hides all parked campus vehicles (e.g. hidden during Study Quest or map mode). */
+  setParkedRidesVisible(visible: boolean): void {
+    if (this.parkedGroup.visible !== visible) {
+      this.parkedGroup.visible = visible;
+      this.dirty = true;
+    }
+  }
+
+  /** Nearest unoccupied parked campus vehicle within boarding reach of `name`, if on foot outdoors. */
+  nearestParkedRide(name: string): NearbyCampusRide | undefined {
+    if (!this.parkedGroup.visible) return undefined;
+    const w = this.walkers.get(name);
+    if (!w || w.indoor || w.ride !== "walk") return undefined;
+    let best: NearbyCampusRide | undefined;
+    for (const entry of this.parked.values()) {
+      if (entry.occupiedBy) continue;
+      const dist = Math.hypot(entry.at[0] - w.at[0], entry.at[1] - w.at[1]);
+      if (dist <= entry.boardRadius && (!best || dist < best.distance)) {
+        best = {
+          id: entry.spec.id,
+          ride: entry.spec.ride,
+          carKind: entry.spec.carKind,
+          styleIdx: entry.spec.styleIdx,
+          distance: Math.round(dist * 10) / 10,
+        };
+      }
+    }
+    return best;
+  }
+
+  /** Boards the nearest (or specified) parked campus vehicle in place, switching `name` into it. */
+  boardParkedRide(name: string, id?: string): NearbyCampusRide | undefined {
+    const w = this.walkers.get(name);
+    if (!w || w.indoor || w.ride !== "walk") return undefined;
+    const near = id ? undefined : this.nearestParkedRide(name);
+    const targetId = id ?? near?.id;
+    const entry = targetId ? this.parked.get(targetId) : undefined;
+    if (!entry || entry.occupiedBy) return undefined;
+    this.releaseParkedFor(name);
+    entry.occupiedBy = name;
+    entry.group.visible = false;
+    w.boardedRideId = entry.spec.id;
+    w.at = [entry.at[0], entry.at[1]];
+    w.heading = entry.heading;
+    w.yaw = entry.heading;
+    if (entry.spec.ride === "car") {
+      this.setCarKind(name, entry.spec.carKind ?? "sports", entry.spec.styleIdx);
+    } else if (entry.spec.ride === "mecha") {
+      this.setMechaStyle(name, entry.spec.styleIdx);
+    }
+    this.setRide(name, entry.spec.ride);
+    this.dirty = true;
+    return {
+      id: entry.spec.id,
+      ride: entry.spec.ride,
+      carKind: entry.spec.carKind,
+      styleIdx: entry.spec.styleIdx,
+      distance: 0,
+    };
+  }
+
+  /** Exits the currently boarded vehicle/Exo-Suit/drone, parking it on ground here and stepping beside it. */
+  exitParkedRide(name: string): boolean {
+    const w = this.walkers.get(name);
+    if (!w || w.ride === "walk") return false;
+    const airborne = w.ride === "fly" || (w.ride === "mecha" && w.mechaAirborne);
+    const map = this.host.walkMap();
+    const landed: Pt = (airborne ? map?.openNear(w.at, 60)?.at : undefined) ?? [w.at[0], w.at[1]];
+    const parkAt: Pt = [landed[0], landed[1]];
+    const parkHeading = w.heading;
+    if (w.boardedRideId) {
+      const entry = this.parked.get(w.boardedRideId);
+      if (entry) {
+        entry.at = parkAt;
+        entry.heading = parkHeading;
+        entry.occupiedBy = undefined;
+        entry.group.visible = true;
+        this.placeParkedEntry(entry);
+      }
+      w.boardedRideId = undefined;
+    }
+    this.setRide(name, "walk");
+    const rad = ((parkHeading - 90) * Math.PI) / 180;
+    const side: Pt = [parkAt[0] + Math.sin(rad) * 1.85, parkAt[1] + Math.cos(rad) * 1.85];
+    w.at = map?.freeNear(side, 8) ?? parkAt;
+    this.place(w);
+    this.dirty = true;
+    return true;
+  }
+
+  private clearParkedRides(): void {
+    for (const entry of this.parked.values()) {
+      entry.disposed = true;
+      this.parkedGroup.remove(entry.group);
+      entry.ring.geometry.dispose();
+      (entry.ring.material as MeshBasicMaterial).dispose();
+      if (entry.pad) {
+        entry.pad.geometry.dispose();
+        (entry.pad.material as MeshBasicMaterial).dispose();
+      }
+      entry.scooter?.dispose();
+      entry.drone?.dispose();
+      entry.actor?.dispose();
+    }
+    this.parked.clear();
+  }
+
+  private releaseParkedFor(name: string): void {
+    const w = this.walkers.get(name);
+    const boardedId = w?.boardedRideId;
+    for (const entry of this.parked.values()) {
+      if (entry.occupiedBy === name || entry.spec.id === boardedId) {
+        entry.occupiedBy = undefined;
+        entry.group.visible = true;
+        this.placeParkedEntry(entry);
+      }
+    }
+    if (w) w.boardedRideId = undefined;
+  }
+
+  private placeParkedEntry(entry: ParkedRideEntry): void {
+    const y = this.host.groundAt(entry.at[0], entry.at[1]) + GROUND_PAINT;
+    entry.group.position.set(entry.at[0], y, -entry.at[1]);
+    entry.group.rotation.y = (-entry.heading * Math.PI) / 180;
+  }
+
   /**
-   * Gets about another way: on foot, on the scooter, or flying a drone in its place, which takes
-   * off from where it stands and rises to TAKE_OFF. Out of the air it lands: the walker stands on
-   * the free ground nearest the point under it. Out of doors only (walker.ts takes it out first).
+   * Gets about another way: on foot, on the scooter, driving a car/bus, in the Exo-Suit, or
+   * flying a drone in its place, which takes off from where it stands and rises to TAKE_OFF.
+   * Out of the air it lands: the walker stands on the free ground nearest the point under it.
+   * Out of doors only (walker.ts takes it out first).
    */
   setRide(name: string, ride: Ride): WalkerState | undefined {
     const w = this.walkers.get(name);
     if (!w) return undefined;
+    if (ride === "walk" && w.boardedRideId) this.releaseParkedFor(name);
     if (ride === w.ride) return this.state(name);
     this.cancel(w, "changed how it goes");
     w.drive = { forward: 0, turn: 0, climb: 0 };
     w.speed = 0;
     w.climb = 0;
     const was = w.ride;
+    const wasAirborne = was === "fly" || (was === "mecha" && w.mechaAirborne);
     w.ride = ride;
-    if (ride === "fly") {
-      if (!w.drone) {
-        w.drone = new Drone();
-        this.group.add(w.drone.root);
-      }
-      w.drone.root.visible = true;
-      w.alt = w.height;
-      w.lift = { above: TAKE_OFF, done: [] };
-    } else if (was === "fly") {
-      if (w.drone) w.drone.root.visible = false;
-      this.endLift(w);
+    w.mechaAirborne = false;
+    if (w.drone) w.drone.root.visible = ride === "fly";
+    if (w.carMount) w.carMount.group.visible = ride === "car";
+    if (w.mechaMount) {
+      w.mechaMount.group.visible = ride === "mecha";
+    }
+    if (was === "fly") this.endLift(w);
+    if (wasAirborne && ride !== "fly") {
       // It lands where there is room round the walker, facing the way that is open furthest.
       const open = this.host.walkMap()?.openNear(w.at, 60);
       if (open) {
@@ -389,7 +785,23 @@ export class WalkerWorld {
         w.heading = open.heading;
       }
     }
+    if (ride === "fly") {
+      if (!w.drone) {
+        w.drone = new Drone();
+        this.group.add(w.drone.root);
+      }
+      w.drone.root.visible = true;
+      w.alt = wasAirborne ? Math.max(w.alt, this.floorUnder(w.at)) : w.height;
+      const above = Math.max(TAKE_OFF, w.alt - this.host.groundAt(w.at[0], w.at[1]));
+      w.lift = { above, done: [] };
+    } else if (ride === "car") {
+      this.ensureCarMount(w);
+    } else if (ride === "mecha") {
+      w.alt = w.height;
+      this.ensureMechaMount(w);
+    }
     w.figure.setRide(ride);
+    if (ride === "car" || ride === "mecha") w.figure.root.visible = false;
     this.place(w);
     this.labelsVersion++;
     return this.state(name);
@@ -418,22 +830,29 @@ export class WalkerWorld {
   }
 
   /**
-   * Flies the drone straight to a point: up to a height over every roof on the way, across, and
-   * there it hovers. Resolves when it gets there or is stopped.
+   * Flies the drone or airborne Exo-Suit straight to a point: up to a height over every roof on the
+   * way, across, and there it hovers (or lands if `land` is true for Exo-Suit).
    */
-  flyTo(name: string, to: Pt, speed: number): Promise<WalkResult> {
+  flyTo(name: string, to: Pt, speed: number, land = false): Promise<WalkResult> {
     const w = this.walkers.get(name);
-    if (!w || w.ride !== "fly") return Promise.resolve({ arrived: false, reason: !w ? "no such walker" : "it is not flying", metres: 0, seconds: 0 });
+    if (!w || (w.ride !== "fly" && w.ride !== "mecha")) {
+      return Promise.resolve({ arrived: false, reason: !w ? "no such walker" : "it is not flying", metres: 0, seconds: 0 });
+    }
     this.cancel(w, "another command");
     this.endLift(w);
     w.drive = { forward: 0, turn: 0, climb: 0 };
+    if (w.ride === "mecha" && !w.mechaAirborne) {
+      w.mechaAirborne = true;
+      w.alt = Math.max(w.alt, w.height);
+    }
     const roofs = this.host.roofs();
     const ground = (p: Pt) => this.host.groundAt(p[0], p[1]);
     const over = Math.max(ground(w.at), ground(to), roofs?.along(w.at, to) ?? -Infinity) + CRUISE_OVER;
     const ceiling = Math.min(ground(w.at), ground(to)) + DRONE_CEILING;
     const alt = Math.min(ceiling, Math.max(w.alt, over));
+    const top = w.ride === "mecha" ? MECHA_TOP : DRONE_TOP;
     return new Promise((resolve) => {
-      w.flight = { to: [to[0], to[1]], alt, speed: Math.max(0.5, Math.min(DRONE_TOP, speed)), metres: 0, startedAt: this.now, resolve };
+      w.flight = { to: [to[0], to[1]], alt, land, speed: Math.max(0.5, Math.min(top, speed)), metres: 0, startedAt: this.now, resolve };
     });
   }
 
@@ -445,16 +864,19 @@ export class WalkerWorld {
   follow(name: string, plan: WalkPlan, speed: number): Promise<WalkResult> {
     const w = this.walkers.get(name);
     if (!w) return Promise.resolve({ arrived: false, reason: "no such walker", metres: 0, seconds: 0 });
-    // A drone does not keep to the ground: it flies to the end of the way.
-    if (w.ride === "fly") return this.flyTo(name, plan.points[plan.points.length - 1] ?? w.at, speed);
+    // A drone (or jet-flying Exo-Suit) does not keep to the ground: it flies to the end of the way.
+    if (w.ride === "fly" || (w.ride === "mecha" && w.mechaAirborne)) {
+      return this.flyTo(name, plan.points[plan.points.length - 1] ?? w.at, speed, w.ride === "mecha");
+    }
     this.cancel(w, "another command");
     w.drive = { forward: 0, turn: 0, climb: 0 };
     w.speed = 0;
+    const cap = w.ride === "scooter" ? SCOOTER_TOP : w.ride === "car" ? CAR_TOP : w.ride === "mecha" ? MECHA_TOP : MAX_SPEED;
     return new Promise((resolve) => {
       w.walk = {
         points: plan.points.slice(),
         leg: 1,
-        speed: Math.max(0.3, Math.min(w.ride === "scooter" ? SCOOTER_TOP : MAX_SPEED, speed)),
+        speed: Math.max(0.3, Math.min(cap, speed)),
         metres: 0,
         startedAt: this.now,
         resolve,
@@ -574,7 +996,7 @@ export class WalkerWorld {
     if (forward || turn || climb) this.cancel(w, "steered by hand");
     // Climbing or coming down by hand takes over from a take-off; going round does not.
     if (climb) this.endLift(w);
-    w.drive = { forward, turn, climb: w.ride === "fly" ? climb : 0 };
+    w.drive = { forward, turn, climb: w.ride === "fly" || w.ride === "mecha" ? climb : 0 };
     if (w.stick) {
       w.stick = undefined;
       w.want = undefined;
@@ -623,7 +1045,7 @@ export class WalkerWorld {
   shove(name: string, dx: number, dy: number): number {
     const w = this.walkers.get(name);
     const len = Math.hypot(dx, dy);
-    if (!w || w.ride === "fly" || w.walk || len < 1e-4) return 0;
+    if (!w || w.ride === "fly" || (w.ride === "mecha" && w.mechaAirborne) || w.walk || len < 1e-4) return 0;
     const steps = Math.ceil(len / 0.25);
     let went = 0;
     for (let i = 0; i < steps; i++) {
@@ -649,8 +1071,9 @@ export class WalkerWorld {
     this.cancel(w, "moved");
     w.at = [at[0], at[1]];
     w.indoor = indoor ? { ...indoor } : undefined;
+    if (indoor) w.mechaAirborne = false;
     w.speed = 0;
-    if (w.ride === "fly") w.alt = Math.max(w.alt, this.floorUnder(w.at));
+    if (w.ride === "fly" || (w.ride === "mecha" && w.mechaAirborne)) w.alt = Math.max(w.alt, this.floorUnder(w.at));
     this.place(w);
   }
 
@@ -707,10 +1130,11 @@ export class WalkerWorld {
    */
   step(dt: number, now: number): boolean {
     this.now = now;
-    let changed = false;
+    let changed = this.dirty;
+    this.dirty = false;
     const rain = this.host.rain();
     for (const w of this.walkers.values()) {
-      const was = { x: w.at[0], y: w.at[1], h: w.heading, m: w.moving, a: w.alt };
+      const was = { x: w.at[0], y: w.at[1], h: w.heading, m: w.moving, a: w.alt, air: w.mechaAirborne };
       let travelled = 0;
       if (w.walk || w.flight) {
         travelled = w.walk ? this.advance(w, dt) : this.flyOn(w, dt);
@@ -727,7 +1151,7 @@ export class WalkerWorld {
       // Come to rest, it is at rest: a rate dwindling for ever would lean the rider or bank the drone a hair each frame.
       if (Math.abs(w.turnRate) < 0.5) w.turnRate = 0;
       w.figure.setUmbrella(rain > 0 && !w.indoor && w.ride === "walk" && !w.figure.isGameScooter);
-      if (travelled > 0 || w.moving > 0 || w.alt !== was.a || w.motion.air || w.motion.land < 1) this.place(w);
+      if (travelled > 0 || w.moving > 0 || w.alt !== was.a || w.mechaAirborne !== was.air || w.motion.air || w.motion.land < 1) this.place(w);
       // Steered by the stick, the figure comes round to the way it faces over a moment: a blow's turn
       // to its foe is a quick whip, not a jump from one frame to the next.
       if (w.stick) {
@@ -748,6 +1172,40 @@ export class WalkerWorld {
         w.drone.root.rotation.y = (-w.heading * Math.PI) / 180;
         // Leaning and banking draw a frame; a drone hovering still is drawn once.
         if (w.drone.fly(dt, w.pace * Math.sign(w.speed || 1), w.turnRate)) changed = true;
+      } else if (w.ride === "car" && w.carMount) {
+        w.carMount.group.rotation.y = (-w.heading * Math.PI) / 180;
+        const signedSpeed = w.walk ? w.pace : w.speed !== 0 ? Math.sign(w.speed) * w.pace : 0;
+        const steer = Math.max(-0.45, Math.min(0.45, -w.turnRate * 0.004));
+        if (dt > 0) w.carMount.wheelSpin = (w.carMount.wheelSpin + (signedSpeed * dt) / 0.36) % (Math.PI * 2);
+        const braking = w.drive.forward * w.speed < -0.1 || (w.drive.forward < 0 && w.speed >= -0.1) || (w.drive.forward === 0 && Math.abs(w.speed) > 0.4);
+        const pitch = w.drive.forward > Math.abs(w.speed) + 0.5 ? -0.02 : braking && signedSpeed > 0.5 ? 0.025 : 0;
+        const roll = Math.max(-0.07, Math.min(0.07, -w.turnRate * 0.0007 * Math.min(1, Math.abs(signedSpeed) / 5 + 0.25)));
+        w.carMount.actor.update(steer, w.carMount.wheelSpin, braking, false, now / 1000, {
+          pitch,
+          roll,
+          reversing: signedSpeed < -0.2,
+        });
+      } else if (w.ride === "mecha" && w.mechaMount) {
+        w.mechaMount.group.rotation.y = (-w.heading * Math.PI) / 180;
+        const signedSpeed = w.walk ? w.pace : w.speed !== 0 ? Math.sign(w.speed) * w.pace : 0;
+        const steer = Math.max(-0.45, Math.min(0.45, -w.turnRate * 0.004));
+        if (dt > 0) w.mechaMount.wheelSpin = (w.mechaMount.wheelSpin + (Math.abs(signedSpeed) * dt) / 0.42) % (Math.PI * 2);
+        const groundY = this.host.groundAt(w.at[0], w.at[1]) + GROUND_PAINT;
+        const aboveGround = Math.max(0, w.alt - groundY);
+        const flying = w.mechaAirborne && aboveGround > 0.35;
+        const thrust = w.drive.climb > 0 ? 1 : flying ? (w.pace > 0.2 ? 0.65 : 0.45) : w.pace > 0.2 ? 0.25 : 0;
+        // Positive pitch rotates +Y toward +Z in mechaSuit.ts (forward superman lean).
+        const pitch = w.mechaAirborne ? Math.max(-0.25, Math.min(0.45, signedSpeed * 0.028)) : Math.max(-0.08, Math.min(0.14, signedSpeed * 0.01));
+        const roll = Math.max(-0.28, Math.min(0.28, w.turnRate * 0.0025));
+        w.mechaMount.actor.update(steer, w.mechaMount.wheelSpin, w.drive.forward < 0 && w.speed > 0.2, false, now / 1000, {
+          altitude: w.mechaAirborne ? aboveGround : 0,
+          flying,
+          thrust,
+          speed: w.pace,
+          pitch,
+          roll,
+        });
+        if (w.mechaAirborne) changed = true;
       }
       if (w.figure.takeChanged()) changed = true;
       if (w.speech && w.speech.until === undefined) w.speech.until = now + w.speech.ms;
@@ -755,7 +1213,7 @@ export class WalkerWorld {
         w.speech = undefined;
         this.labelsVersion++;
       }
-      if (was.x !== w.at[0] || was.y !== w.at[1] || was.h !== w.heading || was.m !== w.moving || was.a !== w.alt || w.motion.air || w.motion.windup > 0) changed = true;
+      if (was.x !== w.at[0] || was.y !== w.at[1] || was.h !== w.heading || was.m !== w.moving || was.a !== w.alt || was.air !== w.mechaAirborne || w.motion.air || w.motion.windup > 0) changed = true;
     }
     return changed;
   }
@@ -768,8 +1226,8 @@ export class WalkerWorld {
     this.local = undefined;
     const map = this.host.walkMap();
     for (const w of this.walkers.values()) {
-      if (w.ride === "fly") {
-        // The ground came in (or changed) under a drone in the air: it keeps its height over it.
+      if (w.ride === "fly" || (w.ride === "mecha" && w.mechaAirborne)) {
+        // The ground came in (or changed) under a drone or airborne Exo-Suit: it keeps its height over it.
         const rise = this.host.groundAt(w.at[0], w.at[1]) - w.groundRef;
         w.alt = Math.max(w.alt + rise, this.floorUnder(w.at));
         if (w.flight && w.flight.above === undefined) w.flight.alt += rise;
@@ -779,16 +1237,24 @@ export class WalkerWorld {
       }
       this.place(w);
     }
+    for (const entry of this.parked.values()) {
+      if (map) {
+        const free = map.freeNear(entry.at, 20);
+        if (free) entry.at = free;
+      }
+      this.placeParkedEntry(entry);
+    }
   }
 
   /** Takes every walker off the map. */
   clear(): void {
     for (const name of this.names()) this.remove(name);
+    this.clearParkedRides();
   }
 
   /** Whether any walker is on the move. */
   get busy(): boolean {
-    for (const w of this.walkers.values()) if (w.walk || w.flight || this.driven(w) || w.moving > 0 || w.ride === "fly") return true;
+    for (const w of this.walkers.values()) if (w.walk || w.flight || this.driven(w) || w.moving > 0 || w.ride === "fly" || (w.ride === "mecha" && w.mechaAirborne)) return true;
     return false;
   }
 
@@ -835,6 +1301,29 @@ export class WalkerWorld {
       const rate = !want ? SCOOTER_COAST : want * w.speed < 0 || Math.abs(want) < Math.abs(w.speed) ? SCOOTER_BRAKE : SCOOTER_ACCEL;
       w.speed = approach(w.speed, want, rate * dt);
       pace = w.speed;
+    } else if (w.ride === "car") {
+      const want = w.drive.forward;
+      const rate = !want ? CAR_COAST : want * w.speed < 0 || Math.abs(want) < Math.abs(w.speed) ? CAR_BRAKE : CAR_ACCEL;
+      w.speed = approach(w.speed, want, rate * dt);
+      pace = w.speed;
+    } else if (w.ride === "mecha") {
+      const want = w.drive.forward;
+      const rate = !want ? (w.mechaAirborne ? CAR_COAST : MECHA_COAST) : want * w.speed < 0 || Math.abs(want) < Math.abs(w.speed) ? MECHA_BRAKE : MECHA_ACCEL;
+      w.speed = approach(w.speed, want, rate * dt);
+      pace = w.speed;
+      if (w.drive.climb > 0) {
+        if (!w.mechaAirborne) {
+          w.mechaAirborne = true;
+          w.alt = Math.max(w.alt, w.height);
+        }
+        w.climb = approach(w.climb, w.drive.climb, MECHA_CLIMB_ACCEL * dt);
+        this.rise(w, w.climb * dt);
+      } else if (w.mechaAirborne) {
+        w.climb = approach(w.climb, w.drive.climb, MECHA_CLIMB_ACCEL * dt);
+        if (w.climb) this.rise(w, w.climb * dt);
+        const groundLevel = this.host.groundAt(w.at[0], w.at[1]) + GROUND_PAINT;
+        if (w.drive.climb <= 0 && w.climb <= 0 && this.walkable(w, w.at)) this.landMecha(w, groundLevel);
+      }
     } else if (w.ride === "fly") {
       w.speed = approach(w.speed, w.drive.forward, DRONE_ACCEL * dt);
       if (w.lift) {
@@ -976,9 +1465,9 @@ export class WalkerWorld {
     w.figure.setHeading(w.stick ? w.yaw : w.heading);
   }
 
-  /** Whether a walker can go onto a point: on foot or on the scooter, free ground; flying, any point it clears. */
+  /** Whether a walker can go onto a point: on foot, scooter, car, or grounded Exo-Suit, free ground; flying, any point it clears. */
   private passable(w: Walker, p: Pt): boolean {
-    return w.ride === "fly" ? this.floorUnder(p) <= w.alt + 0.05 : this.walkable(w, p);
+    return w.ride === "fly" || (w.ride === "mecha" && w.mechaAirborne) ? this.floorUnder(p) <= w.alt + 0.05 : this.walkable(w, p);
   }
 
   /**
@@ -988,6 +1477,17 @@ export class WalkerWorld {
   private floorUnder(p: Pt): number {
     const roof = this.host.roofs()?.near(p, DRONE_REACH);
     return Math.max(this.host.groundAt(p[0], p[1]), roof ?? -Infinity) + DRONE_CLEAR;
+  }
+
+  /** The mecha touches down if it is within 0.18 m of `groundLevel`; true if it did. */
+  private landMecha(w: Walker, groundLevel: number): boolean {
+    if (w.alt <= groundLevel + 0.18) {
+      w.mechaAirborne = false;
+      w.alt = groundLevel;
+      w.climb = 0;
+      return true;
+    }
+    return false;
   }
 
   /** Raises the drone by `dz` metres (negative: lowers it), between what is under it and the ceiling. */
@@ -1033,6 +1533,17 @@ export class WalkerWorld {
     const d = Math.hypot(dx, dy);
     if (d < 0.3) {
       w.speed = 0;
+      if (f.land && w.ride === "mecha" && this.walkable(w, w.at)) {
+        const groundLevel = this.host.groundAt(w.at[0], w.at[1]) + GROUND_PAINT;
+        if (this.landMecha(w, groundLevel)) {
+          this.finishFlight(w, true);
+          return 0;
+        }
+        w.climb = -MECHA_CLIMB;
+        this.rise(w, w.climb * dt);
+        if (this.landMecha(w, groundLevel)) this.finishFlight(w, true);
+        return 0;
+      }
       w.climb = 0;
       this.finishFlight(w, true);
       return 0;
@@ -1112,8 +1623,28 @@ export class WalkerWorld {
       w.height = w.alt;
       w.drone.root.position.set(w.at[0], w.alt, -w.at[1]);
       w.drone.root.rotation.y = (-w.heading * Math.PI) / 180;
+    } else if (w.ride === "car" && w.carMount) {
+      w.carMount.group.position.set(w.at[0], w.height, -w.at[1]);
+      w.carMount.group.rotation.y = (-w.heading * Math.PI) / 180;
+    } else if (w.ride === "mecha") {
+      if (w.mechaAirborne) w.height = w.alt;
+      if (w.mechaMount) {
+        w.mechaMount.group.position.set(w.at[0], w.height, -w.at[1]);
+        w.mechaMount.group.rotation.y = (-w.heading * Math.PI) / 180;
+      }
     }
-    const over = w.ride === "fly" ? -1.4 : w.ride === "scooter" ? DECK : 0;
+    const over =
+      w.ride === "fly"
+        ? -1.4
+        : w.ride === "scooter"
+          ? DECK
+          : w.ride === "car"
+            ? w.carKind === "bus"
+              ? 1.1
+              : 0.25
+            : w.ride === "mecha"
+              ? 0.65
+              : 0;
     for (const [label, up] of [
       [w.nameLabel, 2.25],
       [w.sayLabel, 2.9],

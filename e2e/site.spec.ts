@@ -31,10 +31,18 @@ test("1. the City Campus renders in 3D with labelled buildings, and can be rotat
   await page.mouse.down();
   await page.mouse.move(cx + 220, cy + 40, { steps: 12 });
   await page.mouse.up();
+  await page.waitForTimeout(450);
+  const panned = await page.evaluate(() => window.__scene!.cameraState());
+  expect(Math.hypot(panned.target[0] - before.target[0], panned.target[2] - before.target[2]), "left-drag pans").toBeGreaterThan(20);
+
+  await page.mouse.move(cx, cy);
+  await page.mouse.down({ button: "right" });
+  await page.mouse.move(cx + 220, cy + 40, { steps: 12 });
+  await page.mouse.up({ button: "right" });
   await page.mouse.wheel(0, -600);
   await page.waitForTimeout(700);
   const after = await page.evaluate(() => window.__scene!.cameraState());
-  expect(Math.abs(after.azimuth - before.azimuth), "drag rotates").toBeGreaterThan(5);
+  expect(Math.abs(after.azimuth - panned.azimuth), "right-drag rotates").toBeGreaterThan(5);
   expect(after.zoom, "wheel zooms in").toBeGreaterThan(before.zoom * 1.1);
   await expectRealRender(page);
   await shot(page, "01-campus-rotated");
@@ -166,7 +174,8 @@ test("3. search finds real room codes, buildings and course codes, and moves the
 
 test("4. Now follows Auckland time; Preview takes any day and time; non-teaching periods are explained", async ({ page }) => {
   await open(page, "?light=day");
-  const chip = page.locator(".chip");
+  await page.locator("#settings-button").click();
+  const chip = page.locator("#settings-menu .chip");
   await expect(chip.locator(".chip-mode")).toHaveText("Now");
   const shown = (await chip.locator(".chip-time").textContent())!;
   const [h, m] = shown.split(":").map(Number);
@@ -176,7 +185,7 @@ test("4. Now follows Auckland time; Preview takes any day and time; non-teaching
   const panel = page.locator(".time-panel");
   await expect(panel).toBeVisible();
   await panel.getByRole("button", { name: "Preview", exact: true }).click();
-  await expect(chip.locator(".chip-mode")).toHaveText("Preview");
+  await expect(page.locator("#settings-button")).toHaveClass(/is-preview/);
   expect(params(page).get("time")).toBe("preview");
   // Preview starts on a teaching day.
   await expect(panel.locator(".status-line")).toContainText("teaching week");
@@ -206,8 +215,10 @@ test("4. Now follows Auckland time; Preview takes any day and time; non-teaching
 
   // Back to Now.
   await panel.getByRole("button", { name: "Now", exact: true }).click();
-  await expect(chip.locator(".chip-mode")).toHaveText("Now");
+  await expect(page.locator("#settings-button")).not.toHaveClass(/is-preview/);
   expect(params(page).get("time")).toBeNull();
+  await page.locator("#settings-button").click();
+  await expect(page.locator("#settings-menu .chip-mode")).toHaveText("Now");
 });
 
 test("4b. Now mode outside teaching says why on the campus view", async ({ page }) => {
@@ -215,13 +226,15 @@ test("4b. Now mode outside teaching says why on the campus view", async ({ page 
   await page.clock.setFixedTime(new Date("2026-11-02T21:00:00Z"));
   await withFixtureSchedule(page);
   await open(page, "?light=day");
-  await expect(page.locator(".chip-time")).toHaveText("10:00");
+  await page.locator("#settings-button").click();
+  await expect(page.locator("#settings-menu .chip-time")).toHaveText("10:00");
+  await page.locator("#settings-close").click();
   await openStrip(page);
   const strip = page.locator("#status-strip");
   await expect(strip).toContainText("Semester Two 2026 · examinations");
   await expect(strip).toContainText("examination period");
   await strip.getByRole("button", { name: "Preview a teaching day" }).click();
-  await expect(page.locator(".chip-mode")).toHaveText("Preview");
+  await expect(page.locator("#settings-button")).toHaveClass(/is-preview/);
   await expect(strip).toContainText("teaching week");
 });
 
@@ -229,7 +242,9 @@ test("5. a copied URL restores the same building, floor, room and time", async (
   await open(page, "?building=260&floor=0&room=260-098&time=preview&date=2026-08-12&t=14:05&light=day");
   await expect(page.locator("#room-card")).toContainText("260-098");
   await expect(page.locator(".floor.on")).toHaveAttribute("data-floor", "0");
-  await expect(page.locator(".chip-time")).toHaveText("14:05");
+  await page.locator("#settings-button").click();
+  await expect(page.locator("#settings-menu .chip-time")).toHaveText("14:05");
+  await page.locator("#settings-close").click();
   const url = page.url();
   for (const [k, v] of Object.entries({ building: "260", floor: "0", room: "260-098", time: "preview", date: "2026-08-12", t: "14:05" })) {
     expect(new URL(url).searchParams.get(k), k).toBe(v);
@@ -241,8 +256,10 @@ test("5. a copied URL restores the same building, floor, room and time", async (
   await expect(copy.locator("#building-bar")).toContainText("Sir Owen G Glenn Building");
   await expect(copy.locator(".floor.on")).toHaveAttribute("data-floor", "0");
   await expect(copy.locator("#room-card")).toContainText("260-098");
-  await expect(copy.locator(".chip-mode")).toHaveText("Preview");
-  await expect(copy.locator(".chip-time")).toHaveText("14:05");
+  await copy.locator("#settings-button").click();
+  await expect(copy.locator("#settings-menu .chip-mode")).toHaveText("Preview");
+  await expect(copy.locator("#settings-menu .chip-time")).toHaveText("14:05");
+  await copy.locator("#settings-close").click();
   await expect(copy.locator('[data-label="room:260-098"]')).toHaveClass(/sel/);
   expect(copy.url()).toBe(url);
   const a = await page.evaluate(() => window.__scene!.cameraState());
@@ -360,28 +377,23 @@ test("10. the building list and a building's page are plain HTML, and a room on 
   await expectRealRender(page);
 });
 
-test("the top bar links straight to the source code on GitHub, beside Search", async ({ page }) => {
-  await open(page, "?light=day");
-  const link = page.locator(".topbar").getByRole("link", { name: "Source code on GitHub" });
-  await expect(link).toBeVisible();
-  await expect(link).toHaveAttribute("href", "https://github.com/pengqianhan/campus-world-model");
-  await expect(link).toHaveAttribute("target", "_blank");
-  await expect(link).toHaveAttribute("rel", /noopener/);
-  // The mark is drawn, not an empty box.
-  const markWidth = await link.locator("svg path").evaluate((el) => (el as SVGPathElement).getBBox().width);
-  expect(markWidth).toBeGreaterThan(20);
-  const here = (await link.boundingBox())!;
-  const search = (await page.locator("#search-button").boundingBox())!;
-  expect(Math.abs(here.y + here.height / 2 - (search.y + search.height / 2))).toBeLessThan(2);
-  expect(search.x - (here.x + here.width)).toBeGreaterThanOrEqual(0);
-  expect(search.x - (here.x + here.width)).toBeLessThan(16);
-
-  // It is still there inside a building.
-  await open(page, "?light=day&building=260");
-  await expect(link).toBeVisible();
+test("Settings links straight to the source code on GitHub, on the map and inside a building", async ({ page }) => {
+  for (const query of ["?light=day", "?light=day&building=260"]) {
+    await open(page, query);
+    await page.locator("#settings-button").click();
+    const link = page.locator("#settings-menu #repo-link");
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("href", "https://github.com/pengqianhan/campus-world-model");
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", /noopener/);
+    // The mark is drawn, not an empty box.
+    const markWidth = await link.locator("svg path").first().evaluate((el) => (el as SVGPathElement).getBBox().width);
+    expect(markWidth).toBeGreaterThan(8);
+    await page.locator("#settings-close").click();
+  }
 });
 
-test("the campus panel starts shut, as a small button with the campus's name and the walk's beside it, and opens and shuts from there or with Escape", async ({ page }) => {
+test("the campus panel starts shut, as the campus's name beside the site name in the top-left capsule, and opens and shuts from there or with Escape", async ({ page }) => {
   await open(page, "?light=day");
   const toggle = page.locator("#status-toggle");
   const strip = page.locator("#status-strip");
@@ -389,22 +401,17 @@ test("the campus panel starts shut, as a small button with the campus's name and
   await expect(toggle).toContainText("City Campus");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(strip).toBeHidden();
-  // Small, and in the corner the panel opens from, so the map has the screen.
+  // Small, in the site name's capsule at the top left, which the panel opens below.
   const box = (await toggle.boundingBox())!;
-  const view = page.viewportSize()!;
+  const brand = (await page.locator(".brand-group .brand").boundingBox())!;
   expect(box.width).toBeLessThan(220);
   expect(box.height).toBeLessThanOrEqual(44);
-  expect(box.x).toBeLessThan(30);
-  expect(view.height - (box.y + box.height)).toBeLessThan(30);
-  // The walk is a button of its own beside it, on the same line and as tall, not inside the panel.
-  const walk = page.locator("#walk-start");
-  await expect(walk).toBeVisible();
-  await expect(walk).toContainText("Play");
-  const wbox = (await walk.boundingBox())!;
-  expect(wbox.x).toBeGreaterThanOrEqual(box.x + box.width);
-  expect(wbox.x - (box.x + box.width)).toBeLessThan(20);
-  expect(Math.abs(wbox.y + wbox.height / 2 - (box.y + box.height / 2))).toBeLessThan(2);
-  expect(wbox.height).toBeLessThanOrEqual(44);
+  expect(box.y).toBeLessThan(30);
+  expect(box.x).toBeGreaterThanOrEqual(brand.x + brand.width - 1);
+  expect(box.x - (brand.x + brand.width)).toBeLessThan(4);
+  // Street Walk lives cleanly in the top bar without duplicating a second button beside City Campus.
+  await expect(page.locator("#walk-start")).toHaveCount(0);
+  await expect(page.locator("#view-mode-walk")).toBeVisible();
   // the way back to the page of every school's map is in the panel only (the maintainer, 2026-11-11)
   await expect(page.locator(".campus-dock a")).toHaveCount(0);
   await shot(page, "01-campus-panel-shut");
@@ -416,7 +423,6 @@ test("the campus panel starts shut, as a small button with the campus's name and
   // the way back to the page of every school's map, after the campuses, on the Cloudflare site its root, or the site's
   await expect(strip.locator(".campus-tabs #all-schools")).toBeVisible();
   await expect(strip.locator(".campus-tabs #all-schools")).toHaveAttribute("href", new URL(page.url()).pathname.startsWith("/uoa/") ? "/" : "https://campusworldmodel.com/");
-  await expect(walk).toHaveCount(0);
   // Focus goes into the panel and back to its button, for whoever is using the keyboard.
   await expect(page.locator("#status-hide")).toBeFocused();
   await shot(page, "01-campus-panel-open");
@@ -463,7 +469,7 @@ test("the campus's and the walk's buttons stay clear of the attribution at every
     await page.setViewportSize({ width, height: 800 });
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const attribution = (await page.locator("#attribution").boundingBox())!;
-    for (const id of ["#status-toggle", "#walk-start"]) {
+    for (const id of ["#status-toggle"]) {
       const box = (await page.locator(id).boundingBox())!;
       expect(apart(box, attribution), `${id} clear of the attribution at ${width} px, ${longest.name}`).toBe(true);
       expect(box.x + box.width, `${id} inside the screen at ${width} px`).toBeLessThanOrEqual(width);
@@ -514,7 +520,8 @@ test("timetable features work end to end when a schedule is present (fixture sch
   await expect(card.locator(".class-row").nth(1)).toContainText("14:00");
 
   // In the mid-semester break the same room shows the reason instead of a class.
-  await page.locator(".chip").click();
+  await page.locator("#settings-button").click();
+  await page.locator("#settings-menu .chip").click();
   await page.locator("#preview-date").fill("2026-09-01");
   await expect(card.locator(".empty")).toContainText("Mid-semester break");
 });

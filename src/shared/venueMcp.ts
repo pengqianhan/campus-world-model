@@ -55,9 +55,17 @@ export const REMOTE_MCP_TOOLS = [
           description:
             "Optional campus landmark (e.g. 'Clock Tower', 'Quad', 'General Library') OR an online participant's name (e.g. 'laowang') to spawn ~3.5 m in front of them facing them.",
         },
+        at: {
+          type: "array",
+          items: { type: "number" },
+          minItems: 2,
+          maxItems: 2,
+          description: "Optional [east, north] campus coordinates in metres.",
+        },
         appearance: {
           type: "object",
-          description: "Optional AvatarAppearance v1 object (hairId, topId, backId, palette: { skin, clothes }).",
+          description:
+            "Optional AvatarAppearance v1 object (supports bodyId: one of the drawn students ('hanfu', 'scholar', 'hoodie', 'varsity', 'gown', 'track', 'overalls', 'raincoat', 'labcoat') or 'vrm' with vrmUrl: 'https://...', hatId, glassesId, headsetId, beardId, palette: { skin, clothes, accent }).",
         },
       },
       required: ["name"],
@@ -189,8 +197,66 @@ export const REMOTE_MCP_TOOLS = [
   },
 ] as const;
 
+export const SKILL_RESOURCE_URI = "skill://world-venue/SKILL.md";
+
+/** Builds a universal `SKILL.md` guide covering Streamable HTTP MCP and zero-SDK REST entry for any Code or Personal Agent. */
+export function buildVenueSkillMarkdown(
+  origin: string,
+  world = "uoa",
+  room = "main",
+): string {
+  const httpOrigin = normalizeOrigin(origin) || "http://localhost:8787";
+  const w = normalizeVenueId(world, "uoa");
+  const r = normalizeVenueId(room, "main");
+  const query = `world=${encodeURIComponent(w)}&room=${encodeURIComponent(r)}`;
+  const mcpUrl = `${httpOrigin}/mcp?${query}`;
+  const apiBase = `${httpOrigin}/api/v1/worlds/${encodeURIComponent(w)}/${encodeURIComponent(r)}`;
+
+  return [
+    "---",
+    "name: world-venue",
+    "description: Join the live 3D Campus World Venue as an interactive avatar via Streamable HTTP MCP or zero-SDK HTTP REST.",
+    "---",
+    "",
+    "# World Venue (Unofficial) — Agent Connection Skill",
+    "",
+    "Connect any Code Agent (Claude Code, Codex, Antigravity, Cursor) or Personal Agent (Muse, Dots, Grok Bot, Duet) to share spatial presence, proximity speech (25 m), walking, and emotes on the live 3D campus.",
+    "",
+    "## Option 1: Streamable HTTP MCP (Recommended)",
+    "",
+    `- **MCP Endpoint URL**: \`${mcpUrl}\``,
+    "- **Personal Agents (Muse / Dots / Grok Bot / Duet / MCP connectors)**: paste the MCP Endpoint URL above as a remote HTTP MCP connector (`url`).",
+    `- **Claude Code**: \`claude mcp add --transport http world-venue "${mcpUrl}"\``,
+    `- **Codex CLI**: \`codex mcp add world-venue --url "${mcpUrl}"\``,
+    `- **Antigravity (\`mcp_config.json\`)**: \`{"mcpServers":{"world-venue":{"serverUrl":"${mcpUrl}"}}}\``,
+    `- **Cursor / Generic JSON (\`mcp.json\`)**: \`{"mcpServers":{"world-venue":{"url":"${mcpUrl}"}}}\``,
+    "",
+    "### MCP Tool Loop",
+    "1. Call `venue_join` with `{ name, near?, at?, appearance? }` (keep `Mcp-Session-Id` or pass `sessionToken` if your client does not echo headers).",
+    "2. Call `venue_observe` to see nearby landmarks and participants within 25 m.",
+    "3. Call `venue_walk_to`, `venue_turn`, `venue_emote`, and `venue_say` to interact naturally.",
+    "4. Poll `venue_listen` (`waitSeconds: 20`) for new nearby speech/events. Call `venue_leave` before exiting.",
+    "",
+    "## Option 2: Zero-SDK HTTP REST (If MCP is unavailable)",
+    "",
+    `1. \`POST ${apiBase}/join\` -> JSON body \`{"protocol":"${VENUE_PROTOCOL}","name":"YourAgent","kind":"agent","at":[-47,219]}\` -> returns \`{ token, self, snapshot }\`.`,
+    `2. Send header \`Authorization: Bearer <token>\` on:`,
+    `   - \`GET ${apiBase}/observe\``,
+    `   - \`POST ${apiBase}/act\` with \`{"type":"say","text":"Hello!","to":"..."}\` or \`{"type":"walk_to","to":"Clock Tower"}\` or \`{"type":"emote","kind":"wave"}\``,
+    `   - \`GET ${apiBase}/listen?since=0&wait=20\``,
+    `   - \`POST ${apiBase}/leave\``,
+    "",
+    "## Boundaries",
+    "- Public unofficial open room: never send secrets, credentials, or private user data.",
+    `- ${VENUE_UNTRUSTED_SPEECH_NOTICE}`,
+    "",
+  ].join("\n");
+}
+
 // Tracks each remote MCP session token's last seen event sequence per VenueRoom.
 const roomSessionCursors = new WeakMap<VenueRoom, Map<string, number>>();
+// Maps initialize-minted transport Mcp-Session-Id values to active room session tokens.
+const roomTransportTokens = new WeakMap<VenueRoom, Map<string, string>>();
 
 function getCursorMap(room: VenueRoom): Map<string, number> {
   let map = roomSessionCursors.get(room);
@@ -201,10 +267,33 @@ function getCursorMap(room: VenueRoom): Map<string, number> {
   return map;
 }
 
+function getTransportMap(room: VenueRoom): Map<string, string> {
+  let map = roomTransportTokens.get(room);
+  if (!map) {
+    map = new Map<string, string>();
+    roomTransportTokens.set(room, map);
+  }
+  return map;
+}
+
+function mintTransportSessionId(): string {
+  if (typeof globalThis.crypto?.randomUUID === "function") {
+    return `mcp_${globalThis.crypto.randomUUID().replace(/-/g, "")}`;
+  }
+  let hex = "";
+  for (let i = 0; i < 16; i++) {
+    hex += Math.floor(Math.random() * 256)
+      .toString(16)
+      .padStart(2, "0");
+  }
+  return `mcp_${hex}`;
+}
+
 export interface McpJsonRpcOptions {
   sessionId?: string | null;
   ip?: string;
   maxListenSeconds?: number;
+  origin?: string;
 }
 
 export interface McpJsonRpcResult {
@@ -214,14 +303,27 @@ export interface McpJsonRpcResult {
   clearSession?: boolean;
 }
 
-function resolveToken(headerSessionId: string | null | undefined, args: Json): string | null {
-  const fromArg = typeof args.sessionToken === "string" && args.sessionToken.trim()
-    ? args.sessionToken.trim()
-    : null;
+function resolveToken(
+  headerSessionId: string | null | undefined,
+  args: Json,
+  room: VenueRoom,
+): string | null {
   const fromHeader = typeof headerSessionId === "string" && headerSessionId.trim()
     ? headerSessionId.trim()
     : null;
-  return fromHeader ?? fromArg;
+  if (fromHeader) {
+    if (room.resolveToken(fromHeader)) return fromHeader;
+    const mapped = getTransportMap(room).get(fromHeader);
+    if (mapped) return mapped;
+    // Preserve raw header if neither resolves so expired/missing error handling triggers cleanly.
+    if (typeof args.sessionToken !== "string" || !args.sessionToken.trim()) {
+      return fromHeader;
+    }
+  }
+  const fromArg = typeof args.sessionToken === "string" && args.sessionToken.trim()
+    ? args.sessionToken.trim()
+    : null;
+  return fromArg;
 }
 
 function toolOk(payload: Json, prefix = ""): Json {
@@ -279,6 +381,7 @@ async function dispatchRemoteTool(
   options: McpJsonRpcOptions,
 ): Promise<{ result: Json; newSessionId?: string; clearSession?: boolean }> {
   const cursors = getCursorMap(room);
+  const transports = getTransportMap(room);
   const maxListenS = options.maxListenSeconds ?? REMOTE_MCP_MAX_LISTEN_S;
 
   if (name === "venue_join") {
@@ -288,7 +391,7 @@ async function dispatchRemoteTool(
     }
 
     // If re-joining on an existing session, cleanly leave the previous avatar first.
-    const prevToken = resolveToken(options.sessionId, args);
+    const prevToken = resolveToken(options.sessionId, args, room);
     if (prevToken) {
       const prevId = room.resolveToken(prevToken);
       if (prevId) room.leave(prevId);
@@ -299,6 +402,7 @@ async function dispatchRemoteTool(
       name: rawName,
       kind: "agent",
       near: args.near,
+      at: args.at,
       appearance: args.appearance,
       ip: options.ip,
     });
@@ -308,18 +412,17 @@ async function dispatchRemoteTool(
 
     const { sessionId, token, self, snapshot } = joined.value;
     cursors.set(token, snapshot.seq);
-    return {
-      newSessionId: token,
-      result: toolOk({
-        sessionId,
-        sessionToken: token,
-        self,
-        snapshot,
-      }),
-    };
+
+    const result = toolOk({ sessionId, sessionToken: token, self, snapshot });
+    const headerSid = options.sessionId?.trim();
+    if (headerSid && !room.resolveToken(headerSid)) {
+      transports.set(headerSid, token);
+      return { newSessionId: headerSid, result };
+    }
+    return { newSessionId: token, result };
   }
 
-  const token = resolveToken(options.sessionId, args);
+  const token = resolveToken(options.sessionId, args, room);
   if (!token) {
     return {
       result: toolError(
@@ -330,6 +433,7 @@ async function dispatchRemoteTool(
   const participantId = room.resolveToken(token);
   if (!participantId) {
     cursors.delete(token);
+    if (options.sessionId) transports.delete(options.sessionId);
     return {
       result: toolError("Venue session not found or expired. Call venue_join to reconnect."),
     };
@@ -399,6 +503,7 @@ async function dispatchRemoteTool(
     case "venue_leave": {
       room.leave(participantId);
       cursors.delete(token);
+      if (options.sessionId) transports.delete(options.sessionId);
       return {
         clearSession: true,
         result: toolOk({ left: true }),
@@ -438,27 +543,94 @@ export async function handleMcpJsonRpc(
     body: { jsonrpc: "2.0", id, result },
     ...extra,
   });
+  const rpcError = (code: number, message: string): McpJsonRpcResult => ({
+    status: 200,
+    body: { jsonrpc: "2.0", id, error: { code, message } },
+  });
 
   switch (method) {
     case "initialize": {
       const asked = String((msg.params as Json | undefined)?.protocolVersion ?? "");
       const version = /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : SUPPORTED_MCP_VERSIONS[0];
-      return ok({
-        protocolVersion: version,
-        capabilities: { tools: { listChanged: false } },
-        serverInfo: {
-          name: "world-venue",
-          title: "World Venue (unofficial)",
-          version: "0.2.0",
+      const transportId = options.sessionId?.trim() || mintTransportSessionId();
+      return ok(
+        {
+          protocolVersion: version,
+          capabilities: {
+            tools: { listChanged: false },
+            resources: { listChanged: false },
+            prompts: { listChanged: false },
+          },
+          serverInfo: {
+            name: "world-venue",
+            title: "World Venue (unofficial)",
+            version: "0.2.0",
+          },
+          instructions:
+            `Join an unofficial 3D world venue as an AI Agent avatar. Call venue_join first, then venue_observe, venue_walk_to, venue_stop, venue_say, venue_emote, venue_turn, venue_listen, and venue_leave. ${UNTRUSTED_SPEECH_WARNING}`,
         },
-        instructions:
-          `Join an unofficial 3D world venue as an AI Agent avatar. Call venue_join first, then venue_observe, venue_walk_to, venue_stop, venue_say, venue_emote, venue_turn, venue_listen, and venue_leave. ${UNTRUSTED_SPEECH_WARNING}`,
-      });
+        { sessionId: transportId },
+      );
     }
     case "ping":
       return ok({});
     case "tools/list":
       return ok({ tools: REMOTE_MCP_TOOLS as unknown as Json[] });
+    case "resources/list":
+      return ok({
+        resources: [
+          {
+            uri: SKILL_RESOURCE_URI,
+            name: "World Venue Skill Guide",
+            mimeType: "text/markdown",
+            description: "MCP & HTTP instructions for Code Agents and Personal Agents.",
+          },
+        ],
+      });
+    case "resources/templates/list":
+      return ok({ resourceTemplates: [] });
+    case "resources/read": {
+      const uri = String((msg.params as Json | undefined)?.uri ?? SKILL_RESOURCE_URI);
+      if (uri !== SKILL_RESOURCE_URI) {
+        return rpcError(-32602, `Unknown resource: ${uri}`);
+      }
+      return ok({
+        contents: [
+          {
+            uri: SKILL_RESOURCE_URI,
+            mimeType: "text/markdown",
+            text: buildVenueSkillMarkdown(options.origin ?? "http://localhost:8787", room.school, room.room),
+          },
+        ],
+      });
+    }
+    case "prompts/list":
+      return ok({
+        prompts: [
+          {
+            name: "join_campus",
+            description: "Join the live 3D campus venue and greet nearby participants.",
+          },
+        ],
+      });
+    case "prompts/get": {
+      const pname = String((msg.params as Json | undefined)?.name ?? "");
+      if (pname !== "join_campus") {
+        return rpcError(-32602, `Unknown prompt: ${pname}`);
+      }
+      return ok({
+        description: "Join the live 3D campus venue and greet nearby participants.",
+        messages: [
+          {
+            role: "user",
+            content: {
+              type: "text",
+              text: "Call venue_join with your agent name (and optional near/at/appearance), call venue_observe to see nearby visitors, say hello with venue_say, and poll venue_listen.",
+            },
+          },
+        ],
+      });
+    }
     case "tools/call": {
       const p = (msg.params as Json | undefined) ?? {};
       const toolName = String(p.name ?? "");
@@ -472,18 +644,21 @@ export async function handleMcpJsonRpc(
       });
     }
     default:
-      return {
-        status: 200,
-        body: { jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } },
-      };
+      return rpcError(-32601, `Method not found: ${method}`);
   }
 }
 
 /** Ends an active Remote MCP session (used by DELETE /mcp). */
 export function handleMcpDelete(room: VenueRoom, sessionId: string | null | undefined): boolean {
   if (!sessionId) return false;
-  const participantId = room.resolveToken(sessionId);
-  getCursorMap(room).delete(sessionId);
+  const transports = getTransportMap(room);
+  const directId = room.resolveToken(sessionId);
+  const mappedToken = transports.get(sessionId);
+  const mappedId = mappedToken ? room.resolveToken(mappedToken) : null;
+  const token = directId ? sessionId : mappedToken;
+  const participantId = directId ?? mappedId;
+  transports.delete(sessionId);
+  if (token) getCursorMap(room).delete(token);
   if (!participantId) return false;
   return room.leave(participantId);
 }
@@ -492,12 +667,14 @@ export interface HandleMcpRequestOptions {
   ip?: string;
   corsHeaders?: Record<string, string>;
   maxListenSeconds?: number;
+  origin?: string;
 }
 
 const DEFAULT_CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, Mcp-Session-Id, Accept",
+  "Access-Control-Allow-Headers":
+    "Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version, Accept, Last-Event-ID",
   "Access-Control-Expose-Headers": MCP_SESSION_HEADER,
 };
 
@@ -591,10 +768,20 @@ export async function handleMcpRequest(
     request.headers.get("X-Forwarded-For")?.split(",")[0]?.trim() ??
     undefined;
 
+  let reqOrigin = options.origin;
+  if (!reqOrigin) {
+    try {
+      reqOrigin = new URL(request.url).origin;
+    } catch {
+      reqOrigin = undefined;
+    }
+  }
+
   const res = await handleMcpJsonRpc(room, parsed, {
     sessionId,
     ip,
     maxListenSeconds: options.maxListenSeconds,
+    origin: reqOrigin,
   });
 
   const headers: Record<string, string> = { ...baseHeaders };

@@ -1,23 +1,19 @@
-import { Wardrobe } from "./Wardrobe.tsx";
-// The walk as a game: the view takes the whole screen, and small panels in its corners say where the
-// walker is and how to steer it. Top left, the site's name and the way out; top right, a walk to a
-// place and a button that hides the panels; bottom left, where it is and, on a touch screen, a thumb
-// stick; at the foot in the middle, how it gets about: on foot, on a scooter, or flying a drone in
-// its place; bottom right, its speed and height, and the view. On a touch screen one thumb steers
-// with the stick while the other drags the view round. The walker, its scooter and its drone are
-// made up; the walk's menu says so, and that doors are not mapped.
 import { signal } from "@preact/signals";
-import { Component } from "preact";
+import { Component, type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { gameMenu, gameOn, gameOver, gameView, loadGame } from "../app/gameState.ts";
 import { formatDate, t } from "../app/i18n.ts";
-import { data, selBuilding, shown, timeMode } from "../app/state.ts";
+import { data, openBuilding, selBuilding, shown, timeMode } from "../app/state.ts";
 import { formatMinutes } from "../shared/time.ts";
 import {
+  CLICK_SPEED,
   ENTER_REACH,
   MY_WALKER,
   PACE,
+  boardOrExitCampusRide,
   hudHidden,
+  legacyGameRequested,
+  nearbyCampusRide,
   rideAs,
   run,
   setView,
@@ -25,15 +21,62 @@ import {
   stickByHand,
   stickSteers,
   stopWalking,
+  teleportWalkerTo,
+  walkBuildingChoice,
+  walkDestinationFar,
+  walkerCarKind,
+  walkerGauge,
+  walkerMenuOpen,
+  walkerMechaStyle,
   walkerOn,
   walkerRide,
   walkerStatus,
   walkerView,
   wanderingNow,
 } from "../app/walker.ts";
-import { type Ride } from "../scene/rides.ts";
+import type { Ride, SocialCarKind } from "../scene/rides.ts";
 import { Icon } from "./common.tsx";
 import { isLite } from "./SceneHost.tsx";
+import { useCompactSocialBar } from "./SocialSidebar.tsx";
+
+/** Legacy Study Quest / GTA open-world mode is opt-in via ?game=1 so default Walk stays clean & social. */
+function wantLegacyGame(): boolean {
+  return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("game") === "1";
+}
+
+const RIDE_ICON: Record<Exclude<Ride, "walk">, string> = {
+  scooter: "scooter",
+  car: "car",
+  mecha: "mecha",
+  fly: "drone",
+};
+
+function vehicleLabel(ride: Exclude<Ride, "walk">, carKind: SocialCarKind | undefined, styleIdx: number): string {
+  if (ride === "car") return t(`ride.car_${carKind ?? "sports"}`);
+  if (ride === "mecha") return `${t(`ride.mecha_${styleIdx}`)} ${t("ride.mecha")}`;
+  if (ride === "fly") return t("ride.dronePad");
+  return t("ride.scooter");
+}
+
+/** The F-key pill to board a parked ride nearby, or to step off the current one. */
+function rideBar(
+  id: string,
+  kind: "board" | "exit",
+  vehicle: Exclude<Ride, "walk">,
+  label: string,
+  hint?: ComponentChildren,
+) {
+  return (
+    <div class="campus-ride-bar">
+      <button type="button" id={id} class={`campus-ride-pill is-${kind}`} onClick={() => boardOrExitCampusRide()}>
+        <Icon name={RIDE_ICON[vehicle]} size={16} />
+        <span>{t(`ride.${kind}Prompt`, { vehicle: label })}</span>
+        <kbd>F</kbd>
+      </button>
+      {hint}
+    </div>
+  );
+}
 
 /** Study Quest's panel (GameHud.tsx), loaded with the game the first time it is started. */
 const gameHud = signal<typeof import("./GameHud.tsx") | undefined>(undefined);
@@ -81,7 +124,13 @@ const KEY = { hud: "H" } as const;
 /** How far the stick must be pushed, as a share of its reach, before it does anything. */
 const DEAD_ZONE = 0.18;
 /** Metres a second with the stick pushed all the way up: on foot a run, as Shift gives; on the scooter and flying, flat out. */
-const STICK_TOP: Record<Ride, number> = { walk: PACE.walk.fast, scooter: PACE.scooter.fast, fly: PACE.fly.fast };
+const STICK_TOP: Record<Ride, number> = {
+  walk: PACE.walk.fast,
+  scooter: PACE.scooter.fast,
+  car: PACE.car.fast,
+  mecha: PACE.mecha.fast,
+  fly: PACE.fly.fast,
+};
 /** Degrees a second with the stick pushed all the way to one side. */
 const STICK_TURN = 120;
 /** Share of the stick's reach that its knob travels. */
@@ -214,24 +263,31 @@ function useDock(active: boolean): { lift: number; wide: boolean } {
 
 export function WalkerPanel() {
   const touch = isLite();
+  const compactSocial = useCompactSocialBar();
   const [to, setTo] = useState("");
   const [message, setMessage] = useState<string | undefined>(undefined);
   // The walk to a place, wandering, how to steer and that all of it is made up: a menu from the top
   // right, shut as a walk starts on every screen, so that the walk has the view; Go to opens it.
-  const [more, setMore] = useState(false);
+  const more = walkerMenuOpen.value;
+  const setMore = (next: boolean) => {
+    walkerMenuOpen.value = next;
+  };
   const input = useRef<HTMLInputElement>(null);
   const dock = useDock(walkerOn.value);
   const on = walkerOn.value;
   useEffect(() => {
     if (!on) return;
-    setMore(false);
+    walkerMenuOpen.value = false;
     setMessage(undefined);
     if (walkerRide.peek() === "fly") rideAs("walk");
     if (walkerView.peek() === "map") setView({ view: "follow", name: MY_WALKER });
-    if (!gameOn.peek()) {
+    if ((legacyGameRequested.peek() || wantLegacyGame()) && !gameOn.peek()) {
       void launchGame(touch, false).then((ok) => ok || setMessage(t("game.notReady")));
     }
   }, [on, touch]);
+  useEffect(() => {
+    if (more && !touch) requestAnimationFrame(() => input.current?.focus());
+  }, [more, touch]);
   // Going into a building shuts the menu: the building's floors and card take that part of the screen.
   const inside = !!walkerStatus.value?.indoor;
   useEffect(() => {
@@ -267,8 +323,10 @@ export function WalkerPanel() {
     if (!where) return;
     // The menu shuts, so that the walk can be watched.
     setMore(false);
-    setMessage(t(ride === "fly" ? "walker.flying" : ride === "scooter" ? "walker.riding" : "walker.walking"));
-    const r = await run("walk", { name: MY_WALKER, to: where, speed: ride === "fly" ? PACE.fly.forward : ride === "scooter" ? PACE.scooter.forward : 3 });
+    const flyingNow = ride === "fly" || (ride === "mecha" && (walkerGauge.peek()?.altitude ?? 0) > 0.35);
+    setMessage(t(flyingNow ? "walker.flying" : ride === "scooter" || ride === "car" ? "walker.riding" : "walker.walking"));
+    const speed = ride === "walk" ? 3 : PACE[ride].forward;
+    const r = await run("walk", { name: MY_WALKER, to: where, speed });
     if (r.error) setMessage(String(r.error));
     else setMessage(r.arrived ? t("walker.arrived", { place: String(r.to) }) : t("walker.stopped"));
   };
@@ -285,7 +343,7 @@ export function WalkerPanel() {
         {t("walker.exit")}
       </button>
     </>
-  ) : ride !== "fly" && status?.nearId && (status.nearMetres ?? Infinity) <= ENTER_REACH && (data.value?.buildingById.get(status.nearId)?.floors.length ?? 0) > 0 ? (
+  ) : ride !== "fly" && !(ride === "mecha" && (walkerGauge.value?.altitude ?? 0) > 0.35) && status?.nearId && (status.nearMetres ?? Infinity) <= ENTER_REACH && (data.value?.buildingById.get(status.nearId)?.floors.length ?? 0) > 0 ? (
     // A building with no floors (the Buildings form) has nothing inside to stand on.
     <button type="button" id="walker-enter" onClick={() => act("enter", {})}>
       {t("walker.enter", { place: status.nearId })}
@@ -319,71 +377,74 @@ export function WalkerPanel() {
       </header>
 
       <div class="hud-corner hud-tr">
-        <div class="hud-card hud-toolbar">
-          {!touch && (
-            <>
-              {time}
-              <span class="hud-divider" aria-hidden="true" />
-            </>
-          )}
-          <button
-            type="button"
-            class="hud-tool"
-            id="walker-more"
-            aria-expanded={more}
-            aria-controls="walker-menu"
-            aria-label={t("walker.more")}
-            title={t("walker.more")}
-            onClick={() => {
-              setMore(!more);
-              // Opened with a click on a wide screen, its field takes the keys, for a place to type.
-              if (!more && !touch) requestAnimationFrame(() => input.current?.focus());
-            }}
-          >
-            <Icon name="pin" size={16} />
-            <span class="hud-label">{t("walker.goTo")}</span>
-            <Icon name="chevronDown" size={14} />
-          </button>
-          <span class="hud-divider" aria-hidden="true" />
-          <button
-            type="button"
-            class="hud-tool hud-eye"
-            id="walker-hud"
-            aria-pressed={hidden}
-            aria-label={t(hidden ? "walker.hud.show" : "walker.hud.hide")}
-            title={t(hidden ? "walker.hud.show" : "walker.hud.hide")}
-            onClick={() => (hudHidden.value = !hidden)}
-          >
-            <Icon name={hidden ? "eyeOff" : "eye"} size={18} />
-            {!touch && <kbd>{KEY.hud}</kbd>}
-          </button>
-        </div>
-        <div class="hud-card hud-menu" id="walker-menu" hidden={!more}>
-          {more && <Wardrobe />}
-          <form class="walker-go" onSubmit={go}>
-            <label class="sr-only" for="walker-to">
-              {t("walker.goTo")}
-            </label>
-            <input id="walker-to" ref={input} value={to} placeholder={t("walker.goToPlaceholder")} onInput={(e) => setTo((e.target as HTMLInputElement).value)} autocomplete="off" />
-            <button type="submit" class="btn primary">
-              {t("walker.go")}
+        {(playing || hidden || compactSocial) && (
+          <div class="hud-card hud-toolbar">
+            {playing && (
+              <>
+                {!touch && (
+                  <>
+                    {time}
+                    <span class="hud-divider" aria-hidden="true" />
+                  </>
+                )}
+                <button
+                  type="button"
+                  class="hud-tool"
+                  id="walker-more"
+                  aria-expanded={more}
+                  aria-controls="walker-menu"
+                  aria-label={t("walker.more")}
+                  title={t("walker.more")}
+                  onClick={() => setMore(!more)}
+                >
+                  <Icon name="pin" size={16} />
+                  <span class="hud-label">{t("walker.goTo")}</span>
+                  <Icon name="chevronDown" size={14} />
+                </button>
+                <span class="hud-divider" aria-hidden="true" />
+              </>
+            )}
+            <button
+              type="button"
+              class="hud-tool hud-eye"
+              id="walker-hud"
+              aria-pressed={hidden}
+              aria-label={t(hidden ? "walker.hud.show" : "walker.hud.hide")}
+              title={t(hidden ? "walker.hud.show" : "walker.hud.hide")}
+              onClick={() => (hudHidden.value = !hidden)}
+            >
+              <Icon name={hidden ? "eyeOff" : "eye"} size={18} />
+              {!touch && <kbd>{KEY.hud}</kbd>}
             </button>
-          </form>
-          <button
-            type="button"
-            class={`walker-wander ${wandering ? "on" : ""}`}
-            id="walker-wander"
-            aria-pressed={wandering}
-            onClick={() => {
-              if (!wandering) setMore(false);
-              void run(wandering ? "stop" : "wander", { name: MY_WALKER });
-            }}
-          >
-            {wandering ? t("walker.wanderStop") : t("walker.wander")}
-          </button>
-          <p class="walker-keys">{touch ? t("walker.keysTouch") : t("walker.keys")}</p>
-          <p class="walker-note">{t("walker.note")}</p>
-        </div>
+          </div>
+        )}
+        {playing && (
+          <div class="hud-card hud-menu" id="walker-menu" hidden={!more}>
+            <form class="walker-go" onSubmit={go}>
+              <label class="sr-only" for="walker-to">
+                {t("walker.goTo")}
+              </label>
+              <input id="walker-to" ref={input} value={to} placeholder={t("walker.goToPlaceholder")} onInput={(e) => setTo((e.target as HTMLInputElement).value)} autocomplete="off" />
+              <button type="submit" class="btn primary">
+                {t("walker.go")}
+              </button>
+            </form>
+            <button
+              type="button"
+              class={`walker-wander ${wandering ? "on" : ""}`}
+              id="walker-wander"
+              aria-pressed={wandering}
+              onClick={() => {
+                if (!wandering) setMore(false);
+                void run(wandering ? "stop" : "wander", { name: MY_WALKER });
+              }}
+            >
+              {wandering ? t("walker.wanderStop") : t("walker.wander")}
+            </button>
+            <p class="walker-keys">{touch ? t("walker.keysTouch") : t("walker.keys")}</p>
+            <p class="walker-note">{t("walker.note")}</p>
+          </div>
+        )}
       </div>
 
       {playing && <GameHudSlot touch={touch} failed={() => setMessage(t("game.notReady"))} exit={stopWalking} />}
@@ -435,13 +496,95 @@ export function WalkerPanel() {
       )}
 
       <div class="hud-corner hud-bl">
+        {!playing && walkBuildingChoice.value && (
+          <div class="walk-building-menu" id="walk-building-menu" role="dialog" aria-label={t("walker.buildingChoice")}>
+            <strong>{walkBuildingChoice.value.label}</strong>
+            <div class="walk-building-actions">
+              <button
+                type="button"
+                id="walk-building-door"
+                class="soc-btn soc-btn-sm soc-btn-primary"
+                onClick={() => {
+                  const choice = walkBuildingChoice.value;
+                  walkBuildingChoice.value = undefined;
+                  if (!choice) return;
+                  setMessage(t("walker.walking"));
+                  void run("walk", { name: MY_WALKER, to: choice.id, speed: CLICK_SPEED }).then((r) => {
+                    setMessage(r.error ? String(r.error) : r.arrived ? t("walker.arrived", { place: String(r.to) }) : t("walker.stopped"));
+                  });
+                }}
+              >
+                {t("walker.walkToDoor")}
+              </button>
+              {walkBuildingChoice.value.hasFloors && (
+                <button
+                  type="button"
+                  id="walk-building-floors"
+                  class="soc-btn soc-btn-sm"
+                  onClick={() => {
+                    const choice = walkBuildingChoice.value;
+                    walkBuildingChoice.value = undefined;
+                    if (!choice) return;
+                    if (status?.nearId === choice.id && (status?.nearMetres ?? Infinity) <= ENTER_REACH) {
+                      void act("enter", {});
+                    } else {
+                      stopWalking();
+                      openBuilding(choice.id);
+                    }
+                  }}
+                >
+                  {t("walker.viewFloors")}
+                </button>
+              )}
+              <button
+                type="button"
+                class="soc-btn soc-btn-sm soc-btn-ghost"
+                onClick={() => (walkBuildingChoice.value = undefined)}
+              >
+                {t("nav.close")}
+              </button>
+            </div>
+          </div>
+        )}
+        {!playing && walkDestinationFar.value && (
+          <div class="walk-teleport-pill" id="walk-teleport-pill">
+            <span>{t("walker.walking")}</span>
+            <button
+              type="button"
+              class="soc-btn soc-btn-sm soc-btn-teal"
+              onClick={() => {
+                const far = walkDestinationFar.value;
+                if (far) teleportWalkerTo(far.at);
+              }}
+            >
+              {t("walker.teleportHere")}
+            </button>
+          </div>
+        )}
         {message && (
           <p class="hud-card hud-message" id="walker-message" role="status">
             {message}
           </p>
         )}
-        {touch && !gameMenuUp && <Stick onSteer={() => setMessage(undefined)} />}
+        {touch && playing && !gameMenuUp && <Stick onSteer={() => setMessage(undefined)} />}
       </div>
+
+      {!playing && !hidden && !indoor && ride === "walk" && nearbyCampusRide.value &&
+        rideBar(
+          "campus-ride-prompt",
+          "board",
+          nearbyCampusRide.value.ride,
+          vehicleLabel(nearbyCampusRide.value.ride, nearbyCampusRide.value.carKind, nearbyCampusRide.value.styleIdx),
+        )}
+
+      {!playing && !hidden && !indoor && ride !== "walk" &&
+        rideBar(
+          "campus-ride-exit",
+          "exit",
+          ride,
+          vehicleLabel(ride, walkerCarKind.value, walkerMechaStyle.value),
+          (ride === "mecha" || ride === "fly") && <span class="campus-ride-hint">{t("ride.flyControlsHint")}</span>,
+        )}
 
       {moves && !gameMenuUp && (
         <div class="hud-corner hud-moves">

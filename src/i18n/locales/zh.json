@@ -1,0 +1,1281 @@
+{
+  "_meta": {
+    "name": "中文",
+    "dir": "ltr",
+    "intl": "zh-CN"
+  },
+  "app": {
+    "title": "奥大校园世界模型",
+    "tagline": "非官方项目",
+    "documentTitle": "奥大校园世界模型（非官方学生项目）",
+    "description": "由学生制作的非官方奥克兰大学建筑与教学教室 3D 校园地图。与奥克兰大学无任何官方关联。",
+    "ogDescription": "在 3D 校园模型中查找奥克兰大学教室所在的教学楼和楼层。非官方学生项目，与学校无关。",
+    "noscript": "奥大校园世界模型是一个非官方的奥克兰大学建筑与教学教室 3D 地图，需要启用 JavaScript 和 WebGL 才能运行。本项目与奥克兰大学无关。",
+    "loading": "正在加载校园模型…",
+    "loadError": "校园数据加载失败，请检查网络连接并刷新页面。",
+    "noWebgl": "当前浏览器无法启动 WebGL，因此无法显示 3D 地图。搜索与教室信息功能仍可正常使用。",
+    "skipToSearch": "跳至搜索",
+    "sceneLabel": "校园 3D 地图。左键拖动可平移，右键或按住 Shift 拖动可旋转，滚轮或双指捏合可缩放。"
+  },
+  "nav": {
+    "home": "返回校园全景",
+    "about": "关于",
+    "search": "搜索",
+    "time": "时间",
+    "close": "关闭",
+    "backToCampus": "校园",
+    "language": "语言",
+    "settings": "设置",
+    "mapMode": "3D 地图",
+    "walkMode": "校园漫游",
+    "switchViewHint": "在 3D 地图与校园漫游视角间切换"
+  },
+  "campus": {
+    "label": "校区",
+    "more": "其他校区…",
+    "allSchools": "所有学校",
+    "allSchoolsTitle": "校园世界模型：全部学校地图",
+    "notOnMap": "暂未包含在 3D 地图中",
+    "notOnMapLong": "该校区已收录于数据中，但尚未进行 3D 建模。"
+  },
+  "search": {
+    "title": "查找教室、建筑或课程",
+    "placeholder": "教室 303-G23、建筑或课程代码…",
+    "hint": "输入课表上的教室编号（如 303-G23）、建筑名称或编号，或课程代码。",
+    "noResults": "未找到与“{query}”匹配的结果。",
+    "noResultsHint": "教室代码格式通常为 303-G23（建筑号-教室号）。建筑名称支持模糊查找。",
+    "resultsCount_one": "{count} 条结果",
+    "resultsCount_other": "{count} 条结果",
+    "kind": {
+      "building": "建筑",
+      "room": "教室",
+      "course": "课程",
+      "subject": "学科",
+      "campus": "校区"
+    },
+    "buildingMeta_one": "{campus} · {count} 个学习空间",
+    "buildingMeta_other": "{campus} · {count} 个学习空间",
+    "buildingMetaNone": "{campus}",
+    "roomMeta": "{building} · {floor} 楼",
+    "roomIndexed": "位置来自校园平面图 · 以图钉标注",
+    "roomInferredFloor": "平面图未标注。根据编号推断位于 {floor} 楼。",
+    "roomBuildingOnly": "平面图未标注，仅确认所在建筑。",
+    "roomBlankFloor": "该编号指向住宿或托幼楼层：本站不在此类楼层标注未公开房间，仅显示所在建筑。",
+    "subjectMeta": "{faculty}",
+    "subjectNoTimetable": "该学科的排课时间与教室暂不可查：课表未公开。",
+    "subjectCourses_one": "{count} 门已排课课程",
+    "subjectCourses_other": "{count} 门已排课课程",
+    "courseSessions_one": "{count} 节已排课程",
+    "courseSessions_other": "{count} 节已排课程",
+    "browseTitle": "学习空间最多的建筑",
+    "browseBuildings": "建筑列表",
+    "titleBuildings": "查找建筑",
+    "lookingUp": "正在校园平面图中定位该教室…",
+    "sessionGo": "在地图上显示此课程"
+  },
+  "building": {
+    "number": "{id} 号楼",
+    "floors_one": "{count} 层",
+    "floors_other": "{count} 层",
+    "rooms_one": "{count} 个学习空间",
+    "rooms_other": "{count} 个学习空间",
+    "noRooms": "该建筑暂无列出的学习空间。",
+    "noRoomsOnFloor": "该楼层暂无列出的学习空间。",
+    "chooseRoom": "选择教室…",
+    "floorList": "楼层",
+    "floor": "{name} 层",
+    "floorShort": "{name}",
+    "floorHasRooms_one": "本层有 {count} 个学习空间",
+    "floorHasRooms_other": "本层有 {count} 个学习空间",
+    "ground": "地面层",
+    "belowGround": "地下层",
+    "roomSelect": "教室",
+    "heightNote": "高度按楼层数估算",
+    "height": "高 {height} 米",
+    "heightFrom": {
+      "osm-height": "高度来自 OpenStreetMap 的 height 标签",
+      "osm-levels": "高度按 OpenStreetMap 的 {levels} 层估算，每层 {storey} 米",
+      "estimated": "估算高度：OpenStreetMap 未提供高度或层数，采用周边建筑默认高度 {height} 米"
+    },
+    "photoOpen": "查看完整照片",
+    "fromOsm": "轮廓、名称与编号来自 OpenStreetMap",
+    "fromOsmName": "轮廓与名称来自 OpenStreetMap",
+    "fromOsmCampusMap": "轮廓来自 OpenStreetMap，名称为校园平面图中的区块编号",
+    "landmark": "基于 LiDAR 实测尺寸精细建模",
+    "landmarkPart": "{part} 基于 LiDAR 实测精细建模；建筑其余部分按楼层数估算高度",
+    "landmarkEstimated": "基于 LiDAR 实测精细建模；估算部分：{estimated}",
+    "landmarkBy": "根据 {by} 的实测尺寸精细建模",
+    "landmarkByEstimated": "根据 {by} 的实测尺寸精细建模；估算部分：{estimated}",
+    "measured": "高度与屋顶由 LiDAR 实测；墙体与窗户按规则生成",
+    "floorOutlineFootprint": "校园平面图缺少该楼层可用轮廓，因此沿用建筑占地轮廓。",
+    "noPlan": {
+      "residential": "此为住宿楼层，不绘制室内房间。",
+      "childcare": "此为托幼中心，不绘制室内房间。",
+      "unmapped": "校园平面图未包含该楼层房间数据，暂无可绘制内容。"
+    },
+    "partialPlan": "校园平面图仅绘制了该楼层的部分空间，其余区域未测绘。",
+    "floorMark": {
+      "partial": "部分测绘",
+      "blank": "未绘制"
+    },
+    "offMap": "该建筑位于 3D 地图范围之外。",
+    "legend": "楼层颜色图例",
+    "legendSpaces": "本层其他空间（按校园平面图类型划分）："
+  },
+  "room": {
+    "area": "约 {area} 平方米",
+    "floor": "{name} 层",
+    "precision": {
+      "room": "位置与轮廓来自官方校园平面图 · 轮廓经简化",
+      "indexed": "位置来自官方校园平面图 · 以图钉标注",
+      "indexedOutline": "位置与轮廓来自官方校园平面图 · 轮廓经简化 · 以图钉标注",
+      "floor": "楼层由教室编号推断 · 层内具体位置未知",
+      "building": "仅确认所在建筑",
+      "blank": "该编号指向住宿或托幼楼层：本站不在此类楼层标注未公开房间，仅显示所在建筑。"
+    },
+    "classesNow": "当前排课",
+    "classesAt": "{time} 的排课",
+    "classesToday": "当天后续课程",
+    "noneNow": "此时段该教室无排课。",
+    "noneToday": "当天该教室无更多排课。",
+    "scheduledNotOccupied": "仅反映公开课表安排，不代表室内实际人数情况。",
+    "noTimetable": "未显示上课时间。",
+    "noTimetableWhy": "学校课表需登录后才能查看，因此本站无法显示教室实时排课信息。详情请参阅“关于”。",
+    "until": "至 {time}",
+    "kind": {
+      "lectureTheatre": "阶梯教室",
+      "teaching": "普通教室",
+      "computerLab": "计算机房",
+      "lab": "实验室",
+      "studio": "工作室",
+      "study": "自习空间",
+      "library": "图书馆",
+      "studentHub": "学生活动中心",
+      "other": "房间"
+    },
+    "furnitureNote": "3D 视图中的家具仅作示意，不代表实际座位排布。"
+  },
+  "space": {
+    "kind": {
+      "office": "办公区",
+      "lab": "其他实验室",
+      "learning": "未列明学习空间",
+      "amenity": "服务与配套设施",
+      "toilet": "洗手间或淋浴间",
+      "stairs": "楼梯或电梯",
+      "other": "其他区域"
+    },
+    "sourceType": "校园平面图类型：{type}",
+    "icon": {
+      "stairs": "楼梯",
+      "lift": "电梯",
+      "toilet": "洗手间",
+      "accessible": "无障碍洗手间",
+      "shower": "淋浴间"
+    }
+  },
+  "time": {
+    "now": "现在",
+    "preview": "预览",
+    "modeLabel": "显示时间",
+    "nowHelp": "跟随奥克兰当前时间。",
+    "previewHelp": "选择任意日期与时间。",
+    "date": "日期",
+    "weekday": "星期",
+    "timeOfDay": "时刻",
+    "auckland": "奥克兰时间",
+    "today": "今天",
+    "week": "第 {week} 教学周",
+    "chipWeek": "第{week}周",
+    "phase": {
+      "teaching": "{term} · 第 {week} 教学周",
+      "break": "{term} · {name}",
+      "studyBreak": "{term} · 复习周",
+      "exams": "{term} · 考试周",
+      "betweenTerms": "学期假期"
+    },
+    "holiday": "{name}：无课程",
+    "weekend": "周末",
+    "notTeaching": "此时段无常规排课",
+    "notTeachingWhy": {
+      "break": "当前为{name}。课程将于 {date} 恢复。",
+      "studyBreak": "{term}的授课已结束。",
+      "exams": "当前为{term}考试期间。",
+      "betweenTerms": "当前处于两学期之间。",
+      "holiday": "{name}为公共假期。",
+      "weekend": "周末通常很少安排课程。",
+      "resume": "公开校历中的下一个教学日为 {date}。"
+    },
+    "jumpToTeaching": "预览教学日",
+    "light": "光照",
+    "lightAuto": "自动",
+    "lightDay": "白天",
+    "lightNight": "夜晚",
+    "lightNote": "“自动”随所选时间变化，日光角度为近似模拟。",
+    "days": {
+      "mon": "周一",
+      "tue": "周二",
+      "wed": "周三",
+      "thu": "周四",
+      "fri": "周五",
+      "sat": "周六",
+      "sun": "周日"
+    },
+    "daysLong": {
+      "mon": "星期一",
+      "tue": "星期二",
+      "wed": "星期三",
+      "thu": "星期四",
+      "fri": "星期五",
+      "sat": "星期六",
+      "sun": "星期日"
+    },
+    "timetableMissing": "未加载课表数据，调整时间仅改变校历状态与光照效果。",
+    "calendarEnds": "公开校历未覆盖此日期。",
+    "noCalendar": "未显示学期日期"
+  },
+  "session": {
+    "component": {
+      "LEC": "大课",
+      "TUT": "辅导课",
+      "LAB": "实验课",
+      "SEM": "研讨课",
+      "WRK": "工作坊",
+      "STU": "设计课",
+      "CLN": "临床课",
+      "FLD": "实地考察",
+      "TST": "测验",
+      "EXM": "考试"
+    },
+    "range": "{start}–{end}",
+    "dates": "{start} 至 {end}",
+    "sourceText": "课表原位置：{text}"
+  },
+  "about": {
+    "title": "关于本站",
+    "unofficialTitle": "非官方学生项目",
+    "unofficial": "本校园世界模型由学生自发制作，旨在服务同学。本项目与奥克兰大学无任何隶属、背书或维护关系，亦不使用任何校方徽标或官方品牌配色。重要日程与官方信息请以学校官方校园地图和 Student Services Online 课表为准。",
+    "whatTitle": "主要功能",
+    "what": "它可以回答两个问题：某间教室在哪栋楼哪一层，以及现在这间教室是否正在上课。你可以在搜索栏输入教室编号、建筑或课程代码，也可以点击建筑查看楼层与教室。",
+    "whatNoTimetable": "它可以帮助你查找教室所在的建筑和楼层。输入教室编号或建筑名称进行搜索，或点击建筑浏览楼层和房间。系统同时支持课表展示，但目前公开课表数据暂不可用，详见下方已知限制。",
+    "whatBuildings": "它在真实地形上以 3D 方式展示校园建筑的名称、编号与高度。可通过搜索或点击建筑了解相关信息。楼层、房间与课表暂未展示，详见下方已知限制。",
+    "whatBuildingsNames": "它在真实地形上以 3D 方式展示校园建筑的名称与高度。可通过搜索或点击建筑了解相关信息。楼层、房间与课表暂未展示，详见下方已知限制。",
+    "howTitle": "操作说明",
+    "how": "左键拖动旋转视角，滚轮或双指缩放，右键拖动、Shift+拖动或双指拖动平移。点击建筑可打开楼层与教室。浏览器地址栏始终保存当前视角链接，便于分享。",
+    "howBuildings": "左键拖动旋转视角，滚轮或双指缩放，右键拖动、Shift+拖动或双指拖动平移。点击建筑可查看名称、编号与高度。",
+    "howBuildingsNames": "左键拖动旋转视角，滚轮或双指缩放，右键拖动、Shift+拖动或双指拖动平移。点击建筑可查看名称与高度。",
+    "sourcesTitle": "数据来源",
+    "sourceProvides": "用途",
+    "sourceSnapshot": "快照",
+    "sourceLicence": "许可协议",
+    "coverageTitle": "数据覆盖情况",
+    "coverage": {
+      "buildings": "建筑总数",
+      "buildingsOnMap": "其中显示在 3D 地图上的数量",
+      "rooms": "带轮廓的学习空间",
+      "indexedRooms": "其他可定位房间",
+      "planShapes": "按类型绘制但无名称的其他空间",
+      "subjects": "学科代码",
+      "courses": "有排课记录的课程",
+      "sessions": "排课节次",
+      "sessionsRoom": "精确到教室",
+      "sessionsFloor": "精确到楼层",
+      "sessionsBuilding": "仅定位到建筑",
+      "sessionsExcluded": "未能使用的记录（已带原因保留在数据中）",
+      "buildingsExcluded": "标签规则过滤的建筑（已带原因保留）",
+      "buildingsExcludedByMap": "标签规则或校园平面图过滤的建筑（已带原因保留）"
+    },
+    "limitsTitle": "已知限制",
+    "limits": {
+      "timetable": "暂未展示课程时间。学校公开免登录查课接口已下线，官方 API 需要认证凭证，因此在未取得公开来源前不提供排课展示，也不会编造任何课表。",
+      "timetableLoaded": "课程时间来自 {date} 的公开课表快照。学期内教室和时间可能变动，请以个人官方课表为准。",
+      "scheduled": "排课时间不代表教室实际使用情况，课程可能取消、调换或转为线上。",
+      "heights": "建筑轮廓源自官方校园平面图按层叠加，平台、高楼、退台与内院均贴近现实；但未测绘建筑高度按每层 {height} 米估算，地下楼层同样按每层 {height} 米间隔绘制，窗户与屋顶线条由规则生成。地形来自 LINZ 2012 年 8 米高程模型。精细建模建筑和 LiDAR 实测建筑除外。",
+      "rooms": "房间轮廓经官方校园平面图简化。教学和学习空间可点击选择；办公、卫生间、楼梯、电梯等仅以色彩区分并提示原始类型。宿舍住宿楼层和托幼中心保持空白，不绘制房间。室内家具仅为示意。",
+      "campuses": "覆盖官方校园地图中的所有校区。非核心主校区位于独立区域切片中，跳转时切换。海岸线暂未绘制海水材质。",
+      "context": "周边城市建筑、道路与树木来自 OpenStreetMap。街景漫游视角中的立面材质、道路铺装与行道树均按规则程序化生成，仅作空间参考，不代表真实门窗或交通标志。",
+      "walker": "校园漫游角色为虚拟小人，不代表任何真实个人，移动记录默认留在本地浏览器。内置滑板车、无人机以及 Study Quest 均为虚构趣味玩法，所有任务与敌人均为虚构。",
+      "calendar": "学期日期手工整理自 2026 年校历，2027 年数据尚未完全公布。",
+      "subjects": "学科代码列表来自 2026 年校历。",
+      "daylight": "太阳位置根据 NOAA 太阳位置公式计算；夜晚或低于地平线 10° 时按最低 10° 保留阴影。实时模式下天气接入 Open-Meteo。"
+    },
+    "privacyTitle": "隐私说明",
+    "privacy": "本站无账号系统且不设置 Cookie，刻意剔除教职员工姓名。仅统计部署于 campusworldmodel.com 的匿名访问次数。天气接口仅向 Open-Meteo 请求当地天气，不上传个人信息。本地角色外观与社交设定均保存在浏览器的本地存储中。",
+    "osm": "地图背景 © OpenStreetMap 贡献者，遵循 Open Database License (ODbL)。",
+    "osmLink": "OpenStreetMap 版权与许可",
+    "landmarksTitle": "精细建模建筑",
+    "landmarks": "以下建筑由代码精细绘制：{buildings}。尺寸参考自 2024 年奥克兰 Part 1 LiDAR 点云（CC BY 4.0），并对照实景照片校准细节。未拍摄部分或施工区域采用规则补全或保留估算体块。",
+    "measured": "由 LiDAR 实测高度与屋顶并按规则生成立面：{buildings}。",
+    "landmarksOtherSource": "{buildings} 的部分尺寸来自 {credit}；具体见对应建筑卡片。",
+    "landmarksLink": "建模源码",
+    "landmarksLidar": "LiDAR 点云数据",
+    "landmarksCredit": "LINZ 高程数据署名",
+    "inspirationTitle": "灵感来源",
+    "inspiration": "本项目受到独立学生项目“清华世界模型（Tsinghua World Model）”的启发。代码、模型与数据均独立编写完成。",
+    "codeTitle": "源码与勘误",
+    "code": "项目以 MIT 协议开源。如发现教室位置有误，欢迎提交 Issue。",
+    "repo": "GitHub 源代码",
+    "built": "数据构建于 {date}"
+  },
+  "attribution": {
+    "short": "© OpenStreetMap · 校园平面图：奥克兰大学 · 地形与 LiDAR：LINZ CC BY",
+    "open": "数据来源与许可"
+  },
+  "weather": {
+    "label": "奥克兰天气",
+    "source": "天气数据：Open-Meteo",
+    "clear": "晴朗",
+    "partlyCloudy": "少云",
+    "cloudy": "多云",
+    "fog": "有雾",
+    "drizzle": "毛毛雨",
+    "rain": "有雨",
+    "showers": "阵雨",
+    "thunder": "雷阵雨",
+    "snow": "降雪"
+  },
+  "status": {
+    "classes_one": "当前时段有 {count} 节排课",
+    "classes_other": "当前时段有 {count} 节排课",
+    "buildings_one": "分布于 {count} 栋建筑",
+    "buildings_other": "分布于 {count} 栋建筑",
+    "noneNow": "当前时段暂无排课。",
+    "noTimetable": "未显示上课时间：课表暂未公开。",
+    "why": "为什么？",
+    "hintCampus": "点击建筑查看楼层与教室。",
+    "hintBuildings": "点击建筑查看名称、编号与高度。",
+    "hintBuildingsNames": "点击建筑查看名称与高度。",
+    "absent": {
+      "needs-permission": "尚待授权才可显示：{layers}。",
+      "not-published": "暂无可供使用的公开数据来源：{layers}。"
+    },
+    "layer": {
+      "indoor": "楼层与房间",
+      "timetable": "上课时间",
+      "calendar": "学期日期",
+      "subjects": "课程列表"
+    },
+    "show": "{campus}：学期与其他校区",
+    "showBuildings": "{campus}：当前展示内容",
+    "hide": "隐藏校区面板"
+  },
+  "travel": {
+    "worlds": {
+      "tsinghua": {
+        "name": "清华世界模型"
+      }
+    }
+  },
+  "walker": {
+    "heading": "校园漫游",
+    "close": "地图",
+    "closeHint": "返回 3D 校园地图",
+    "view": {
+      "label": "视角",
+      "map": "地图",
+      "follow": "跟随",
+      "eyes": "第一人称"
+    },
+    "ride": {
+      "label": "出行方式",
+      "walk": "步行",
+      "scooter": "滑板车",
+      "fly": "飞行",
+      "walkHint": "步行模式",
+      "scooterHint": "骑行电动滑板车，最高 25 km/h",
+      "flyHint": "操控无人机掠过屋顶",
+      "walkName": "步行",
+      "scooterName": "电动滑板车",
+      "flyName": "无人机"
+    },
+    "hint": {
+      "walk": "W A S D 移动 · Shift 加速 · 拖动环顾四周 · 点击地点自动前往",
+      "scooter": "W 前进 · Shift 全速 · S 刹车 · A D 转向 · 点击地点骑行前往",
+      "fly": "W A S D 飞行 · Space/E 爬升 · Q/C 下降 · Shift 加速 · 点击地点飞往"
+    },
+    "gauge": "速度与视角",
+    "kmh": "km/h",
+    "altitude": "高度 {metres} 米",
+    "climb": "上升",
+    "descend": "下降",
+    "stick": "移动与转向",
+    "hud": {
+      "hide": "隐藏界面面板",
+      "show": "显示界面面板"
+    },
+    "goTo": "前往",
+    "goToPlaceholder": "建筑、教室或名称",
+    "go": "出发",
+    "walking": "步行中…",
+    "riding": "骑行中…",
+    "flying": "飞行中…",
+    "standing": "静止",
+    "near": "位于 {place} 附近",
+    "over": "飞越 {place} 上空",
+    "arrived": "已到达：{place}",
+    "stopped": "在到达前已停下",
+    "more": "前往地点、自由漫步与操作说明",
+    "keys": "W A S D 或方向键移动，Shift 冲刺，Space 跳跃，F 上下车或穿脱飞行装甲，T 打开校园手机，V 切换跟随与第一人称视角，H 隐藏面板，Esc 暂停。拖动环顾，点击建筑或地面即可前往。",
+    "keysTouch": "左手摇杆控制移动，右手拖动调整视角。使用动作按钮进行互动、跳跃或驾驶载具。点击建筑或地面即可前往。",
+    "note": "所有角色、载具、任务和敌人均为虚构，不代表任何真实个人、课程或教室，操作数据仅留在本地浏览器。由于未测绘门禁，步行将在建筑外墙附近停下。",
+    "inside": "位于 {place} {floor} 楼",
+    "moves": "进出建筑",
+    "enter": "进入 {place}",
+    "exit": "走出建筑",
+    "up": "上楼",
+    "down": "下楼",
+    "wander": "自由漫步",
+    "wanderStop": "停止漫步",
+    "walkToDoor": "走到门口",
+    "viewFloors": "进入楼内楼层",
+    "teleportHere": "瞬移直达",
+    "buildingChoice": "建筑操作"
+  },
+  "game": {
+    "title": "Study Quest",
+    "tag": "非官方",
+    "start": "游玩",
+    "stop": "返回地图",
+    "startHint": "在校园地图上游玩 Study Quest：步行探索、驾驶载具或启动飞行装甲。所有任务与敌人均为虚构",
+    "stopHint": "返回 3D 校园地图",
+    "notReady": "地图仍在加载中，请稍候再试。",
+    "eyebrow": "校园漫游内置小游戏",
+    "premise": "积攒学识，击败 DDL，攻克期末考试。",
+    "pressToBegin": "按任意键开始",
+    "jump": "跳跃",
+    "tapToBegin": "点击开始",
+    "madeUp": "一切内容均为虚构，不对应真实课程、人物或截止时间，所有数据留在本地浏览器。",
+    "openGround": "空地",
+    "metres": "{metres} 米",
+    "radar": {
+      "label": "校园小地图雷达"
+    },
+    "hud": {
+      "pause": "暂停",
+      "currency": "NZ$",
+      "kmh": "KM/H",
+      "objective": "当前目标",
+      "wantedLevel": "通缉等级 {level}",
+      "cuffs": "手铐",
+      "body": "体魄",
+      "gear": "{gear} 档",
+      "gearN": "空档 N",
+      "gearR": "倒档 R",
+      "gearE": "电驱",
+      "suitUp": "着装 · Mark-IV 飞行外骨骼",
+      "radio": "电台",
+      "radioOff": "电台关闭",
+      "radioKey": "R",
+      "sliceKey": "G",
+      "slices": "{count}",
+      "slicesTitle": "披萨切片：{count}",
+      "sliceBuff": "+{seconds}秒",
+      "health": "生命",
+      "armour": "能量",
+      "stamina": "体力"
+    },
+    "weapon": {
+      "fists": "徒手",
+      "textbook": "厚教材"
+    },
+    "phone": {
+      "open": "校园手机",
+      "close": "关闭手机",
+      "key": "T",
+      "title": "校园手机",
+      "subIdle": "暂无新消息，继续探索吧。",
+      "subActive": "进行中任务：{title}",
+      "story": "主线任务",
+      "hustles": "校园支线",
+      "services": "校园服务",
+      "stats": "状态统计",
+      "orderPizza": "呼叫 Slice Co. 外卖",
+      "orderPizzaPrice": "NZ$12",
+      "orderPizzaDetail": "热披萨配送 · 恢复状态并提速",
+      "callScooter": "呼叫滑板车",
+      "callScooterPrice": "免费",
+      "callScooterDetail": "在附近投放一辆共享电动滑板车",
+      "callMecha": "召唤飞行装甲",
+      "callMechaPrice": "免费",
+      "callMechaDetail": "部署 Mark-IV 飞行外骨骼 · Space/E 起飞 · Q/C 降落",
+      "setGps": "设为导航",
+      "startJob": "接取",
+      "abortJob": "放弃任务",
+      "abortDetail": "结束当前进行的任务",
+      "statusAvailable": "可接",
+      "statusActive": "进行中",
+      "statusDone": "已完成",
+      "statusLocked": "未解锁",
+      "reward": "NZ${cash}",
+      "bestTime": "{seconds}秒",
+      "statCash": "现金",
+      "statWanted": "警戒",
+      "statSlices": "披萨",
+      "noJobs": "暂无可用任务"
+    },
+    "card": {
+      "passed": "任务通过",
+      "failed": "任务失败",
+      "wasted": "体力耗尽",
+      "busted": "被巡查拦下",
+      "mission": "任务",
+      "rewardCash": "+NZ${cash}",
+      "continueHint": "点击或按回车键继续"
+    },
+    "touch": {
+      "punch": "攻击",
+      "dodge": "闪避",
+      "jump": "跳跃",
+      "textbook": "教材",
+      "interact": "交互",
+      "slice": "披萨",
+      "exit": "离开"
+    },
+    "jobs": {
+      "groupProject": {
+        "title": "小组作业",
+        "blurb": "前往草坪广场与 Maya 汇合并找回演示文稿"
+      },
+      "pizzaExpress": {
+        "title": "披萨速递",
+        "blurb": "帮 Sam 把热披萨送到校园各地"
+      },
+      "turfTable": {
+        "title": "社团招新摊位",
+        "blurb": "在学生摊位声援 Tane"
+      },
+      "lateSubmission": {
+        "title": "压哨提交",
+        "blurb": "赶在午夜前送达备份 U 盘"
+      },
+      "sidePizzaRun": {
+        "title": "极速披萨跑",
+        "blurb": "限时校园披萨配送挑战"
+      },
+      "sideCourtyardBrawl": {
+        "title": "广场切磋",
+        "blurb": "击退抢占功劳的摸鱼队友"
+      },
+      "sideCampusSprint": {
+        "title": "校园冲刺",
+        "blurb": "依次通过街道检查点"
+      }
+    },
+    "openWorld": {
+      "status": "校园动态",
+      "cred": "声望",
+      "credLabel": "校园声望",
+      "credSymbol": "$",
+      "heat": "巡查警戒",
+      "heatLevel": "巡查警戒等级 {heat} / 3",
+      "pizzas": "已食披萨",
+      "hotSlice": "热辣披萨增益 · {seconds}秒",
+      "hotSliceBonus": "+25% 洞察 · +40% 体力",
+      "spotPizza": "披萨摊车 · {place}",
+      "spotClub": "社团展台 · {place}",
+      "spotAction": "互动",
+      "spotTap": "点击开始",
+      "activityEyebrow": "校园活动",
+      "timer": "剩余时间",
+      "seconds": "{seconds}秒",
+      "missionPass": "活动达成",
+      "missionFail": "活动失败",
+      "missionStart": "活动开始",
+      "reward": "+{xp} 学识 · +{cred} 声望"
+    },
+    "activity": {
+      "pizzaBrawl": {
+        "title": "披萨争夺战",
+        "fight": "击败竞争对手",
+        "eat": "拾取掉落的披萨",
+        "checkpoints": "前往餐车"
+      },
+      "pizzaRun": {
+        "title": "校园披萨速跑",
+        "checkpoints": "经过街道检查点",
+        "eat": "享用配送披萨",
+        "fight": "清理前方障碍"
+      },
+      "clubDuel": {
+        "title": "社团草坪切磋",
+        "fight": "击败熬夜冠军",
+        "eat": "领取胜利披萨",
+        "checkpoints": "前往展台集合"
+      },
+      "cramRally": {
+        "title": "考前冲刺接力",
+        "checkpoints": "到达所有校园检查点",
+        "eat": "吃片披萨回血",
+        "fight": "突破沿途阻碍"
+      }
+    },
+    "compass": {
+      "n": "北",
+      "ne": "东北",
+      "e": "东",
+      "se": "东南",
+      "s": "南",
+      "sw": "西南",
+      "w": "西",
+      "nw": "西北"
+    },
+    "quests": "任务列表",
+    "mainQuest": "主线任务",
+    "sideQuests": "支线任务",
+    "vitals": "专注、体力与学阶",
+    "skills": "技能",
+    "hits": "连击",
+    "slowed": "减速",
+    "rankUp": "学阶提升",
+    "rankUpSub": "专注力与体力已恢复",
+    "unlocked": "解锁新技能：{skill}",
+    "locked": "需达到 {rank} 解锁",
+    "questDone": "任务完成",
+    "foeEyebrow": "麻烦",
+    "bossEyebrow": "最终挑战",
+    "banner": {
+      "wave": "前方出现麻烦"
+    },
+    "feed": {
+      "beaten": "已击败",
+      "coffee": "咖啡：专注与体力已恢复",
+      "pizza": "热披萨：专注、体力与战力提升",
+      "dropPizza": "掉落了披萨",
+      "checkpoint": "检查点"
+    },
+    "quest": {
+      "orientation": {
+        "title": "新生报到",
+        "goal": "收集 {need} 本书"
+      },
+      "ddl1": {
+        "title": "DDL 来袭",
+        "goal": "在倒计时结束前击败 DDL"
+      },
+      "studyGroup": {
+        "title": "学习小组",
+        "goal": "清除 {place} 附近的干扰"
+      },
+      "revision": {
+        "title": "考前复习",
+        "goal": "在 {place} 找到 {need} 份笔记"
+      },
+      "ddl2": {
+        "title": "DDL 卷土重来",
+        "goal": "在 {place} 击败 DDL 与它的随从"
+      },
+      "finalExam": {
+        "title": "期末大考",
+        "goal": "在 {place} 迎战期末考"
+      },
+      "sideNotes": {
+        "title": "遗失的笔记",
+        "goal": "在 {place} 寻回 {need} 份笔记"
+      },
+      "sideClear": {
+        "title": "安静角落",
+        "goal": "清除 {place} 周围的干扰"
+      }
+    },
+    "rank": {
+      "fresher": "大一新生",
+      "sophomore": "大二学子",
+      "junior": "大三学长",
+      "senior": "大四准毕业生",
+      "honours": "荣誉学士",
+      "masters": "硕士研究生",
+      "doctoral": "博士研究生",
+      "scholar": "博雅学者"
+    },
+    "stat": {
+      "focus": "专注",
+      "insight": "洞察",
+      "stamina": "体力",
+      "knowledge": "学识",
+      "crit": "暴击"
+    },
+    "skill": {
+      "strike": {
+        "name": "荧光笔连击",
+        "short": "连击",
+        "desc": "连续三段攻击，第三击带击退效果"
+      },
+      "dodge": {
+        "name": "侧步闪避",
+        "short": "闪避",
+        "desc": "翻滚躲避攻击，翻滚期间免受伤害"
+      },
+      "flashcard": {
+        "name": "闪卡投掷",
+        "short": "闪卡",
+        "desc": "远程投掷复习闪卡攻击麻烦"
+      },
+      "sprint": {
+        "name": "考前冲刺",
+        "short": "冲刺",
+        "desc": "长距离突进并撞击沿途干扰"
+      },
+      "eureka": {
+        "name": "灵光乍现！",
+        "short": "灵光",
+        "desc": "命中积攒充能后，释放环绕四周的洞察爆发"
+      }
+    },
+    "foe": {
+      "ddl": {
+        "name": "DDL",
+        "title": "上紧发条的截止日期",
+        "taunt": "滴答、滴答，你的周末归我了。"
+      },
+      "procrastination": {
+        "name": "拖延症",
+        "title": "明日复明日的懒散幽灵",
+        "taunt": "着什么急？明天再写也不迟…"
+      },
+      "distraction": {
+        "name": "分心提示",
+        "title": "铺天盖地的消息弹窗",
+        "taunt": "你有 99+ 条未读消息。"
+      },
+      "plagiarism": {
+        "name": "抄袭幽影",
+        "title": "复制粘贴的幻象",
+        "taunt": "能复制的话，何必自己思考？"
+      },
+      "anxiety": {
+        "name": "考前焦虑",
+        "title": "患得患失的影子",
+        "taunt": "万一考试全忘了怎么办？"
+      },
+      "freeRider": {
+        "name": "摸鱼队友",
+        "title": "小组作业幽灵",
+        "taunt": "PPT 上把我的名字也加上就行啦？"
+      },
+      "debateRival": {
+        "name": "辩论对手",
+        "title": "广场大喇叭",
+        "taunt": "提出动议：那块披萨归我。"
+      },
+      "allNighter": {
+        "name": "通宵卷王",
+        "title": "三倍浓缩咖啡冲刺手",
+        "taunt": "睡觉是选修，赢才是必修。"
+      },
+      "security": {
+        "name": "校园巡查",
+        "title": "夜间值守员",
+        "taunt": "同学，先停一下。"
+      },
+      "exam": {
+        "name": "期末考官",
+        "title": "最后时刻的监考官",
+        "taunt": "我说停笔…才可以停。"
+      }
+    },
+    "phase": {
+      "1": {
+        "title": "第一阶段",
+        "name": "选择题"
+      },
+      "2": {
+        "title": "第二阶段",
+        "name": "论述题"
+      },
+      "3": {
+        "title": "第三阶段",
+        "name": "加时赛"
+      }
+    },
+    "legend": {
+      "move": "W A S D 移动 · 按住 Shift 奔跑",
+      "strike": "J 或左键 攻击",
+      "dodge": "轻按 Shift 闪避",
+      "jump": "Space 跳跃（空中攻击落地砸击）",
+      "card": "K 或右键 投掷闪卡",
+      "eureka": "R 释放灵光爆发",
+      "lock": "Tab 锁定目标",
+      "interact": "G 吃披萨 / 互动",
+      "drive": "F 上下车",
+      "phone": "T 校园手机",
+      "radio": "R 校园电台",
+      "horn": "B 鸣笛",
+      "pause": "P 或 Esc 暂停",
+      "record": "C 学习记录",
+      "pad": "手柄：A 跳 · B 闪避/长按跑 · X 攻击 · Y 闪卡 · RT 灵光 · RB 锁定"
+    },
+    "menu": {
+      "title": "已暂停",
+      "pause": "暂停",
+      "resume": "继续",
+      "record": "学习记录",
+      "sound": "音效设置",
+      "volume": "音量",
+      "music": "背景音乐",
+      "effects": "音效",
+      "motion": "减弱动态效果",
+      "on": "开",
+      "off": "关",
+      "controls": "操作键位"
+    },
+    "sheet": {
+      "title": "学习记录",
+      "met": "遇到过的麻烦",
+      "none": "暂无"
+    },
+    "paused": {
+      "indoor": "已暂停：该小游戏仅在室外校园游玩",
+      "fly": "已暂停：降落无人机后继续游玩",
+      "map": "已暂停：请切换到漫游视角游玩"
+    },
+    "over": {
+      "eyebrow": "结算",
+      "victory": "课程通关",
+      "defeat": "精力耗尽",
+      "grade": "评级 {grade}",
+      "best": "本浏览器最佳记录：{grade}，{xp} 学识",
+      "newBest": "刷新本浏览器最佳记录",
+      "course": "课程",
+      "passed": "通过",
+      "notPassed": "未通过",
+      "factor": {
+        "time": "用时",
+        "deaths": "失败次数",
+        "combo": "最高连击",
+        "knowledge": "学识"
+      }
+    },
+    "again": "再玩一次",
+    "reward": "+{xp} 学识",
+    "prompt": {
+      "move": "移动",
+      "strike": "攻击",
+      "dodge": "闪避",
+      "jump": "跳跃",
+      "flashcard": "投掷",
+      "sprint": "冲刺",
+      "eureka": "灵光！"
+    },
+    "retry": {
+      "button": "重试",
+      "from": "从{quest}起点重新开始",
+      "boss": "从考场边缘重新迎战期末考"
+    }
+  },
+  "picker": {
+    "documentTitle": "校园世界模型：3D 校园世界集合（非官方学生项目）",
+    "description": "世界各地的 3D 校园世界集合：新西兰多所大学的非官方学生 3D 校园地图，以及其他人制作的独立校园项目。与任何大学均无官方关联。",
+    "heading": "校园世界模型",
+    "lead": "来自世界各地的 3D 校园世界：本站自建地图与创作者分享的校园项目。请选择一座校园。",
+    "notice": "非官方学生项目，与任何大学均无官方关联。其他创作者的作品归原作者所有。",
+    "listLabel": "校园世界列表",
+    "navLabel": "源码与关于",
+    "aboutSchools": "各校地图说明：展示内容、数据来源、许可协议、覆盖范围与局限",
+    "form": {
+      "floors": "建筑、楼层与教室",
+      "roomCodes": "建筑与教室编号",
+      "buildings": "仅建筑模型"
+    },
+    "snapshot": "校园快照：{date}",
+    "notFound": {
+      "documentTitle": "页面不存在 · 校园世界模型（非官方学生项目）",
+      "heading": "未找到该页面",
+      "lead": "该地址不在本站范围内，请选择一座校园。"
+    },
+    "imageAlt": "校园世界模型：3D 地图上的新西兰大学校园建筑",
+    "faqTitle": "常见问题",
+    "faq": {
+      "what": {
+        "q": "什么是校园世界模型？",
+        "a": "校园世界模型是一个汇聚全球 3D 校园世界的开源项目，包含新西兰八所公立大学的免费 3D 地图以及他人制作的独立校园项目索引。全部由学生制作，与各校均无官方关联。"
+      },
+      "shows": {
+        "q": "每张地图展示什么？",
+        "a": "每张地图都以 3D 形式呈现对应学校的校园建筑，部分地图还提供楼层平面与教学教室查询。"
+      },
+      "add": {
+        "q": "如何收录我制作的校园项目？",
+        "a": "只要项目展示了真实大学校园的 3D 场景、声明非官方属性且无需登录即可访问或公开源码，即可前往 GitHub 仓库提交 Issue 或 PR。"
+      },
+      "room": {
+        "q": "如何在奥克兰大学地图上查找教室？",
+        "a": "打开奥克兰大学地图，在搜索框输入如 303-G23 的教室编号即可定位所在楼层；也可以直接访问带参数的链接。"
+      },
+      "sources": {
+        "q": "数据来自哪里？",
+        "a": "全部来自无需登录即可公开访问的数据源，包括 OpenStreetMap 与新西兰土地信息局（LINZ）高程数据。各校“关于”页面列有详细来源与日期。"
+      },
+      "official": {
+        "q": "这是大学官方地图吗？",
+        "a": "不是。没有任何大学参与制作、认可或审核这些地图。官方信息请访问学校官网。"
+      },
+      "mistake": {
+        "q": "发现地图标注有误怎么办？",
+        "a": "请复制当前地址栏链接并在 GitHub 提交 Issue 说明位置。"
+      }
+    },
+    "schoolPage": {
+      "heading": "{school}：非官方 3D 地图",
+      "buildings": "地图收录建筑：{count} 栋。",
+      "campuses": "包含校区：{campuses}。",
+      "allSchools": "在校园世界模型上查看新西兰所有大学地图",
+      "buildingList": "按校区列出的全部建筑",
+      "imageAlt": "{site}：{school} 3D 地图",
+      "requirements": "需要浏览器支持 JavaScript 与 WebGL。"
+    },
+    "buildings": {
+      "crumbsLabel": "页面导航路径",
+      "crumb": "建筑列表",
+      "documentTitle": "建筑目录 · {site}（非官方学生项目）",
+      "heading": "建筑目录",
+      "description": "按校区收录 {count} 栋建筑。{description}",
+      "lead": "{site} 收录的全部校园建筑，点击任意建筑可在 3D 地图中打开。",
+      "leadBuildings": "{site} 收录的全部校园建筑，均可直接在 3D 地图中打开。",
+      "open3d": "在 3D 地图中打开",
+      "pageTitle": "{name} · {site}（非官方学生项目）",
+      "pageDescription": "{name}（{campus}）楼层与学习空间：{floors}，{rooms}。{description}",
+      "floorsTitle": "楼层与学习空间",
+      "roomLink": "在 3D 地图中打开 {code}",
+      "sourceText": "原始数据源名称：{text}",
+      "about": "本地图的数据来源、许可与局限"
+    },
+    "llms": {
+      "mapsTitle": "地图",
+      "buildings": "建筑目录",
+      "linksTitle": "直接打开指定位置的链接示例",
+      "linkBuilding": "https://campusworldmodel.com/uoa/?building=303 可在奥克兰大学地图中打开 303 号楼。",
+      "linkFloor": "https://campusworldmodel.com/uoa/?building=303&floor=G 可打开 303 号楼地面层。",
+      "linkRoom": "https://campusworldmodel.com/uoa/?room=303-G23 可直接定位 303-G23 教室。",
+      "moreTitle": "更多",
+      "about": "关于：各地图的数据来源、许可、覆盖度与局限",
+      "repo": "GitHub 源代码（MIT 许可）"
+    },
+    "schools": {
+      "uoa": {
+        "name": "奥克兰大学",
+        "reo": "Waipapa Taumata Rau",
+        "city": "奥克兰"
+      },
+      "aut": {
+        "name": "奥克兰理工大学",
+        "reo": "Te Wānanga Aronui o Tāmaki Makau Rau",
+        "city": "奥克兰"
+      },
+      "vuw": {
+        "name": "惠灵顿维多利亚大学",
+        "reo": "Te Herenga Waka",
+        "city": "惠灵顿"
+      },
+      "otago": {
+        "name": "奥塔哥大学",
+        "reo": "Ōtākou Whakaihu Waka",
+        "city": "达尼丁与基督城"
+      },
+      "uc": {
+        "name": "坎特伯雷大学",
+        "reo": "Te Whare Wānanga o Waitaha",
+        "city": "基督城"
+      },
+      "massey": {
+        "name": "梅西大学",
+        "reo": "Te Kunenga ki Pūrehuroa",
+        "city": "北帕默斯顿、奥克兰与惠灵顿"
+      },
+      "waikato": {
+        "name": "怀卡托大学",
+        "city": "汉密尔顿"
+      },
+      "lincoln": {
+        "name": "林肯大学",
+        "city": "林肯"
+      }
+    },
+    "worlds": {
+      "ownMark": "本站自建地图",
+      "by": "作者：{name}",
+      "othersTitle": "其他创作者的校园世界",
+      "inspirationList": "在地球仪上展示世界各地校园世界的想法源自一组 AI 生成 3D 城市合集，代码、数据与视觉风格均为本站原创。",
+      "flags": {
+        "game": "含游戏玩法",
+        "multiplayer": "支持联机",
+        "classes": "含课表",
+        "wip": "建设中",
+        "heavy": "体量较大，建议高配显卡"
+      },
+      "page": {
+        "crumb": "校园世界",
+        "documentTitle": "{title}：{place} · 校园世界模型（非官方）",
+        "description": "{title}：{about} 收录于校园世界模型。",
+        "notOurs": "{title} 由独立创作者制作，本站仅提供收录与介绍，与 {school} 无任何官方关联。",
+        "play": "体验 {title}",
+        "source": "源代码",
+        "screenshotAlt": "{title} 的画面截图",
+        "screenshotCredit": "{url} 的截图，由本站于 {date} 截取。",
+        "noScreenshot": "暂无截图。{why}",
+        "factsTitle": "基本信息",
+        "school": "学校",
+        "campus": "校区",
+        "city": "城市",
+        "country": "国家",
+        "by": "作者",
+        "added": "收录日期",
+        "inspiredBy": "作者提及受 {name} 启发：",
+        "placeCredit": "坐标于 {date} 通过 OpenStreetMap Nominatim 定位。© OpenStreetMap contributors, ODbL。",
+        "imageAlt": "校园世界模型：世界各地的 3D 校园世界"
+      },
+      "globe": {
+        "label": "标注各地校园世界的 3D 地球仪",
+        "caption": "拖动旋转地球，滚轮或双指缩放，点击图钉查看对应校园。",
+        "tour": "开启校园巡游",
+        "stop": "停止巡游",
+        "group": "此处共有 {count} 个校园",
+        "inspired": "灵感源自 {from}"
+      },
+      "addNote": "制作了真实大学的 3D 校园世界？只要声明非官方并提供免登录访问链接或开源仓库，即可申请收录。",
+      "addLink": "在 GitHub 上推荐"
+    }
+  },
+  "venue": {
+    "url": "服务器地址",
+    "visitor": "访客",
+    "connect": "连接",
+    "connecting": "连接中…"
+  },
+  "social": {
+    "title": "校园社交广场",
+    "short": "社交",
+    "unread": "{count} 条未读消息",
+    "onlinePeople": "{count} 人在线",
+    "orgs": "{count} 个组织",
+    "open": "打开校园社交侧栏",
+    "close": "关闭社交侧栏",
+    "collapse": "收起",
+    "youBadge": "我",
+    "tab": {
+      "plaza": "广场",
+      "feed": "动态"
+    },
+    "role": {
+      "human": "访客",
+      "personalAgent": "个人 Agent",
+      "org": "组织"
+    },
+    "presence": {
+      "human-online": "真人在线",
+      "agent-online": "Agent 在线",
+      "offline-anchor": "离线锚点"
+    },
+    "hotspot": {
+      "quad": "中心草坪广场",
+      "library": "总图书馆",
+      "kateEdger": "学生学习中心",
+      "science": "科学中心",
+      "oggb": "商学院广场"
+    },
+    "actions": {
+      "goThere": "前往身边",
+      "message": "发消息",
+      "send": "发送",
+      "like": "赞",
+      "publish": "发布",
+      "customize": "外观工坊",
+      "connectAgent": "Agent 接入",
+      "cancelPlacement": "取消",
+      "backToList": "返回"
+    },
+    "placement": {
+      "banner": "点击空地摆放",
+      "valid": "可摆放 · 点击确认",
+      "homeZone": "宿舍/托幼保护区（{metres}m 内）",
+      "blocked": "有遮挡 · 请选空地"
+    },
+    "plaza": {
+      "noPeers": "暂无其他访客或 Agent 在线"
+    },
+    "feed": {
+      "placeholder": "发一条动态…",
+      "empty": "暂无动态",
+      "likes_one": "{count} 赞",
+      "likes_other": "{count} 赞"
+    },
+    "shops": {
+      "homepageLabel": "主页",
+      "openHomepage": "访问 ↗"
+    },
+    "inbox": {
+      "empty": "暂无消息",
+      "placeholder": "发消息…",
+      "offlineNote": "离线 · 留言将存入收件箱"
+    },
+    "vibeClub": {
+      "bio": "奥大 Vibe Coding 爱好者社团，分享展示各自的作品与开发经验。",
+      "post": "Vibe Coding Club 摊位已入驻中心草坪！欢迎大家来交流开发经验、分享各自的作品：https://github.com/pengqianhan/vibecoding-app-store",
+      "reply": "[Vibe Coding Club] 欢迎！这里是奥大 Vibe Coding 爱好者社团，大家在网站分享各自的作品与开发经验：{url}"
+    }
+  },
+  "studio": {
+    "title": "外观工坊",
+    "randomize": "随机搭配",
+    "resetView": "重置视角",
+    "dragHint": "拖动旋转全身",
+    "save": "保存外观",
+    "cancel": "取消",
+    "personTab": "个人形象",
+    "boothTab": "组织",
+    "pickOnMap": "在 3D 地图上选点",
+    "vrm": {
+      "title": "自定义 .vrm / .glb 形象",
+      "uploadBtn": "上传本地 .vrm / .glb",
+      "clearBtn": "清除",
+      "urlPlaceholder": "输入 https://... (*.vrm / *.glb 链接)",
+      "applyBtn": "应用",
+      "localReady": "已加载本地形象",
+      "remoteReady": "已启用远程形象",
+      "hint": "支持带骨骼的 .glb 与 VRoid .vrm (0.x / 1.0) 文件或 HTTPS 链接（上限 25 MB）。",
+      "localHint": "已保存在当前浏览器本地；填写 HTTPS 链接可让远程访客与 Agent 同步可见。",
+      "errTooLarge": "模型文件体积超过 25 MB 上限。",
+      "errInvalid": "文件不是有效的 glTF 2.0 VRM 或独立 .glb 模型。",
+      "errUrl": "请输入有效的 https://（或 localhost）模型链接。"
+    },
+    "groups": {
+      "presets": "快捷角色方案",
+      "presetsHint": "九位用代码画的圆脑袋原创学生",
+      "gear": "配饰",
+      "boothDesign": "摊位外观",
+      "profile": "资料名片"
+    },
+    "presets": {
+      "hanfuGirl": "汉服少女",
+      "hanfuGirlTag": "原创 · 古风齐胸襦裙",
+      "scholarBoy": "书生少年",
+      "scholarBoyTag": "原创 · 古风圆领袍",
+      "hoodieGirl": "卫衣少女",
+      "hoodieGirlTag": "原创 · 现代街头卫衣",
+      "varsityBoy": "棒球服少年",
+      "varsityBoyTag": "原创 · 现代棒球夹克",
+      "graduateGirl": "学士服少女",
+      "graduateGirlTag": "原创 · 毕业学位服",
+      "trackBoy": "运动少年",
+      "trackBoyTag": "原创 · 运动套装",
+      "overallsGirl": "背带裤少女",
+      "overallsGirlTag": "原创 · 牛仔背带裤",
+      "raincoatBoy": "雨衣少年",
+      "raincoatBoyTag": "原创 · 雨天出行",
+      "labCoatBoy": "实验服少年",
+      "labCoatBoyTag": "原创 · 实验室白大褂"
+    },
+    "fields": {
+      "hatId": "帽子",
+      "glassesId": "眼镜",
+      "headsetId": "头戴设备",
+      "beardId": "胡子",
+      "accent": "点缀配色",
+      "structureId": "摊位结构",
+      "awningId": "雨棚样式",
+      "emblemId": "招牌徽章",
+      "boothTheme": "摊位配色",
+      "nameLabel": "名称",
+      "namePlaceholder": "例如：Alex、创客社团",
+      "bioLabel": "简介",
+      "bioPlaceholder": "一句话介绍",
+      "homepageUrl": "主页链接",
+      "homepagePlaceholder": "https://github.com/...",
+      "hasClerk": "显示摊位店员"
+    },
+    "opt": {
+      "none": "无",
+      "vrm": "开源角色 / VRM",
+      "student": "经典男生",
+      "feminine": "活力女生",
+      "bot": "赛博机器人",
+      "chibi": "Q版萌系",
+      "voxel": "方块像素",
+      "sweep": "斜分短发",
+      "crop": "利落短发",
+      "bob": "齐耳短发",
+      "ponytail": "高马尾",
+      "longwave": "长卷发",
+      "buns": "双丸子头",
+      "curls": "蓬松卷发",
+      "crew": "圆领卫衣",
+      "jacket": "立领夹克",
+      "cardigan": "开衫毛衣",
+      "trousers": "长裤",
+      "skirt": "百褶裙",
+      "shorts": "休闲短裤",
+      "pack": "双肩包",
+      "cap": "棒球帽",
+      "beanie": "针织帽",
+      "sunhat": "遮阳帽",
+      "gradcap": "学士帽",
+      "beret": "贝雷帽",
+      "round": "圆框眼镜",
+      "square": "方框眼镜",
+      "sunglasses": "墨镜",
+      "visor": "科技护目镜",
+      "headphones": "头戴耳机",
+      "antenna": "信号天线",
+      "moustache": "八字胡",
+      "goatee": "山羊胡",
+      "fullbeard": "络腮胡",
+      "boba": "珍珠奶茶",
+      "coffee": "咖啡杯",
+      "laptop": "笔记本电脑",
+      "book": "书本",
+      "clipboard": "记事板",
+      "kiosk": "亭台小铺",
+      "cart": "移动餐车",
+      "tent": "活动帐篷",
+      "counter": "开放柜台",
+      "striped": "条纹棚",
+      "scalloped": "波浪棚",
+      "flat": "平顶棚",
+      "arch": "拱形棚",
+      "club": "社团",
+      "info": "咨询",
+      "megaphone": "活动"
+    }
+  },
+  "ride": {
+    "scooter": "滑板车",
+    "mecha": "机甲",
+    "dronePad": "无人机起降台",
+    "boardPrompt": "按 F 乘坐 · {vehicle}",
+    "exitPrompt": "下来 / 停靠{vehicle}",
+    "flyControlsHint": "按住 Space / E 升空 · Q / C 下降",
+    "car_sports": "轿跑",
+    "car_sedan": "轿车",
+    "car_suv": "越野 SUV",
+    "car_pickup": "皮卡",
+    "car_taxi": "出租车",
+    "car_bus": "校园巴士",
+    "mecha_0": "赤红钛金",
+    "mecha_1": "暗夜银灰",
+    "mecha_2": "深海钴蓝",
+    "mecha_3": "轨道纯白"
+  },
+  "agentConnect": {
+    "title": "接入 Agent",
+    "close": "关闭",
+    "naturalLabel": "一句话指令",
+    "mcpLabel": "MCP 接入",
+    "copy": "复制",
+    "copyMcpUrl": "复制 MCP 链接",
+    "copySkillUrl": "复制 Skill 链接",
+    "copied": "已复制！",
+    "targets": {
+      "personal": "个人 Agent",
+      "claude": "Claude Code",
+      "codex": "Codex",
+      "antigravity": "Antigravity",
+      "cursor": "Cursor / JSON"
+    },
+    "targetHint": {
+      "personal": "适用于 Muse、Dots、Grok Bot、Duet 等个人 Agent；也可复制 Skill 链接供任意 HTTP Agent 读取。",
+      "claude": "在终端运行以下命令即可为 Claude Code 添加实时校园 MCP。",
+      "codex": "在终端运行以下命令（或写入 ~/.codex/config.toml）即可接入 Codex。",
+      "antigravity": "粘贴到 ~/.gemini/config/mcp_config.json（或项目 .agents/mcp_config.json）。",
+      "cursor": "粘贴到 .cursor/mcp.json 或支持标准 mcpServers url 的客户端。"
+    }
+  }
+}

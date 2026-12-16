@@ -1,12 +1,14 @@
-// The bar across the top: site name (click to return to the campus), the language menu once there are two, the
-// source code, Search, and the time chip. About is at the site's root since 2026-11-10 (the maintainer); the
-// attribution links there.
-import { formatDate, lang, languages, pick, setLang, t } from "../app/i18n.ts";
-import { REPO } from "../app/links.ts";
-import { data, goHome, panel, selBuilding, shown, status, timeMode, type PanelId } from "../app/state.ts";
-import { formatMinutes } from "../shared/time.ts";
+// The bar across the top: site name (click to return to the campus) with the campus beside it, 3D Map / Street Walk toggle,
+// Search, social toggle, and Settings. About is at the site's root since 2026-11-10 (the maintainer);
+// the attribution links there.
+import { pick, t, tn } from "../app/i18n.ts";
+import { sidebarOpen, unreadTotal } from "../app/social.ts";
+import { data, goHome, panel, selBuilding, status, timeMode, type PanelId } from "../app/state.ts";
+import { stopWalking, walkerOn } from "../app/walker.ts";
+import { CampusToggle } from "./CampusStatus.tsx";
 import { Icon, IconButton, noCalendar } from "./common.tsx";
-import { weather } from "./weather.ts";
+import { settingsOpen } from "./SettingsPopover.tsx";
+import { enterStreetWalk, UnreadBadge, useCompactSocialBar } from "./SocialSidebar.tsx";
 
 export function toggle(id: PanelId): void {
   panel.value = panel.value === id ? "none" : id;
@@ -34,20 +36,38 @@ export function statusLine(): string {
   }
 }
 
+/**
+ * On a phone, where the top bar has no room for the 3D Map / Street Walk switch, Street Walk is a
+ * button of its own under the bar, in the accent colour, so it is the first thing to try.
+ */
+export function WalkFab() {
+  if (!data.value || walkerOn.value || selBuilding.value) return null;
+  return (
+    <button type="button" id="walk-fab" class="walk-fab" onClick={() => enterStreetWalk()}>
+      <Icon name="walkLine" size={16} />
+      <span>{t("nav.walkMode")}</span>
+    </button>
+  );
+}
+
 export function TopBar() {
-  const w = shown.value;
-  const s = status.value;
   const preview = timeMode.value === "preview";
-  const wx = weather.value;
+  const compactSocial = useCompactSocialBar();
+  const unread = unreadTotal.value;
+
   return (
     <header class="topbar">
-      <button type="button" class="brand" onClick={() => goHome()} title={t("nav.home")} aria-label={`${t("app.title")} — ${t("nav.home")}`}>
-        {/* A name longer than every one that fits a 390 px phone at 16 px (Otago World Model, 17
-            characters) is drawn smaller on phones (styles.css, .brand-name.long). DESIGN.md, section 6,
-            asks such a name for a shorter form there; this keeps it whole instead (a judgement in #114). */}
-        <span class={t("app.title").length > 17 ? "brand-name long" : "brand-name"}>{t("app.title")}</span>
-        <span class="brand-tag">{t("app.tagline")}</span>
-      </button>
+      {/* One capsule at the top left: the site name (back to the campus) and, beside it, the campus with its panel. */}
+      <div class="brand-group">
+        <button type="button" class="brand" onClick={() => goHome()} title={t("nav.home")} aria-label={`${t("app.title")} — ${t("nav.home")}`}>
+          {/* A name longer than every one that fits a 390 px phone at 16 px (Otago World Model, 17
+              characters) is drawn smaller on phones (styles.css, .brand-name.long). DESIGN.md, section 6,
+              asks such a name for a shorter form there; this keeps it whole instead (a judgement in #114). */}
+          <span class={t("app.title").length > 17 ? "brand-name long" : "brand-name"}>{t("app.title")}</span>
+          <span class="brand-tag">{t("app.tagline")}</span>
+        </button>
+        <CampusToggle />
+      </div>
       {selBuilding.value && (
         <button type="button" class="btn back" onClick={() => goHome()}>
           <Icon name="back" />
@@ -55,42 +75,76 @@ export function TopBar() {
         </button>
       )}
       <div class="topbar-spacer" />
-      {languages.length > 1 && (
-        <select class="btn lang" aria-label={t("nav.language")} title={t("nav.language")} value={lang.value} onChange={(e) => setLang((e.target as HTMLSelectElement).value)}>
-          {languages.map((l) => (
-            <option value={l.code}>{l.name}</option>
-          ))}
-        </select>
+      {data.value && (
+        <div class="view-switch" id="view-mode-toggle" role="group" aria-label={t("nav.switchViewHint")} title={t("nav.switchViewHint")}>
+          <button
+            type="button"
+            id="view-mode-map"
+            class={`view-switch-btn${!walkerOn.value ? " is-active" : ""}`}
+            aria-pressed={!walkerOn.value}
+            onClick={() => {
+              if (walkerOn.value) stopWalking();
+            }}
+          >
+            <Icon name="map" size={15} />
+            <span class="view-switch-label">{t("nav.mapMode")}</span>
+          </button>
+          <button
+            type="button"
+            id="view-mode-walk"
+            class={`view-switch-btn${walkerOn.value ? " is-active" : ""}`}
+            aria-pressed={walkerOn.value}
+            onClick={() => {
+              if (!walkerOn.value) enterStreetWalk();
+            }}
+          >
+            <Icon name="walkLine" size={15} />
+            <span class="view-switch-label">{t("nav.walkMode")}</span>
+          </button>
+        </div>
       )}
-      <a class="btn square" id="repo-link" href={REPO} target="_blank" rel="noopener noreferrer" aria-label={t("about.repo")} title={t("about.repo")}>
-        <Icon name="github" />
-      </a>
       <IconButton
         id="search-button"
         icon="search"
         label={t("nav.search")}
         text={t("nav.search")}
-        class="primary hide-text-xs"
+        class="topbar-search hide-text-xs"
         pressed={panel.value === "search"}
         onClick={() => toggle("search")}
       />
+      {!compactSocial && data.value && !selBuilding.value && (
+        <button
+          type="button"
+          id="social-toggle"
+          class={`btn topbar-social-btn${sidebarOpen.value ? " is-open" : ""}`}
+          aria-expanded={sidebarOpen.value}
+          aria-controls="social-sidebar"
+          aria-label={unread > 0 ? `${t(sidebarOpen.value ? "social.close" : "social.open")}, ${tn("social.unread", unread)}` : t(sidebarOpen.value ? "social.close" : "social.open")}
+          onClick={() => {
+            const next = !sidebarOpen.value;
+            if (next && panel.value === "time") panel.value = "none";
+            sidebarOpen.value = next;
+          }}
+        >
+          <Icon name="users" size={15} />
+          <span>{t("social.short")}</span>
+          <UnreadBadge count={unread} />
+        </button>
+      )}
       <button
         type="button"
-        class={`btn chip ${preview ? "preview" : ""}`}
-        aria-pressed={panel.value === "time"}
-        aria-label={`${t("nav.time")}: ${formatDate(w.date)} ${formatMinutes(w.minutes)} · ${statusLine()}`}
-        onClick={() => toggle("time")}
-        disabled={!data.value}
+        id="settings-button"
+        class={`btn square topbar-settings-btn${settingsOpen.value ? " is-open" : ""}${preview ? " is-preview" : ""}`}
+        aria-expanded={settingsOpen.value}
+        aria-controls="settings-menu"
+        aria-label={t("nav.settings")}
+        title={t("nav.settings")}
+        onClick={() => {
+          if (!settingsOpen.value && panel.value === "time") panel.value = "none";
+          settingsOpen.value = !settingsOpen.value;
+        }}
       >
-        <span class="chip-mode">{preview ? t("time.preview") : t("time.now")}</span>
-        <span class="chip-date">{formatDate(w.date)}</span>
-        <span class="chip-time">{formatMinutes(w.minutes)}</span>
-        {s?.phase === "teaching" && s.week && !s.holiday && <span class="chip-week">{t("time.chipWeek", { week: s.week })}</span>}
-        {!preview && wx && (
-          <span class="chip-weather" title={`${t("weather.label")}: ${t(`weather.${wx.kind}`)} · ${t("weather.source")}`}>
-            {Math.round(wx.temperature)}°
-          </span>
-        )}
+        <Icon name="settings" size={17} />
       </button>
     </header>
   );

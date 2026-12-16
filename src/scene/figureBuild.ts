@@ -5,7 +5,7 @@ import { AnimationMixer, Bone, BufferAttribute, BufferGeometry, CanvasTexture, C
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { HUMAN_PALETTES, type Appearance } from "../shared/appearance.ts";
+import { HUMAN_PALETTES, type Appearance, type HumanPalette } from "../shared/appearance.ts";
 
 const LOOK = { umbrella: "#2c6aa8", umbrellaFrame: "#3a3d42", umbrellaHandle: "#5a4030" };
 const UMBRELLA = { radius: 0.62, rise: 0.22, ribs: 8, sag: 0.05, shaft: 0.8 };
@@ -15,11 +15,7 @@ export interface BodyAsset {
   clips: AnimationClip[];
   parts: Map<string, BufferGeometry>;
 }
-/** Switch between the unified Tripo walker ("tripo") and the shared student wardrobe ("student", also used by NPCs). */
-export const WALKER_MODEL: "tripo" | "student" = "tripo";
-
 let body: Promise<BodyAsset> | undefined;
-let walkerBody: Promise<BodyAsset> | undefined;
 export function loadBody(): Promise<BodyAsset> {
   body ??= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/student.glb`).then(gltf => {
     const parts = new Map<string, BufferGeometry>();
@@ -40,48 +36,38 @@ export function loadBody(): Promise<BodyAsset> {
   return body;
 }
 
-export function loadWalkerBody(): Promise<BodyAsset> {
-  if (WALKER_MODEL === "student") return loadBody();
-  walkerBody ??= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/walker-tripo.glb`).then(gltf => {
-    const parts = new Map<string, BufferGeometry>();
-    let first: SkinnedMesh | undefined;
-    gltf.scene.traverse(node => {
-      if (node instanceof SkinnedMesh) {
-        if (!first) {
-          first = node;
-          parts.set("body", node.geometry);
-        } else {
-          node.removeFromParent();
-        }
-      }
-    });
-    if (!first) throw new Error("walker-tripo.glb has no SkinnedMesh");
-    const atlas = (first.material as MeshLambertMaterial).map!;
-    return { scene: gltf.scene, atlas, clips: gltf.animations, parts };
-  }).catch(error => { walkerBody = undefined; throw error; });
-  return walkerBody;
-}
-
 const outfits = new Map<string, BufferGeometry>();
 const materials = new Map<string, MeshLambertMaterial>();
 export interface RoleGear { cap?: boolean; hiVisVest?: boolean; clipboard?: boolean }
+function paletteIndex(n: number | undefined, fallback: number): number {
+  if (typeof n === "number" && Number.isInteger(n) && n >= 0 && n < HUMAN_PALETTES.length) return n;
+  return fallback;
+}
+
+/** The palette at `idx` when it is a whole index into HUMAN_PALETTES, else the one at `fallback`. */
+export function paletteAt(idx: number | undefined, fallback: number): HumanPalette {
+  return HUMAN_PALETTES[paletteIndex(idx, fallback)] ?? HUMAN_PALETTES[0]!;
+}
+
 export function applyAppearance(asset: BodyAsset, mesh: SkinnedMesh, look: Appearance, gear?: RoleGear) {
-  if (!asset.parts.has("face")) {
-    const unified = asset.parts.get("body");
-    if (unified) mesh.geometry = unified;
-    let material = materials.get("walker-tripo");
-    if (!material) {
-      material = new MeshLambertMaterial({ map: asset.atlas });
-      materials.set("walker-tripo", material);
-    }
-    mesh.material = material;
-    return;
+  const fem = look.bodyId === "feminine";
+  const has = (n: string): boolean => asset.parts.has(n);
+  const faceName = fem && has("faceFem") ? "faceFem" : "face";
+  const femTop = `${look.topId}Fem`;
+  const topName = fem && has(femTop) ? femTop : look.topId;
+  const hairName = has(look.hairId) ? look.hairId : "sweep";
+
+  const names = [faceName, "hands", hairName, topName, look.shoesId];
+  if (look.bottomId === "skirt" || look.bottomId === "shorts") {
+    names.push(has(look.bottomId) ? look.bottomId : "trousers");
+    if (has("bareLegs")) names.push("bareLegs");
+    else names.push("ankles");
+  } else {
+    names.push(fem && has("trousersFem") ? "trousersFem" : "trousers", "ankles");
   }
-  const names = ["face", "hands", "ankles",
-    look.hairId, look.topId, look.bottomId, look.shoesId];
-  if (look.hairId === "crop") names.push("scalp");
+  if (hairName === "crop") names.push("scalp");
   if (look.backId) names.push("pack", "strapL", "strapR");
-  if (look.topId === "jacket") names.push("jacketCollar");
+  if (look.topId === "jacket" && !fem) names.push("jacketCollar");
   if (gear?.cap) names.push("cap");
   if (gear?.hiVisVest) names.push("vest");
   if (gear?.clipboard) names.push("clipboard");
@@ -96,13 +82,21 @@ export function applyAppearance(asset: BodyAsset, mesh: SkinnedMesh, look: Appea
     geometry = mergeGeometries(pieces)!;
     outfits.set(key, geometry);
   }
-  const { skin, clothes } = look.palette;
-  const paletteKey = skin + "/" + clothes + (gear ? "/npc" : "/walker");
+  const skinIdx = paletteIndex(look.palette.skin, 0);
+  const clothesIdx = paletteIndex(look.palette.clothes, 0);
+  const hairIdx = paletteIndex(look.palette.hair, clothesIdx);
+  const bottomIdx = paletteIndex(look.palette.bottom, clothesIdx);
+  const accentIdx = paletteIndex(look.palette.accent, clothesIdx);
+  const paletteKey = `${skinIdx}/${clothesIdx}/${hairIdx}/${bottomIdx}/${accentIdx}/${gear ? "npc" : "walker"}`;
   let material = materials.get(paletteKey);
   if (!material) {
-    const pal = HUMAN_PALETTES[clothes]!;
-    const colors = [HUMAN_PALETTES[skin]!.skin, pal.hair, pal.top, pal.bottom, pal.shoes,
-      pal.pack, "#3a2c29", pal.sole, "#c6d148", "#dbd9c9"];
+    const skinPal = HUMAN_PALETTES[skinIdx]!;
+    const topPal = HUMAN_PALETTES[clothesIdx]!;
+    const hairPal = HUMAN_PALETTES[hairIdx]!;
+    const bottomPal = HUMAN_PALETTES[bottomIdx]!;
+    const accentPal = HUMAN_PALETTES[accentIdx]!;
+    const colors = [skinPal.skin, hairPal.hair, topPal.top, bottomPal.bottom, bottomPal.shoes,
+      accentPal.pack, "#3a2c29", bottomPal.sole, "#c6d148", "#dbd9c9"];
     const base = HUMAN_PALETTES[0]!;
     const defaults = [base.skin, base.hair, base.top, base.bottom, base.shoes,
       base.pack, colors[6]!, base.sole, colors[8]!, colors[9]!];
@@ -121,6 +115,7 @@ export function applyAppearance(asset: BodyAsset, mesh: SkinnedMesh, look: Appea
       shader.fragmentShader = "varying vec3 wardrobeTint;\n" + shader.fragmentShader.replace("#include <map_fragment>",
         "#include <map_fragment>\ndiffuseColor.rgb *= wardrobeTint;");
     };
+    material.customProgramCacheKey = () => "student-wardrobe-v1";
     materials.set(paletteKey, material);
   }
   mesh.geometry = geometry;
@@ -190,7 +185,7 @@ function umbrella(): BufferGeometry {
 }
 
 /** One geometry of `parts`, which are then disposed of. */
-function merged(parts: BufferGeometry[]): BufferGeometry {
+export function merged(parts: BufferGeometry[]): BufferGeometry {
   const g = mergeGeometries(parts);
   for (const p of parts) p.dispose();
   if (!g) throw new Error("the walker's gear did not merge");
@@ -201,9 +196,10 @@ function merged(parts: BufferGeometry[]): BufferGeometry {
  * `shape` with every corner coloured alike, for a mesh coloured by its corners: without its UVs and
  * unindexed, so that any of them merge.
  */
-function paintCorners(shape: BufferGeometry, colour: string): BufferGeometry {
+export function paintCorners(shape: BufferGeometry, colour: string | number): BufferGeometry {
   const g = shape.index ? shape.toNonIndexed() : shape;
   if (g !== shape) shape.dispose();
+  if (!g.getAttribute("normal")) g.computeVertexNormals();
   const c = new Color(colour);
   const n = g.getAttribute("position").count;
   const rgb = new Float32Array(n * 3);

@@ -17,6 +17,7 @@ import {
   LineBasicMaterial,
   LineLoop,
   LineSegments,
+  MOUSE,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -53,7 +54,9 @@ import { LabelLayer, type LabelSpec } from "./labels.ts";
 import type { GameWorld } from "./game.ts";
 import { GROUND_PAINT, WalkerWorld } from "./walkers.ts";
 import { VenueAvatars } from "./venueAvatars.ts";
+import { buildPlacementGhost, disposeBoothGroup } from "./boothBuild.ts";
 import { bindVenueScene, sendPose } from "../app/venue.ts";
+import type { Appearance } from "../shared/appearance.ts";
 import { WalkMap } from "../shared/walkmap.ts";
 import { RoofMap, type RoofGrid, type RoofShape } from "../shared/roofmap.ts";
 import { roofGrid } from "./roofgrid.ts";
@@ -160,6 +163,8 @@ const FOLLOW_NEAR = 0.3;
 const FOLLOW: Record<Ride, { yaw: number; elevation: number; distance: number }> = {
   walk: { yaw: 0, elevation: 16, distance: 7.5 },
   scooter: { yaw: 0, elevation: 14, distance: 8.5 },
+  car: { yaw: 0, elevation: 14, distance: 9.2 },
+  mecha: { yaw: 0, elevation: 15, distance: 8.2 },
   fly: { yaw: 0, elevation: 14, distance: 5 },
 };
 /** The fight's camera: degrees it stands off the line from the foe through the walker, metres back it goes at most, and ms after a turn of the view by hand before it frames a foe not locked on to again. */
@@ -214,7 +219,7 @@ const FIGHT_WALL_RISE = 2.2;
 const FIGHT_BAND = [0.09, 0.76, 0.76] as const;
 const FIGHT_BAND_UPRIGHT = [0.25, 0.86, 0.64] as const;
 /** Degrees the view through the eyes looks down at first: the drone's camera, more. */
-const EYES_PITCH: Record<Ride, number> = { walk: -4, scooter: -4, fly: -14 };
+const EYES_PITCH: Record<Ride, number> = { walk: -4, scooter: -4, car: -3, mecha: -5, fly: -14 };
 /** Milliseconds at least between taking one landmark's roofs and the next's (roofMap). */
 const GRID_GAP = 30;
 /** Crowns of deciduous trees in April and May, in winter, and in early spring. */
@@ -469,7 +474,6 @@ export class CampusScene {
    * Heights of the surrounding buildings' vertices as built, and of the ground under each, so
    * that they can sink to their footprints where they stand.
    */
-  private contextSquash?: { mesh: Mesh; y: Float32Array; base: Float32Array; scale: number };
   /** The unnamed shapes on the open floor; largest first. */
   private planSpaces: PlanSpace[] = [];
   /** The shape under the pin, outlined: the room the pin stands for, as the campus map draws it. */
@@ -549,6 +553,13 @@ export class CampusScene {
   private venueLabelsVersion = 0;
   /** A click in a walker view: on a University building, or on the ground at a point. */
   onWalkPick?: (pick: { building?: string; at?: [number, number] }) => void;
+  /** A click on a remote/demo social avatar or stationary organization booth. */
+  onSocialPick?: (entityId: string) => void;
+  /** Pointer hover over ground during interactive map placement. */
+  onPlacementHover?: (at: [number, number] | undefined) => void;
+  /** Pointer click over ground during interactive map placement. Return true if handled. */
+  onPlacementClick?: (at: [number, number]) => boolean;
+  private placementGhost?: { group: Group; sig: string };
   /** A click with the mouse in a walker view while the game is on. */
   onGameClick?: (action: "strike" | "heavy") => void;
 
@@ -591,6 +602,12 @@ export class CampusScene {
     this.controls.maxPolarAngle = (78 * Math.PI) / 180;
     this.controls.zoomToCursor = true;
     this.controls.screenSpacePanning = false;
+    this.controls.mouseButtons = {
+      LEFT: MOUSE.PAN,
+      MIDDLE: MOUSE.DOLLY,
+      RIGHT: MOUSE.ROTATE,
+    };
+    this.controls.panSpeed = 1.05;
     this.controls.rotateSpeed = 0.55;
     this.controls.target.set(130, 0, -30);
     this.setCameraAngles(-32, 52);
@@ -657,12 +674,14 @@ export class CampusScene {
         if (Math.hypot(d.x, d.z) < 1e-4) return undefined;
         return (((Math.atan2(d.x, -d.z) * 180) / Math.PI) % 360 + 360) % 360;
       },
+      lite: () => this.basicTier,
     });
     this.scene.add(this.walkers.group);
     this.venueAvatars = new VenueAvatars({
       groundAt: (x, y) => this.groundAt(x, y),
       rain: () => this.weather?.wet ?? 0,
       ringColour: () => this.palette.accent,
+      onPick: (id) => this.onSocialPick?.(id),
     });
     this.scene.add(this.venueAvatars.group);
     bindVenueScene(this);
@@ -1015,8 +1034,6 @@ export class CampusScene {
     {
       const mb = new MeshBuilder(true, false, true);
       const rand = mulberry32(7);
-      // The ground under each building's vertices, for standing it there and sinking it there.
-      const bases: number[] = [];
       for (const b of ctx.buildings) {
         const shade = 0.93 + rand() * 0.1;
         // A bridge whose base is not known is not drawn. It takes its shade all the same, so the
@@ -1024,7 +1041,6 @@ export class CampusScene {
         if (!drawnContext(b)) continue;
         const foot = terrain ? terrain.footing(b.p) : { base: 0, low: 0, high: 0 };
         const g = foot.base;
-        const start = mb.vertexCount;
         const base = b.b ?? 0;
         // The walker views draw its walls by rule (street/rules.ts): storeys from its height, a
         // style from where it stands.
@@ -1037,14 +1053,9 @@ export class CampusScene {
         if (!base && g - foot.low > 0.05) mb.extrude([b.p], foot.low, g, undefined, [shade * 0.9, shade * 0.9, shade * 0.9], false);
         // A shaped roof is a tone darker than the walls it sits on.
         if (b.roof) mb.roof(b.p, g + b.h, b.roof, [shade * 0.88, shade * 0.88, shade * 0.9]);
-        for (let k = start; k < mb.vertexCount; k++) bases.push(g);
       }
       const mesh = add(mb.build(), (p) => p.context, { shadow: true, vertexColors: true });
       this.cityBuildings = { mesh, map: mesh.material as MeshLambertMaterial };
-      const pos = mesh.geometry.getAttribute("position");
-      const y = new Float32Array(pos.count);
-      for (let k = 0; k < pos.count; k++) y[k] = pos.getY(k);
-      this.contextSquash = { mesh, y, base: Float32Array.from(bases), scale: 1 };
     }
     this.buildTrees(ctx);
     this.dressBuildings();
@@ -1454,10 +1465,10 @@ export class CampusScene {
       const [walls, roof] = mesh.userData.mapMaterial as [MeshLambertMaterial, MeshLambertMaterial];
       // An open building with no floors stays a block, so it takes the hover's tint to show it is open.
       const hovered = (this.hovered?.type === "building" && this.hovered.id === id) || (id === this.selection.building && b.floors.length === 0);
-      // While a building is open its neighbours are flat footprints: tone them towards the ground
-      // so the open floor stands out.
+      // While a building is open its neighbours stay standing in 3D with a softer muted tone
+      // so the target building and its cut-away floor stand out while preserving spatial context.
       const tone = (colour: number) => {
-        const toned = lerpColour(colour, p.ground, 0.5 * this.focus);
+        const toned = lerpColour(colour, p.ground, 0.36 * this.focus);
         return hovered ? lerpColour(toned, p.hover, 0.55) : toned;
       };
       walls.color.setHex(tone(b.roomCount > 0 ? p.uniTeaching : p.uni));
@@ -1540,30 +1551,19 @@ export class CampusScene {
 
   private applyFocus(): void {
     const selected = this.selection.building;
-    const scale = 1 - 0.985 * this.focus;
     for (const [id, mesh] of this.buildingMeshes) {
       const edges = this.buildingEdges.get(id)!;
       const isSelected = id === selected && this.focus > 0;
       mesh.visible = !isSelected;
-      // The inked edges are the model's, seen from above; from a walker's height a corner shows by
-      // its light. A landmark in the block's place has none.
-      edges.visible = !isSelected && this.focus < 0.5 && this.view === "map" && !this.landmarkBlocks.get(id)?.shown;
-      mesh.scale.y = scale;
-      edges.scale.y = scale;
+      // Keep surrounding buildings standing in 3D so the user can immediately tell where the target building sits.
+      edges.visible = !isSelected && this.view === "map" && !this.landmarkBlocks.get(id)?.shown;
+      mesh.scale.y = 1;
+      edges.scale.y = 1;
     }
-    for (const l of this.landmarks) l.squash(scale);
+    for (const l of this.landmarks) l.squash(1);
     // An open building takes its landmark away with its block.
     this.needsLandmarks = true;
-    // Surrounding buildings sink to their footprints where they stand.
-    const sq = this.contextSquash;
-    if (sq && sq.scale !== scale) {
-      const pos = sq.mesh.geometry.getAttribute("position");
-      for (let k = 0; k < pos.count; k++) pos.setY(k, sq.base[k]! + (sq.y[k]! - sq.base[k]!) * scale);
-      pos.needsUpdate = true;
-      sq.scale = scale;
-    }
-    // Trees stand at different heights, so they go rather than shrink.
-    if (this.trees) this.trees.visible = this.focus < 0.5;
+    if (this.trees) this.trees.visible = true;
     this.detailGroup.visible = this.focus > 0;
     this.pinGroup.visible = this.focus > 0;
     this.restyle();
@@ -1845,13 +1845,31 @@ export class CampusScene {
       walls.polygonOffset = true;
       walls.polygonOffsetFactor = -1;
       walls.polygonOffsetUnits = -1;
-      const mesh = new Mesh(cut.build(), [walls, new MeshLambertMaterial({ color: lerpColour(this.wallColour(b), p.uniEdge, 0.3) })]);
+      const mesh = new Mesh(cut.build(), [walls, new MeshLambertMaterial({ color: lerpColour(p.accent, this.wallColour(b), 0.2) })]);
       mesh.userData.mapMaterial = mesh.material;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.userData.role = "cut";
       mesh.userData.noPick = true;
       this.detailGroup.add(mesh);
+    }
+    // Highlight the selected building's outer perimeter in warm accent colour so it stands out among 3D neighbours.
+    const hiLines: number[] = [];
+    const hiY = sy + CUT_WALL + 0.12;
+    for (const [outer] of this.floorOutline(b, floor.i)) {
+      if (!outer || outer.length < 6) continue;
+      for (let i = 0; i + 1 < outer.length; i += 2) {
+        const j = (i + 2) % outer.length;
+        hiLines.push(outer[i]! / 10, hiY, -outer[i + 1]! / 10, outer[j]! / 10, hiY, -outer[j + 1]! / 10);
+      }
+    }
+    if (hiLines.length) {
+      const hiGeom = new BufferGeometry();
+      hiGeom.setAttribute("position", new Float32BufferAttribute(hiLines, 3));
+      const hiOutline = new LineSegments(hiGeom, new LineBasicMaterial({ color: p.accent }));
+      hiOutline.userData.role = "selectedOutline";
+      hiOutline.userData.noPick = true;
+      this.detailGroup.add(hiOutline);
     }
     this.rebuildPlan();
 
@@ -1950,8 +1968,9 @@ export class CampusScene {
         const [walls, top] = child.userData.mapMaterial as MeshLambertMaterial[];
         walls!.color.setHex(this.wallColour(b));
         walls!.emissiveIntensity = this.openGlow;
-        top!.color.setHex(role === "below" ? this.roofColour(b) : lerpColour(this.wallColour(b), p.uniEdge, 0.3));
+        top!.color.setHex(role === "below" ? this.roofColour(b) : lerpColour(p.accent, this.wallColour(b), 0.2));
       }
+      if (role === "selectedOutline") ((child as LineSegments).material as LineBasicMaterial).color.setHex(p.accent);
       if (role === "belowEdges") ((child as LineSegments).material as LineBasicMaterial).color.setHex(p.uniEdge);
       if (role === "slab") ((child as Mesh).material as MeshLambertMaterial).color.setHex(p.slab);
       if (role === "slabEdges") ((child as LineSegments).material as LineBasicMaterial).color.setHex(p.uniEdge);
@@ -2328,6 +2347,8 @@ export class CampusScene {
       if (!this.game?.on) this.walkers.figure(was)?.setRingVisible(true);
       const drone = this.walkers.droneOf(was);
       if (drone) drone.root.visible = true;
+      const veh = this.walkers.vehicleGroupOf(was);
+      if (veh) veh.visible = true;
     }
     const from = this.view;
     this.view = view;
@@ -2389,9 +2410,11 @@ export class CampusScene {
       this.follow = { ...this.follow, elevation: FOLLOW[pose.ride].elevation, distance: FOLLOW[pose.ride].distance };
       this.eyes = { ...this.eyes, pitch: EYES_PITCH[pose.ride] };
     }
-    // Seen through the drone's camera, the drone itself is not drawn.
+    // Seen through the drone's, vehicle's, or Exo-Suit's camera, the mount itself is not drawn.
     const drone = this.walkers.droneOf(this.viewWalker!);
     if (drone) drone.root.visible = this.view !== "eyes";
+    const veh = this.walkers.vehicleGroupOf(this.viewWalker!);
+    if (veh) veh.visible = this.view !== "eyes";
     // Walked by hand, the view comes round to the way the walker goes, as in a game, unless a
     // finger or the mouse is turning it: so that forward on the stick is forward on the screen.
     // By the clock, so that it comes round on a renderer that takes a second or more a frame too.
@@ -2855,14 +2878,53 @@ export class CampusScene {
     this.needsRender = true;
   };
 
+  private removePlacementGhost(group: Group): void {
+    this.scene.remove(group);
+    disposeBoothGroup(group);
+  }
+
+  /** Shows, updates, or clears the translucent placement ghost on the ground. */
+  setPlacementGhost(look: Appearance | undefined, at?: [number, number], valid = true): void {
+    if (!look || !at) {
+      if (this.placementGhost) {
+        this.removePlacementGhost(this.placementGhost.group);
+        this.placementGhost = undefined;
+        this.needsRender = true;
+      }
+      return;
+    }
+    const sig = `${valid ? 1 : 0}|${JSON.stringify(look)}`;
+    if (!this.placementGhost || this.placementGhost.sig !== sig) {
+      if (this.placementGhost) this.removePlacementGhost(this.placementGhost.group);
+      const group = buildPlacementGhost(look, valid);
+      this.scene.add(group);
+      this.placementGhost = { group, sig };
+    }
+    const y = this.groundAt(at[0], at[1]) + GROUND_PAINT;
+    this.placementGhost.group.position.set(at[0], y, -at[1]);
+    this.needsRender = true;
+  }
+
+  private setRayFromClient(clientX: number, clientY: number): void {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.activeCamera);
+  }
+
+  /** Raycasts from screen coordinates onto the terrain or base ground plane, returning [east, north] metres. */
+  groundRayAt(clientX: number, clientY: number): [number, number] | undefined {
+    this.setRayFromClient(clientX, clientY);
+    const hits = this.raycaster.intersectObjects([...this.terrainMeshes, this.ground], false);
+    const hit = hits[0];
+    if (!hit || hit.distance > 2500) return undefined;
+    return [hit.point.x, -hit.point.z];
+  }
+
   /** Where a click in a walker view sends the walker: a University building, or a point on the ground. */
   private walkPickAt(clientX: number, clientY: number): { building?: string; at?: [number, number] } | undefined {
     const { pick } = this.probeAt(clientX, clientY);
     if (pick?.type === "building") return { building: pick.id };
-    const hits = this.raycaster.intersectObjects([...this.terrainMeshes, this.ground], false);
-    const hit = hits[0];
-    if (!hit || hit.distance > 1500) return undefined;
-    return { at: [hit.point.x, -hit.point.z] };
+    return { at: this.groundRayAt(clientX, clientY) };
   }
 
   // -------------------------------------------------------------------------------------------
@@ -2941,8 +3003,9 @@ export class CampusScene {
         return;
       }
       if (drag && !drag.moved && e.button === 0) {
+        if (this.clickTaken(e)) return;
         const pick = this.walkPickAt(e.clientX, e.clientY);
-        if (pick) this.onWalkPick?.(pick);
+        if (pick && (pick.building || pick.at)) this.onWalkPick?.(pick);
       }
       return;
     }
@@ -2950,16 +3013,35 @@ export class CampusScene {
     this.pointerDown = undefined;
     if (!d || e.button !== 0) return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6 || performance.now() - d.t > 600) return;
-    const label = this.labelAt(e.clientX, e.clientY);
-    if (label?.onClick) {
-      label.onClick();
-      return;
-    }
+    if (this.clickTaken(e)) return;
     const { pick, space } = this.probeAt(e.clientX, e.clientY);
     // A tapped space says what it is; it is not selected.
     this.showSpace(space, e.clientX, e.clientY);
     if (pick) this.onPick?.(pick);
   };
+
+  /**
+   * A click taken, in this order, by a placement, a label, or a social avatar; true if one took it.
+   * Leaves the raycaster aimed at the click when it gets as far as the avatars.
+   */
+  private clickTaken(e: PointerEvent): boolean {
+    if (this.onPlacementClick) {
+      const pt = this.groundRayAt(e.clientX, e.clientY);
+      if (pt && this.onPlacementClick(pt)) return true;
+    }
+    const label = this.labelAt(e.clientX, e.clientY);
+    if (label?.onClick) {
+      label.onClick();
+      return true;
+    }
+    this.setRayFromClient(e.clientX, e.clientY);
+    const socialId = this.venueAvatars.pickAtRay(this.raycaster);
+    if (socialId && this.onSocialPick) {
+      this.onSocialPick(socialId);
+      return true;
+    }
+    return false;
+  }
 
   /** A touch the browser took over (a scroll, a system gesture) ends a drag, and selects nothing. */
   private onPointerCancel = (): void => {
@@ -2991,9 +3073,23 @@ export class CampusScene {
     const now = performance.now();
     if (now - this.lastHoverCheck < 40) return;
     this.lastHoverCheck = now;
+    if (this.onPlacementHover) {
+      this.setHovered(null);
+      this.showSpace(undefined);
+      this.onPlacementHover(this.groundRayAt(e.clientX, e.clientY));
+      this.renderer.domElement.style.cursor = "crosshair";
+      return;
+    }
     const label = this.labelAt(e.clientX, e.clientY);
     this.labels.setHot(label?.onClick ? label.id : undefined);
     if (label?.onClick) {
+      this.setHovered(null);
+      this.showSpace(undefined);
+      this.renderer.domElement.style.cursor = "pointer";
+      return;
+    }
+    this.setRayFromClient(e.clientX, e.clientY);
+    if (this.venueAvatars.pickAtRay(this.raycaster)) {
       this.setHovered(null);
       this.showSpace(undefined);
       this.renderer.domElement.style.cursor = "pointer";
@@ -3597,6 +3693,7 @@ export class CampusScene {
   dispose(): void {
     this.disposed = true;
     bindVenueScene(undefined);
+    this.setPlacementGhost(undefined);
     this.venueAvatars.clear();
     this.game?.dispose();
     this.walkers.clear();

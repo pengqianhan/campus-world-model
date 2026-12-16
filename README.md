@@ -143,12 +143,9 @@ The three latest days are below; everything, with its pull request, is in the
 <details>
 <summary><strong>Latest changes</strong></summary>
 
+- **2026-12-16:** A social campus: a sidebar, a 3D plaza and an Appearance Studio with nine original round-headed students drawn from code, VRM uploads, accessories and beards; the Vibe Coding Club's booth has its own geeky Vibe Coder.
 - **2026-12-10:** **Take a walk** and **Game** are now one **Play** mode: click **Play** on the campus map to enter open-campus play immediately, drive vehicles or fly the Exo-Suit without invisible air-walls, walk and turn upright without sideways banking, step into buildings, and chat in **Venue** (#193).
 - **2026-11-30:** Choose a hairstyle, top, colours and backpack in Walk. Study Quest uses the same locally saved student.
-- **2026-11-27:** Study Quest is now an open-campus sandbox game (`?walk=1&view=follow&game=1`): procedural
-  campus traffic and drivable cars, buses and e-scooters, a summonable flying Exo-Suit, a Campus Phone with
-  made-up story jobs and side hustles, street props, Campus Security wanted stars and a minimap radar with
-  GPS routing, all loaded only when the game starts (#188).
 
 </details>
 

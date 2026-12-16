@@ -15,7 +15,7 @@
     "loadError": "The campus data could not be loaded. Check your connection and reload the page.",
     "noWebgl": "This browser could not start WebGL, so the 3D map is not shown. Search and room details still work.",
     "skipToSearch": "Skip to search",
-    "sceneLabel": "3D map of the campus. Drag to rotate, scroll or pinch to zoom, right-drag or two fingers to move."
+    "sceneLabel": "3D map of the campus. Drag to pan, right-drag or Shift-drag to rotate, scroll or pinch to zoom."
   },
   "nav": {
     "home": "Back to the whole campus",
@@ -24,7 +24,11 @@
     "time": "Time",
     "close": "Close",
     "backToCampus": "Campus",
-    "language": "Language"
+    "language": "Language",
+    "settings": "Settings",
+    "mapMode": "3D Map",
+    "walkMode": "Street Walk",
+    "switchViewHint": "Switch between 3D Map and Street Walk"
   },
   "campus": {
     "label": "Campus",
@@ -362,50 +366,8 @@
       }
     }
   },
-  "wardrobe": {
-    "title": "Appearance",
-    "hairId": "Hair",
-    "topId": "Top",
-    "backId": "Backpack",
-    "skin": "Skin tone",
-    "clothes": "Clothing colour",
-    "parts": {
-      "sweep": "Side sweep",
-      "crop": "Short crop",
-      "crew": "Crewneck",
-      "jacket": "Raised-collar jacket",
-      "pack": "Campus pack",
-      "none": "No backpack"
-    },
-    "colours": {
-      "skin": {
-        "0": "Warm tan",
-        "1": "Light",
-        "2": "Brown",
-        "3": "Golden",
-        "4": "Bronze",
-        "5": "Fair",
-        "6": "Deep",
-        "7": "Olive"
-      },
-      "clothes": {
-        "0": "Slate",
-        "1": "Sage",
-        "2": "Rust",
-        "3": "Ochre",
-        "4": "Graphite",
-        "5": "Plum",
-        "6": "Forest",
-        "7": "Taupe"
-      }
-    },
-    "saved": "Saved on this device",
-    "temporary": "Worn for this visit. Browser storage is unavailable."
-  },
   "walker": {
-    "start": "Play",
-    "startHint": "Explore the campus on foot, drive vehicles, or suit up in the Mark-IV Exo-Suit to fly",
-    "heading": "Play",
+    "heading": "Street Walk",
     "close": "Map",
     "closeHint": "Return to the 3D campus map",
     "view": {
@@ -463,7 +425,11 @@
     "up": "Upstairs",
     "down": "Downstairs",
     "wander": "Let it wander",
-    "wanderStop": "Stop wandering"
+    "wanderStop": "Stop wandering",
+    "walkToDoor": "Walk to entrance",
+    "viewFloors": "View floor plans",
+    "teleportHere": "Jump there",
+    "buildingChoice": "Building actions"
   },
   "game": {
     "title": "Study Quest",
@@ -1070,47 +1036,249 @@
     }
   },
   "venue": {
-    "title": "Campus Venue",
-    "short": "Venue",
-    "open": "Open Campus Venue",
-    "collapse": "Collapse",
-    "collapseLabel": "Collapse Venue panel",
     "url": "Venue URL",
-    "nickname": "Nickname",
     "visitor": "Visitor",
     "connect": "Connect",
-    "connecting": "Connecting…",
-    "disconnect": "Disconnect",
-    "you": "You:",
-    "room": "Room {room}",
-    "counts": "{online} online · {nearby} within {radius}m",
-    "nearbyLabel": "Nearby participants",
-    "emptyNearby": "No one within {radius}m yet.",
-    "mentionTitle": "Turn to face & mention @{name} ({distance}m {dir})",
-    "dir": {
-      "ahead": "ahead",
-      "right": "right",
-      "behind": "behind",
-      "left": "left"
+    "connecting": "Connecting…"
+  },
+  "social": {
+    "title": "Campus Social",
+    "short": "Social",
+    "unread_one": "{count} unread message",
+    "unread_other": "{count} unread messages",
+    "onlinePeople_one": "{count} online",
+    "onlinePeople_other": "{count} online",
+    "orgs_one": "{count} org",
+    "orgs_other": "{count} orgs",
+    "open": "Open Campus Social",
+    "close": "Close social panel",
+    "collapse": "Collapse",
+    "youBadge": "You",
+    "tab": {
+      "plaza": "Plaza",
+      "feed": "Feed"
     },
-    "emptyLog": "Say hi to nearby humans & agents (within {radius}m).",
-    "emotesLabel": "Quick emotes",
-    "emoteTitle": "Emote: {label}",
-    "emote": {
-      "wave": "Wave",
-      "nod": "Nod",
-      "cheer": "Cheer",
-      "think": "Think",
-      "shrug": "Shrug"
+    "role": {
+      "human": "Visitor",
+      "personalAgent": "Personal Agent",
+      "org": "Org"
     },
-    "chatLabel": "Campus Venue chat message",
-    "chatPlaceholder": "Say within {radius}m… (@name to address)",
-    "send": "Send",
-    "agentBadge": "[Agent]",
-    "mcpToggle": "Connect your Agent (MCP)",
-    "mcpHint": "Run this in your terminal to add the live campus to Claude Code (no repo clone needed):",
+    "presence": {
+      "human-online": "Online",
+      "agent-online": "Agent Online",
+      "offline-anchor": "Offline Anchor"
+    },
+    "hotspot": {
+      "quad": "Campus Quad",
+      "library": "General Library",
+      "kateEdger": "Kate Edger Commons",
+      "science": "Science Centre",
+      "oggb": "OGGB Plaza"
+    },
+    "actions": {
+      "goThere": "Go there",
+      "message": "Message",
+      "send": "Send",
+      "like": "Like",
+      "publish": "Post",
+      "customize": "Appearance",
+      "connectAgent": "Agent",
+      "cancelPlacement": "Cancel",
+      "backToList": "Back"
+    },
+    "placement": {
+      "banner": "Click open ground to place",
+      "valid": "Click to place here",
+      "homeZone": "Protected residential / childcare zone ({metres} m)",
+      "blocked": "Blocked · pick open ground"
+    },
+    "plaza": {
+      "noPeers": "No other visitors or Agents online yet"
+    },
+    "feed": {
+      "placeholder": "Post an update…",
+      "empty": "No posts yet",
+      "likes_one": "{count} like",
+      "likes_other": "{count} likes"
+    },
+    "shops": {
+      "homepageLabel": "Homepage",
+      "openHomepage": "Open ↗"
+    },
+    "inbox": {
+      "empty": "No messages",
+      "placeholder": "Message…",
+      "offlineNote": "Offline · saved to inbox"
+    },
+    "vibeClub": {
+      "bio": "Campus vibe coding enthusiasts club — sharing member projects and hands-on development experience.",
+      "post": "Vibe Coding Club is on the Quad! Come share your projects and dev experience: https://github.com/pengqianhan/vibecoding-app-store",
+      "reply": "[Vibe Coding Club] Welcome! We are a campus vibe coding enthusiasts club sharing member projects and dev experience at {url}"
+    }
+  },
+  "studio": {
+    "title": "Appearance Studio",
+    "randomize": "Randomize",
+    "resetView": "Reset view",
+    "dragHint": "Drag to rotate",
+    "save": "Save look",
+    "cancel": "Cancel",
+    "personTab": "Personal Avatar",
+    "boothTab": "Org",
+    "pickOnMap": "Place on 3D map",
+    "vrm": {
+      "title": "Custom .vrm / .glb avatar",
+      "uploadBtn": "Upload .vrm / .glb",
+      "clearBtn": "Clear",
+      "urlPlaceholder": "https://... (*.vrm or *.glb URL)",
+      "applyBtn": "Apply",
+      "localReady": "Local avatar ready",
+      "remoteReady": "Remote avatar active",
+      "hint": "Supports rigged .glb / VRoid .vrm (0.x / 1.0) files or HTTPS URLs (max 25 MB).",
+      "localHint": "Saved locally in this browser. Paste an HTTPS URL to share with remote peers & Agents.",
+      "errTooLarge": "Avatar file exceeds 25 MB limit.",
+      "errInvalid": "File is not a valid glTF 2.0 .vrm or standalone .glb model.",
+      "errUrl": "Enter a valid https:// (or localhost) .vrm / .glb URL."
+    },
+    "groups": {
+      "presets": "Quick characters",
+      "presetsHint": "Nine round-headed students drawn from code",
+      "gear": "Accessories",
+      "boothDesign": "Booth look",
+      "profile": "Profile card"
+    },
+    "presets": {
+      "hanfuGirl": "Hanfu Girl",
+      "hanfuGirlTag": "Original · Ancient costume",
+      "scholarBoy": "Scholar Boy",
+      "scholarBoyTag": "Original · Round-collar robe",
+      "hoodieGirl": "Hoodie Girl",
+      "hoodieGirlTag": "Original · Streetwear",
+      "varsityBoy": "Varsity Boy",
+      "varsityBoyTag": "Original · Varsity jacket",
+      "graduateGirl": "Graduate Girl",
+      "graduateGirlTag": "Original · Graduation gown",
+      "trackBoy": "Track Boy",
+      "trackBoyTag": "Original · Tracksuit",
+      "overallsGirl": "Overalls Girl",
+      "overallsGirlTag": "Original · Dungarees",
+      "raincoatBoy": "Raincoat Boy",
+      "raincoatBoyTag": "Original · Rainy day",
+      "labCoatBoy": "Lab Coat Boy",
+      "labCoatBoyTag": "Original · Science lab"
+    },
+    "fields": {
+      "hatId": "Hat",
+      "glassesId": "Glasses",
+      "headsetId": "Headset",
+      "beardId": "Beard",
+      "accent": "Accent colour",
+      "structureId": "Structure",
+      "awningId": "Awning",
+      "emblemId": "Emblem",
+      "boothTheme": "Colour theme",
+      "nameLabel": "Display name",
+      "namePlaceholder": "e.g. Alex, Indie Club",
+      "bioLabel": "Bio",
+      "bioPlaceholder": "One-line intro",
+      "homepageUrl": "Homepage URL",
+      "homepagePlaceholder": "https://github.com/...",
+      "hasClerk": "Show booth attendant"
+    },
+    "opt": {
+      "none": "None",
+      "vrm": "Open Avatar / VRM",
+      "student": "Classic Male",
+      "feminine": "Slim Female",
+      "bot": "Cyber Bot",
+      "chibi": "Cute Chibi",
+      "voxel": "Voxel Craft",
+      "sweep": "Side sweep",
+      "crop": "Short crop",
+      "bob": "Chic bob",
+      "ponytail": "High ponytail",
+      "longwave": "Long waves",
+      "buns": "Twin buns",
+      "curls": "Afro curls",
+      "crew": "Crewneck",
+      "jacket": "Jacket",
+      "cardigan": "Cardigan",
+      "trousers": "Trousers",
+      "skirt": "Pleated skirt",
+      "shorts": "Casual shorts",
+      "pack": "Campus pack",
+      "cap": "Cap",
+      "beanie": "Beanie",
+      "sunhat": "Sun hat",
+      "gradcap": "Grad cap",
+      "beret": "Beret",
+      "round": "Round glasses",
+      "square": "Square glasses",
+      "sunglasses": "Sunglasses",
+      "visor": "Tech visor",
+      "headphones": "Headphones",
+      "antenna": "Antenna",
+      "moustache": "Moustache",
+      "goatee": "Goatee",
+      "fullbeard": "Full beard",
+      "boba": "Boba",
+      "coffee": "Coffee",
+      "laptop": "Laptop",
+      "book": "Book",
+      "clipboard": "Clipboard",
+      "kiosk": "Kiosk",
+      "cart": "Street cart",
+      "tent": "Event tent",
+      "counter": "Counter",
+      "striped": "Striped",
+      "scalloped": "Scalloped",
+      "flat": "Flat",
+      "arch": "Arch",
+      "club": "Club",
+      "info": "Info",
+      "megaphone": "Events"
+    }
+  },
+  "ride": {
+    "scooter": "Scooter",
+    "mecha": "Exo-Suit",
+    "dronePad": "Drone Pad",
+    "boardPrompt": "Press F · {vehicle}",
+    "exitPrompt": "Exit {vehicle}",
+    "flyControlsHint": "Hold Space / E ascend · Q / C descend",
+    "car_sports": "GT Coupe",
+    "car_sedan": "Sedan",
+    "car_suv": "SUV",
+    "car_pickup": "Pickup",
+    "car_taxi": "Taxi",
+    "car_bus": "Campus Bus",
+    "mecha_0": "Crimson Gold",
+    "mecha_1": "Stealth",
+    "mecha_2": "Cobalt",
+    "mecha_3": "Orbital"
+  },
+  "agentConnect": {
+    "title": "Connect Agent",
+    "close": "Close",
+    "naturalLabel": "Prompt",
+    "mcpLabel": "MCP & Connectors",
     "copy": "Copy",
+    "copyMcpUrl": "Copy MCP URL",
+    "copySkillUrl": "Copy Skill URL",
     "copied": "Copied!",
-    "copyCommand": "Copy MCP command"
+    "targets": {
+      "personal": "Personal Agent",
+      "claude": "Claude Code",
+      "codex": "Codex",
+      "antigravity": "Antigravity",
+      "cursor": "Cursor / JSON"
+    },
+    "targetHint": {
+      "personal": "For Muse, Dots, Grok Bot, Duet & personal agents; or copy the Skill URL for any HTTP agent.",
+      "claude": "Run in your terminal to add the live campus MCP to Claude Code.",
+      "codex": "Run in your terminal (or add to ~/.codex/config.toml) to connect Codex.",
+      "antigravity": "Paste into ~/.gemini/config/mcp_config.json (or .agents/mcp_config.json).",
+      "cursor": "Paste into .cursor/mcp.json or any client supporting standard mcpServers url."
+    }
   }
 }

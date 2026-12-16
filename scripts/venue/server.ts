@@ -20,6 +20,7 @@ import {
   MCP_SESSION_HEADER,
   buildA2AAgentCard,
   buildNandaAgentFacts,
+  buildVenueSkillMarkdown,
   handleMcpDelete,
   handleMcpJsonRpc,
 } from "../../src/shared/venueMcp.ts";
@@ -47,7 +48,10 @@ export interface VenueServerHandle {
 function setCors(res: ServerResponse): void {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Mcp-Session-Id");
+  res.setHeader(
+    "Access-Control-Allow-Headers",
+    "Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version, Accept, Last-Event-ID",
+  );
   res.setHeader("Access-Control-Expose-Headers", "Mcp-Session-Id");
 }
 
@@ -296,6 +300,20 @@ export function createVenueServer(options: VenueServerOptions = {}): VenueServer
       return;
     }
 
+    if (req.method === "GET" && (pathname === "/skill.md" || pathname === "/.well-known/skill.md")) {
+      const worldParam = normalizeVenueId(queryWorld(url), "uoa");
+      const roomParam = normalizeVenueId(url.searchParams.get("room"), "main");
+      const body = buildVenueSkillMarkdown(origin, worldParam, roomParam);
+      setCors(res);
+      res.writeHead(200, {
+        "Content-Type": "text/markdown; charset=utf-8",
+        "Content-Length": Buffer.byteLength(body),
+        "Cache-Control": "no-store",
+      });
+      res.end(body);
+      return;
+    }
+
     if (pathname === "/mcp") {
       const worldParam = queryWorld(url);
       const roomParam = url.searchParams.get("room") ?? "main";
@@ -331,9 +349,12 @@ export function createVenueServer(options: VenueServerOptions = {}): VenueServer
       const result = await handleMcpJsonRpc(room, body.data, {
         sessionId,
         ip: getClientIp(req),
+        origin,
       });
       if (result.sessionId) {
         res.setHeader(MCP_SESSION_HEADER, result.sessionId);
+      } else if (sessionId && !result.clearSession) {
+        res.setHeader(MCP_SESSION_HEADER, sessionId);
       }
       if (result.body === undefined) {
         setCors(res);
@@ -549,6 +570,11 @@ export function createVenueServer(options: VenueServerOptions = {}): VenueServer
     }
   });
 
+  server.on("connection", (sock) => {
+    sockets.add(sock);
+    sock.on("close", () => sockets.delete(sock));
+  });
+
   // RFC 6455 WebSocket upgrade handler on /ws?school=&room=
   server.on("upgrade", (req, socket, head) => {
     const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
@@ -605,7 +631,6 @@ export function createVenueServer(options: VenueServerOptions = {}): VenueServer
 
     const cleanup = () => {
       closed = true;
-      sockets.delete(socket);
       if (unsubscribe) {
         unsubscribe();
         unsubscribe = null;
@@ -692,8 +717,8 @@ export function createVenueServer(options: VenueServerOptions = {}): VenueServer
           return;
         }
         case "leave": {
-          cleanup();
           closeWs(1000);
+          cleanup();
           return;
         }
       }
@@ -771,6 +796,9 @@ export function createVenueServer(options: VenueServerOptions = {}): VenueServer
       sockets.clear();
       return new Promise((resolve) => {
         server.close(() => resolve());
+        if (typeof server.closeAllConnections === "function") {
+          server.closeAllConnections();
+        }
       });
     },
   };

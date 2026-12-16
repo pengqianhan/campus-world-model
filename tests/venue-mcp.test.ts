@@ -20,8 +20,10 @@ import { VenueRoom } from "../src/shared/venueRoom.ts";
 import {
   MCP_SESSION_HEADER,
   REMOTE_MCP_TOOLS,
+  SKILL_RESOURCE_URI,
   buildA2AAgentCard,
   buildNandaAgentFacts,
+  buildVenueSkillMarkdown,
   handleMcpRequest,
 } from "../src/shared/venueMcp.ts";
 import { MAX_MESSAGE_BYTES, VENUE_PROTOCOL, VENUE_UNTRUSTED_SPEECH_NOTICE } from "../src/shared/venue.ts";
@@ -642,5 +644,87 @@ describe("Streamable HTTP Remote MCP (/mcp) & Discovery", () => {
     expect(caps.websocket).toBe("wss://venue.example.com/ws?world=uoa&room=main");
     const skills = card.skills as { id: string }[];
     expect(skills.map((s) => s.id)).toEqual(REMOTE_MCP_TOOLS.map((t) => t.name));
+  });
+
+  it("binds Mcp-Session-Id from initialize through venue_join(at), observe, say, and DELETE /mcp, and exposes SKILL.md resources", async () => {
+    const room = new VenueRoom({ school: "uoa", room: "main" });
+
+    // 1. initialize returns a transport session id and resources/prompts capabilities.
+    const initRes = await handleMcpRequest(
+      room,
+      mcpPost({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25" } }),
+    );
+    expect(initRes.status).toBe(200);
+    const transportSession = initRes.headers.get(MCP_SESSION_HEADER);
+    expect(transportSession).toMatch(/^mcp_/);
+    const initJson = (await initRes.json()) as { result: { capabilities: Record<string, unknown> } };
+    expect(initJson.result.capabilities.resources).toBeDefined();
+    expect(initJson.result.capabilities.prompts).toBeDefined();
+
+    // 2. Echoing only the initialize session ID across venue_join (with at), observe, and say works seamlessly.
+    const joinRes = await handleMcpRequest(
+      room,
+      mcpPost(
+        {
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: { name: "venue_join", arguments: { name: "CodexAgent", at: [-47, 219] } },
+        },
+        transportSession!,
+      ),
+    );
+    expect(joinRes.headers.get(MCP_SESSION_HEADER)).toBe(transportSession);
+    const joinText = ((await joinRes.json()) as { result: { content: { text: string }[] } }).result.content[0]!.text;
+    expect(JSON.parse(joinText).self.at).toEqual([-47, 219]);
+
+    const obsRes = await handleMcpRequest(
+      room,
+      mcpPost(
+        { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "venue_observe", arguments: {} } },
+        transportSession!,
+      ),
+    );
+    expect(((await obsRes.json()) as { result: { isError?: boolean } }).result.isError).toBeUndefined();
+
+    const sayRes = await handleMcpRequest(
+      room,
+      mcpPost(
+        { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "venue_say", arguments: { text: "Hello from Codex!" } } },
+        transportSession!,
+      ),
+    );
+    expect(((await sayRes.json()) as { result: { isError?: boolean } }).result.isError).toBeUndefined();
+    expect(room.size).toBe(1);
+
+    // 3. Skills-over-MCP resources/list, resources/read, and prompts/list work for any MCP client.
+    const resList = await handleMcpRequest(room, mcpPost({ jsonrpc: "2.0", id: 5, method: "resources/list" }));
+    const resListJson = (await resList.json()) as { result: { resources: { uri: string }[] } };
+    expect(resListJson.result.resources.map((r) => r.uri)).toContain(SKILL_RESOURCE_URI);
+
+    const resRead = await handleMcpRequest(
+      room,
+      mcpPost({ jsonrpc: "2.0", id: 6, method: "resources/read", params: { uri: SKILL_RESOURCE_URI } }),
+    );
+    const skillText = ((await resRead.json()) as { result: { contents: { text: string }[] } }).result.contents[0]!.text;
+    expect(skillText).toContain("https://venue.example.com/mcp?world=uoa&room=main");
+    expect(skillText).toContain("codex mcp add world-venue");
+    expect(skillText).toContain('"serverUrl"');
+    expect(buildVenueSkillMarkdown("https://x.test", "uoa", "quad")).toContain("/api/v1/worlds/uoa/quad/join");
+
+    const promptList = await handleMcpRequest(room, mcpPost({ jsonrpc: "2.0", id: 7, method: "prompts/list" }));
+    const promptJson = (await promptList.json()) as { result: { prompts: { name: string }[] } };
+    expect(promptJson.result.prompts.map((p) => p.name)).toContain("join_campus");
+
+    // 4. DELETE with initialize session cleans up participant.
+    const delRes = await handleMcpRequest(
+      room,
+      new Request("https://venue.example.com/mcp", {
+        method: "DELETE",
+        headers: { [MCP_SESSION_HEADER]: transportSession! },
+      }),
+    );
+    expect(delRes.status).toBe(204);
+    expect(room.size).toBe(0);
   });
 });

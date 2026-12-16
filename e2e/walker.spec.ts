@@ -33,9 +33,9 @@ test("a walker stands on the ground by the Clock Tower, walks round the building
   await open(page, `?walk=1&${QUERY}`);
   await ready(page);
   await expect(page.locator("#walker-panel")).toBeVisible();
-  // The status strip and the top bar make way for the walk's panels.
+  // The status strip makes way for the walk's panels while the top bar keeps 3D Map <-> Street Walk switching accessible.
   await expect(page.locator("#status-strip")).toHaveCount(0);
-  await expect(page.locator(".topbar")).toHaveCount(0);
+  await expect(page.locator(".topbar")).toBeVisible();
 
   const list = (await walker(page, "list")) as { walkers: { name: string; at: [number, number]; height: number; heading: number }[] };
   expect(list.walkers.map((w) => w.name)).toEqual(["Walker"]);
@@ -77,10 +77,7 @@ test("a walker stands on the ground by the Clock Tower, walks round the building
   // The address keeps the walk and the view, so a copied link starts the same walk.
   await expect.poll(() => new URL(page.url()).searchParams.get("view")).toBe("eyes");
   expect(new URL(page.url()).searchParams.get("walk")).toBe("1");
-  // Escape opens and closes the pause menu; V toggles between behind and eyes view.
-  await page.keyboard.press("Escape");
-  await expect(page.locator("#game-menu")).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Social Walk mode (?walk=1 without ?game=1) does not mount the game pause menu; V toggles between behind and eyes view.
   await expect(page.locator("#game-menu")).toHaveCount(0);
   await page.keyboard.press("v");
   await expect(page.locator("#walker-panel")).toHaveClass(/view-follow/);
@@ -94,12 +91,12 @@ test("a walker stands on the ground by the Clock Tower, walks round the building
 test("walkers meet and hear each other; the keyboard walks the visitor's walker", async ({ page }) => {
   await open(page, `?${QUERY}`);
   await ready(page);
-  // Starting Play from its button beside the campus's: drops straight into open-world play behind the character.
-  await page.locator("#walk-start").click();
+  // Starting Street Walk from TopBar: drops cleanly into follow view without game HUD.
+  await page.locator("#view-mode-walk").click();
   await expect(page.locator("#walker-panel")).toBeVisible();
   await expect(page.locator("#walker-panel")).toHaveClass(/view-follow/);
-  await expect(page.locator("#game-panel")).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator(".topbar")).toHaveCount(0);
+  await expect(page.locator("#game-panel")).toHaveCount(0);
+  await expect(page.locator(".topbar")).toBeVisible();
   // The rest is seen on the map, which CI draws faster.
   await walker(page, "view", { view: "map" });
 
@@ -128,41 +125,25 @@ test("walkers meet and hear each other; the keyboard walks the visitor's walker"
   const to = ((await walker(page, "list")) as { walkers: { name: string; at: [number, number] }[] }).walkers.find((w) => w.name === "Walker")!.at;
   expect(Math.hypot(to[0] - from[0], to[1] - from[1])).toBeGreaterThan(0.3);
 
-  // The menu at the top right is shut as Play starts, on a wide screen too. Go to opens it: a walk
-  // to a place, wandering, how to steer, and that all characters and quests are made up; and folds it away.
-  await expect(page.locator("#walker-more")).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator("#walker-menu")).toBeHidden();
-  await page.locator("#walker-more").click();
-  await expect(page.locator("#walker-more")).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator("#walker-menu")).toContainText("Exo-Suit");
-  await expect(page.locator("#walker-menu")).toContainText("made up");
-  await page.locator("#walker-more").click();
-  await expect(page.locator("#walker-wander")).toBeHidden();
+  // The time, Hide HUD, and GitHub link live inside Settings (#settings-menu); there is no #topbar-more, #walker-more, or #walker-wander button.
+  await expect(page.locator(".topbar .chip")).toHaveCount(0);
+  await expect(page.locator("#topbar-more")).toHaveCount(0);
+  await expect(page.locator("#walker-more")).toHaveCount(0);
+  await expect(page.locator("#walker-wander")).toHaveCount(0);
+  await page.locator("#settings-button").click();
+  await expect(page.locator("#settings-menu .chip")).toContainText("15:00");
+  await expect(page.locator("#settings-menu .chip")).toHaveClass(/preview/);
+  await expect(page.locator("#settings-menu #settings-hud-btn")).toBeVisible();
+  await expect(page.locator("#settings-menu #repo-link")).toBeVisible();
+  await page.locator("#settings-close").click();
+
   await expect(page.locator("#walker-panel button[data-view]")).toHaveCount(0);
   await expect(page.locator("#walker-panel button[data-ride]")).toHaveCount(0);
   // There is no stick: the keys walk it.
   await expect(page.locator("#walker-stick")).toHaveCount(0);
-  // The time the view shows stays in sight with the top bar gone: here a preview.
-  await expect(page.locator("#walker-time")).toContainText("15:00");
-  await expect(page.locator("#walker-time")).toHaveClass(/preview/);
 
-  // Let it wander: it strolls off on its own, and Stop wandering stops it.
-  await page.locator("#walker-more").click();
-  await page.locator("#walker-wander").click();
-  await page.locator("#walker-more").click();
-  await expect(page.locator("#walker-wander")).toHaveAttribute("aria-pressed", "true");
-  const before = ((await walker(page, "list")) as { walkers: { name: string; at: [number, number] }[] }).walkers.find((w) => w.name === "Walker")!.at;
-  await expect
-    .poll(async () => {
-      const now = ((await walker(page, "list")) as { walkers: { name: string; at: [number, number] }[] }).walkers.find((w) => w.name === "Walker")!.at;
-      return Math.hypot(now[0] - before[0], now[1] - before[1]);
-    })
-    .toBeGreaterThan(1);
-  await page.locator("#walker-wander").click();
-  await expect(page.locator("#walker-wander")).toHaveAttribute("aria-pressed", "false");
-
-  // Stopping the walk takes every walker away, and their names and words with them; the top bar comes back.
-  await page.locator("#walker-close").click();
+  // Stopping the walk takes every walker away, and their names and words with them; the top bar stays visible.
+  await page.locator("#view-mode-map").click();
   await expect(page.locator("#walker-panel")).toHaveCount(0);
   await expect(page.locator(".topbar")).toBeVisible();
   // The campus panel comes back as its button, shut.
@@ -187,9 +168,10 @@ test("a walk to a room goes into its building, up to its floor and into the room
   // On the floor, not in the air or under it.
   const st = ((await walker(page, "list")) as { walkers: { height: number; indoor: { floor: number } }[] }).walkers[0]!;
   expect(st.indoor.floor).toBe(30);
-  // The panels keep clear of the floor list and the building's dock; inside, the menu shuts.
-  await expect(page.locator("#walker-menu")).toBeHidden();
+  // The panels keep clear of the floor list and the building's dock.
+  // The toolbar is drawn only in the game, with the HUD hidden or beside the compact social panel (WalkerPanel.tsx).
   for (const part of [".hud-toolbar", ".walker-moves"]) {
+    if ((await page.locator(part).count()) === 0) continue;
     const panel = (await page.locator(part).boundingBox())!;
     for (const other of [".floors", ".dock"]) {
       const box = await page.locator(other).first().boundingBox();
@@ -221,7 +203,7 @@ test("on a scooter the walker goes faster on the same ways; a drone flies in its
   test.slow();
   await open(page, `?walk=1&${QUERY}`);
   await ready(page);
-  await expect(page.locator("#game-panel")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("#game-panel")).toHaveCount(0);
   // Switch to map view so CI's software renderer runs the programmatic scooter/drone flights quickly.
   await walker(page, "view", { view: "map" });
   const state = async () => ((await walker(page, "list")) as { walkers: { at: [number, number]; height: number; ride: string; speed: number; altitude?: number; indoor?: unknown }[] }).walkers[0]!;
@@ -313,7 +295,7 @@ test("on a scooter the walker goes faster on the same ways; a drone flies in its
   await page.locator("#walker-hud").click();
   await expect(page.locator("#walker-panel")).not.toHaveClass(/hud-hidden/);
   // Closing returns to the campus map.
-  await page.locator("#walker-close").click();
+  await page.locator("#view-mode-map").click();
   await expect(page.locator("#walker-panel")).toHaveCount(0);
   await expect(page.locator(".topbar")).toBeVisible();
 });
@@ -342,7 +324,7 @@ test("Study Quest opens directly from Play / ?walk=1; Harbour-Night HUD opens wi
   const game = () => page.evaluate(() => (window.__scene as unknown as GameScene).game?.state());
   const until = (test: string) => page.waitForFunction((t) => new Function("g", `return !!g && (${t})`)((window.__scene as unknown as GameScene).game?.state()), test, { timeout: 180_000, polling: 100 });
 
-  await open(page, `?walk=1&${QUERY}`);
+  await open(page, `?walk=1&game=1&${QUERY}`);
   await ready(page);
   await expect(page.locator("#game-panel")).toBeVisible({ timeout: 20_000 });
   await expect(page.locator("#game-title")).toHaveCount(0);
@@ -468,7 +450,7 @@ test("Study Quest opens directly from Play / ?walk=1; Harbour-Night HUD opens wi
 
   expect(JSON.parse((await page.evaluate(() => localStorage.getItem("studyQuest.settings"))) ?? "{}")).not.toHaveProperty("reducedMotion");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.locator("#walk-start").click();
+  await open(page, `?walk=1&game=1&${QUERY}`);
   await expect(page.locator("#game-panel")).toBeVisible({ timeout: 20_000 });
   expect(await page.evaluate(() => (window.__scene as unknown as { game: { reducedMotion: boolean } }).game.reducedMotion)).toBe(true);
   await page.keyboard.press("p");
@@ -587,7 +569,7 @@ test("a walker view that stands still is drawn once, however long a frame takes"
   // (#53). Here the page's clock stands still, and frames are let through a second and a half apart.
   await page.clock.install();
   await page.clock.pauseAt(Date.now() + 1000);
-  await page.goto(`./?walk=1&view=eyes&${QUERY}`);
+  await page.goto(`./?walk=1&game=1&view=eyes&${QUERY}`);
   await expect(page.locator(".splash")).toHaveCount(0);
   await expect
     .poll(async () => {
@@ -631,7 +613,7 @@ test.describe("on a phone", () => {
     type GameScene = {
       game: { state(): { phase: string; vehicles: { id: number }[]; humans: { id: number }[] } | undefined; quest?: { seconds: number } };
     };
-    await open(page, `?walk=1&${QUERY}`);
+    await open(page, `?walk=1&game=1&${QUERY}`);
     await ready(page);
     await expect(page.locator("#game-panel")).toBeVisible({ timeout: 20_000 });
     await expect(page.locator("#game-title")).toHaveCount(0);
