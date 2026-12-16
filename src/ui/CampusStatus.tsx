@@ -7,6 +7,7 @@ import { intlLocale, pick, t, tn } from "../app/i18n.ts";
 import { busyBuildings, data, goHome, selBuilding, selCampus, sessionsNow } from "../app/state.ts";
 import { stopWalking, walkerOn } from "../app/walker.ts";
 import { ABOUT_HREF, Icon, SCHOOLS_HREF, absentLayers, campusName, noCodes, noIndoor } from "./common.tsx";
+import { openSchoolsPanel, schoolsUiIsPanel } from "./SchoolsPanel.tsx";
 import { notTeachingReason, previewTeachingDay } from "./TimePanel.tsx";
 import { statusLine } from "./TopBar.tsx";
 
@@ -144,7 +145,18 @@ export function StatusPanel() {
             </select>
           </label>
         )}
-        <a class="campus-home" id="all-schools" href={SCHOOLS_HREF} title={t("campus.allSchoolsTitle")}>
+        <a
+          class="campus-home"
+          id="all-schools"
+          href={SCHOOLS_HREF}
+          title={t("campus.allSchoolsTitle")}
+          onClick={(e) => {
+            if (!schoolsUiIsPanel()) return;
+            e.preventDefault();
+            stripOpen.value = false;
+            void openSchoolsPanel();
+          }}
+        >
           {t("campus.allSchools")}
         </a>
       </div>

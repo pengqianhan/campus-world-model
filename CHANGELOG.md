@@ -7,6 +7,10 @@ requests.
 A change to what the site does or shows adds its line here, and the README's
 [What's new](README.md#whats-new) says it in a few words (see [docs/standards.md](docs/standards.md)).
 
+## 2026-12-17
+
+- **Choose a campus like a map.** "All schools" opens a full-screen list of campuses, dark like the map's panels: each campus a card with a picture of its own map, its city and what the map shows, and a "Class times" tag where its timetable is loaded (none is today). The root and the page for an unknown address wear the same look. A second form of the list, a panel that drops over the map, can be tried with `?schools=panel` on any map, to choose between the two. On a first visit a bubble under Street Walk says what it is for; it goes at the first click or tap and does not come back on any campus.
+
 ## 2026-12-16
 
 - **Straight to a campus.** campusworldmodel.com opens the campus you last visited, or the University of Auckland's on a first visit, instead of asking you to choose; "All schools" on a map shows every New Zealand campus as a card. About is its own short page, /about/: the notice, the credits and one table of each campus's own data and what its map cannot show, with the reasons folded away. The collection of campus worlds made by others, their pages and the globe are gone.

@@ -739,3 +739,70 @@ test("a building opens on the floor at street level, and the floors under the gr
   await expectRealRender(page);
   await shot(page, "19-below-ground");
 });
+
+test("a first look at the map: a bubble under Street Walk says what it is for, once for the whole site, and lets the first click through", async ({ page }) => {
+  await open(page, "?light=day");
+  const hint = page.locator("#walk-hint");
+  await expect(hint).toBeVisible();
+  await expect(hint).toHaveText("Walk the campus and meet the people here");
+  // under the switch's Street Walk half, taking no clicks of its own and not moving
+  const walk = (await page.locator("#view-mode-walk").boundingBox())!;
+  const box = (await hint.boundingBox())!;
+  expect(box.y).toBeGreaterThan(walk.y + walk.height);
+  expect(box.y - (walk.y + walk.height)).toBeLessThan(20);
+  expect(Math.abs(box.x + box.width / 2 - (walk.x + walk.width / 2))).toBeLessThan(4);
+  expect(await hint.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
+  expect(await hint.evaluate((el) => el.getAnimations().length)).toBe(0);
+  await shot(page, "01-walk-hint");
+  // The first click goes where it was meant, and the bubble goes with it, for good.
+  await page.locator("#status-toggle").click();
+  await expect(page.locator("#status-strip")).toBeVisible();
+  await expect(hint).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("campus.walkHint.v1"))).toBe("1");
+  await page.reload();
+  await settle(page);
+  await expect(page.locator("#view-mode-walk")).toBeVisible();
+  await expect(hint).toHaveCount(0);
+});
+
+test("with ?schools=panel, All schools opens the list of campuses as a panel over the map, read from the site's schools.json", async ({ page }) => {
+  // The list as scripts/build-root.ts writes it at the root (scripts/lib/picker.ts, schoolsJson): two schools here.
+  const text = (name: string, city: string) => ({ en: { name, city, form: "Buildings only" }, zh: { name, city, form: "仅建筑模型" } });
+  const list = {
+    schools: [
+      { id: "uoa", href: "/uoa/", site: "UoA World Model", reo: "Waipapa Taumata Rau", thumb: "/thumbs/uoa.jpg", timetable: false, text: text("University of Auckland", "Auckland") },
+      { id: "vuw", href: "/vuw/", site: "VUW World Model", thumb: "/thumbs/vuw.jpg", timetable: true, text: text("Victoria University of Wellington", "Wellington") },
+    ],
+  };
+  const asked: string[] = [];
+  await page.route("**/schools.json", (route) => {
+    asked.push(route.request().url());
+    return route.fulfill({ json: list, headers: { "access-control-allow-origin": "*" } });
+  });
+  await page.route("**/thumbs/*.jpg", (route) => route.fulfill({ path: `docs/thumbs/${route.request().url().split("/").pop()}` }));
+  await open(page, "?light=day&schools=panel");
+  await openStrip(page);
+  await page.locator("#all-schools").click();
+  const panel = page.locator("#schools-panel");
+  await expect(panel).toBeVisible();
+  await expect(page.locator("#status-strip")).toBeHidden();
+  // On the Cloudflare site, its own root; on any other copy, the Cloudflare site's.
+  const root = new URL(page.url()).pathname.startsWith("/uoa/") ? new URL("/", page.url()).href : "https://campusworldmodel.com/";
+  expect(asked).toEqual([`${root}schools.json`]);
+  await expect(panel.locator("li")).toHaveCount(2);
+  await expect(panel.locator('li[data-school="uoa"]')).toContainText("You are here");
+  await expect(panel.locator('li[data-school="uoa"] a')).toHaveAttribute("aria-current", "page");
+  await expect(panel.locator('li[data-school="vuw"] a')).toHaveAttribute("href", `${root}vuw/`);
+  await expect(panel.locator('li[data-school="vuw"]')).toContainText("Class times");
+  await expect(panel.locator('li[data-school="vuw"] img')).toHaveAttribute("src", `${root}thumbs/vuw.jpg`);
+  await expect(panel.locator(".schools-panel-pictures a")).toHaveAttribute("href", `${root}about/#shared`);
+  await shot(page, "01-schools-panel");
+  // Escape shuts it, and so does a click on the map beside it.
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await openStrip(page);
+  await page.locator("#all-schools").click();
+  await expect(panel).toBeVisible();
+  await page.mouse.click(10, page.viewportSize()!.height - 10);
+  await expect(panel).toHaveCount(0);
+});

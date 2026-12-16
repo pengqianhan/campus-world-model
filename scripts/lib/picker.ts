@@ -97,6 +97,10 @@ export function schoolLine(school: PickerSchool, shared: Words) {
     form: word(shared, `picker.form.${schoolForm(school.meta)}`),
     date,
     snapshot: word(shared, "picker.snapshot", { date: longDate(date, shared) }),
+    /** The picture on its card: its map as it opens, docs/thumbs/<id>.jpg (scripts/research/thumbs.mjs), at the site's /thumbs/. */
+    thumb: `/thumbs/${school.id}.jpg`,
+    /** Whether its map shows class times: its timetable is loaded (schedule.json), as About tells it. */
+    timetable: school.about.schedule.available,
   };
 }
 
@@ -113,7 +117,7 @@ export const OWN_COUNTRY = "New Zealand";
  * The page is hidden while it goes, so the list does not flash.
  */
 export function rootScript(ids: readonly string[]): string {
-  return `(function(){var ids=${JSON.stringify(ids)};var go=function(to){document.documentElement.className="going";location.replace(to)};` +
+  return `(function(){var ids=${JSON.stringify(ids)};var go=function(to){document.documentElement.className+=" going";location.replace(to)};` +
     `var m=/^#about(?:-([a-z][a-z0-9-]*))?$/.exec(location.hash);if(m){go("/about/"+(m[1]?"#"+m[1]:""));return}` +
     `if(/(^|&)all(=|&|$)/.test(location.search.slice(1)))return;` +
     `var id=null;try{id=localStorage.getItem(${JSON.stringify(LAST_SCHOOL_KEY)})}catch(e){}` +
@@ -171,6 +175,29 @@ main>h2,.credits h2{margin:24px 0 8px;font:600 1.25rem/1.25 var(--font-display)}
 .about-school ul{margin:6px 0 0;padding-left:18px}
 .about-school p{margin:6px 0 0}
 @media (max-width:640px){.schools-data tbody th{white-space:normal}.schools-data th,.schools-data td{padding:6px 8px}}
+html.select{background:var(--panel)}
+.select body{background:radial-gradient(120% 80% at 50% 0%,#1d3242 0%,var(--panel) 55%,var(--ink) 100%);color:var(--text)}
+.select main{max-width:76rem}
+.select .lead{color:var(--muted)}
+.select .notice{border-left-color:var(--accent);background:rgba(255,255,255,.05);color:var(--muted)}
+.select .top a{color:var(--muted)}
+.select .top a:hover{background:rgba(255,255,255,.08);color:var(--text)}
+.select .top a:focus-visible{outline-color:var(--accent)}
+.select .country{color:var(--text)}
+.select .schools{grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:16px}
+.select .schools>li{padding:0;overflow:hidden;border-color:rgba(255,255,255,.08);background:#1a2a37;color:var(--text);box-shadow:0 6px 24px rgba(0,0,0,.25);transition:transform .15s ease-out,border-color .15s ease-out}
+.select .schools>li:hover{border-color:var(--accent);box-shadow:0 10px 32px rgba(0,0,0,.35);transform:translateY(-3px)}
+.select .thumb{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;background:#2a3b48}
+.select .info{padding:12px 16px 16px}
+.select .site{color:var(--accent)}
+.select .reo{color:var(--muted)}
+.select .facts{color:var(--muted)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.tags li{padding:2px 9px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--muted);font-size:.75rem;font-weight:600}
+.tags li.on{background:rgba(255,180,84,.18);color:#ffd08f}
+.pictures{margin:24px 0 0;color:var(--muted);font-size:.8125rem}
+.pictures a{color:#9fd0ff}
+@media (prefers-reduced-motion:reduce){.select .schools>li{transition:none}.select .schools>li:hover{transform:none}}
 `.trim();
 
 /** The GitHub mark, as the app draws it (src/ui/icons.ts). */
@@ -217,12 +244,17 @@ function schoolList(shared: Words, schools: PickerSchool[]): string {
   const e = escapeHtml;
   const card = (school: PickerSchool) => {
     const s = schoolLine(school, shared);
+    // The picture says nothing the card's words do not, so it is left out of what a screen reader reads.
     return [
       `<li data-school="${e(s.id)}">`,
+      `<img class="thumb" src="${e(s.thumb)}" width="640" height="400" alt="" loading="lazy" decoding="async">`,
+      `<div class="info">`,
       `<p class="site">${e(s.site)}</p>`,
       `<h3><a href="${e(s.href)}">${e(s.name)}</a></h3>`,
       s.reo ? `<p class="reo" lang="mi">${e(s.reo)}</p>` : "",
-      `<p class="facts"><span>${e(s.city)}</span><span>${e(s.form)}</span><span>${e(s.snapshot)}</span></p>`,
+      `<p class="facts"><span>${e(s.city)}</span><span>${e(s.snapshot)}</span></p>`,
+      `<ul class="tags"><li>${e(s.form)}</li>${s.timetable ? `<li class="on">${e(word(shared, "picker.timetable"))}</li>` : ""}</ul>`,
+      `</div>`,
       `</li>`,
     ].join("");
   };
@@ -232,6 +264,8 @@ function schoolList(shared: Words, schools: PickerSchool[]): string {
     `<ul class="schools" aria-label="${e(OWN_COUNTRY)}">`,
     ...schools.map(card),
     `</ul>`,
+    // The pictures are the maps, drawn from OpenStreetMap and LINZ data: their credits are About's.
+    `<p class="pictures">${e(word(shared, "picker.pictures"))} <a href="/about/#shared">${e(word(shared, "picker.picturesLink"))}</a></p>`,
     `</section>`,
   ].join("\n");
 }
@@ -246,16 +280,18 @@ interface PageParts {
   /** The bar's first link: to About, or from About back to the list. */
   nav: { id: string; href: string; text: string };
   body: string;
+  /** The map-select look, dark like the map's panels: the root, ?all and the page for an unknown path. About is not. */
+  select?: boolean;
 }
 
 function page(shared: Words, p: PageParts): string {
   const e = escapeHtml;
   return `<!doctype html>
-<html lang="en">
+<html lang="en"${p.select ? ` class="select"` : ""}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#dfe8ec">
+<meta name="theme-color" content="${p.select ? "#14222e" : "#dfe8ec"}">
 <meta name="description" content="${e(p.description)}">
 <meta property="og:title" content="${e(p.documentTitle)}">
 <meta property="og:description" content="${e(p.description)}">
@@ -303,6 +339,7 @@ export function pickerPages(schools: PickerSchool[], shared: Words): { index: st
     ].join("\n"),
     nav: aboutNav,
     body: listBody(word(shared, "picker.lead")),
+    select: true,
   });
   const notFound = page(shared, {
     documentTitle: word(shared, "picker.notFound.documentTitle"),
@@ -311,6 +348,7 @@ export function pickerPages(schools: PickerSchool[], shared: Words): { index: st
     head: `<meta name="robots" content="noindex">`,
     nav: aboutNav,
     body: listBody(word(shared, "picker.notFound.lead")),
+    select: true,
   });
   const links = { repo: REPO, landmarkLidar: LANDMARK_LIDAR, linzElevationCredit: LINZ_ELEVATION_CREDIT };
   const about = page(shared, {
@@ -325,6 +363,38 @@ export function pickerPages(schools: PickerSchool[], shared: Words): { index: st
     ].join("\n"),
   });
   return { index, notFound, about };
+}
+
+/** A school as the maps' own list of campuses has it (schools.json, src/ui/SchoolsPanel.tsx): its text in each language the site has words in. */
+export interface SchoolsJsonEntry {
+  id: string;
+  href: string;
+  site: string;
+  reo?: string;
+  thumb: string;
+  timetable: boolean;
+  text: Record<string, { name: string; city: string; form: string }>;
+}
+
+/**
+ * schools.json, at the site's root: the list of campuses for the maps' own panel, in the order of the root's list.
+ * `languages` are the locale files' words by their code (en, zh); a language whose words lack a school's name,
+ * city or form falls back to English for it.
+ */
+export function schoolsJson(schools: PickerSchool[], shared: Words, languages: Record<string, Words>): { schools: SchoolsJsonEntry[] } {
+  return {
+    schools: schools.map((school) => {
+      const s = schoolLine(school, shared);
+      const form = schoolForm(school.meta);
+      const text = Object.fromEntries(
+        Object.entries(languages).map(([code, w]) => {
+          const or = (key: string, fallback: string) => lookupWords(w, key) ?? fallback;
+          return [code, { name: or(`picker.schools.${s.id}.name`, s.name), city: or(`picker.schools.${s.id}.city`, s.city), form: or(`picker.form.${form}`, s.form) }];
+        }),
+      );
+      return { id: s.id, href: s.href, site: s.site, ...(s.reo ? { reo: s.reo } : {}), thumb: s.thumb, timetable: s.timetable, text };
+    }),
+  };
 }
 
 /**

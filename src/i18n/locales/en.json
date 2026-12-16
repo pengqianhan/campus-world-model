@@ -35,6 +35,13 @@
     "more": "Other campuses…",
     "allSchools": "All schools",
     "allSchoolsTitle": "Campus World Model: every school's map",
+    "chooseTitle": "Choose a campus",
+    "chooseClose": "Close the list of campuses",
+    "here": "You are here",
+    "timetable": "Class times",
+    "loading": "Loading campuses…",
+    "pictures": "Each picture is the campus's own map, drawn from OpenStreetMap and LINZ data.",
+    "picturesLink": "Credits and licences",
     "notOnMap": "Not on the 3D map yet",
     "notOnMapLong": "This campus is in the data, but not modelled in 3D."
   },
@@ -867,6 +874,9 @@
       "buildings": "Buildings only"
     },
     "snapshot": "Campus snapshot: {date}",
+    "timetable": "Class times",
+    "pictures": "Each picture is the campus's own map, drawn from OpenStreetMap and LINZ data.",
+    "picturesLink": "Credits and licences",
     "notFound": {
       "documentTitle": "No page at this address · Campus World Model (unofficial student project)",
       "heading": "No page at this address",
@@ -1255,5 +1265,8 @@
       "antigravity": "Paste into ~/.gemini/config/mcp_config.json (or .agents/mcp_config.json).",
       "cursor": "Paste into .cursor/mcp.json or any client supporting standard mcpServers url."
     }
+  },
+  "walkHint": {
+    "text": "Walk the campus and meet the people here"
   }
 }

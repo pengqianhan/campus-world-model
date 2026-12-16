@@ -69,6 +69,10 @@ on the list, and sends an address from before About moved (`/#about-<id>`) to `/
 `/?all` stays and shows the list of campuses, which is also there as static HTML for search engines;
 the maps' "All schools" links there. `404.html` and `about/index.html` run no script. To make them
 on your machine after the same layout: `node scripts/build-root.ts .github/schools.json site`.
+Beside them it copies each card's picture, `docs/thumbs/<id>.jpg`, to `thumbs/`, and writes
+`schools.json`, the list the maps' own panel of campuses reads. Retake the pictures after a change
+to how the map looks: serve that layout and run
+`node scripts/research/thumbs.mjs http://localhost:<port>/ <id> ...`.
 
 A pull request from a branch of this repository also gets a preview on the same Pages project, at
 `https://<branch>.<project>.pages.dev/uoa/` (the list of campuses at `/?all`), once its checks pass; the pull request's "View
