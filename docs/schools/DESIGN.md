@@ -324,7 +324,7 @@ built in. Each goes one of two ways:
 | Base path: `base` in `vite.config.ts`, `baseURL` in `playwright.config.ts` | `BASE_PATH=/<id>/`. With no `BASE_PATH` the default stays `/campus-world-model/` for `uoa`, and is `/<id>/` for any other school. `playwright.config.ts` takes `SCHOOL` too: its `baseURL` (and the `webServer` address it waits on) becomes `http://localhost:4273/<id>/` for a school other than `uoa`, and it picks the tests (section 8). `LOCAL` in `scripts/walker/daemon.ts` follows the same rule |
 | Names and words: `index.html`, `en.json`, `REPO`, `USER_AGENT`, `CAMPUS_SPAN` | `index.html` and the locale overlay for each school; `REPO` and `USER_AGENT` shared (one project); `CAMPUS_SPAN` in the descriptor |
 | Look: `src/scene/palette.ts`, `public/favicon.svg`, the accent | shared, the project's own (section 6) |
-| About and the Tsinghua World Model: `scripts/lib/about.ts`, `INSPIRED_BY` | shared: one page at the root, one section of About a school (section 7) |
+| About: `scripts/lib/about.ts` | shared: one page at `/about/`, one section a school (section 7) |
 | Landmarks: `landmarks/<name>/placement.json` | gains `school`; a file without it is the University of Auckland's, so the Clock Tower's does not change. `src/app/landmarks.ts` keeps the landmarks of the school being built |
 
 **How the app gets its school.** `vite.config.ts` reads `SCHOOL` (default `uoa`) and points the
@@ -394,6 +394,10 @@ the same Vite plugin. Two of those texts are not in `en.json` today (the `og:des
 
 ## 7. The school picker at the root
 
+Since 2026-12-16 the root sends a visitor straight on to a campus and About has a page of its
+own: the last bullet, "Straight to a campus", replaces what the ones above it say about the page,
+its script and About.
+
 - **What.** A static page at `/`: no WebGL and no script. For each school, its full name (and its
   name in te reo Māori where the school uses one), its city, its form in plain words ("buildings,
   floors and rooms", "buildings and room codes", "buildings only"), the date of its snapshot and a
@@ -410,16 +414,24 @@ the same Vite plugin. Two of those texts are not in `en.json` today (the `og:des
   coverage, its limits and its privacy. On the heading's line, at its right, two plain links: About,
   and the source code on GitHub, with its mark (above the heading on a narrow screen). A school's page has no About of its own: its attribution and its "Why?"
   links open its section, `/#about-<id>`, which shows About.
-- **Campus worlds (the maintainer, 2026-11-20 and 21; PROGRESS.md, "Decisions", A global collection of
-  campus worlds).** The page became a collection of 3D campus worlds from around the world. The list
-  holds this site's schools ("Map on this site") and worlds made by others (`src/worlds/worlds.json`),
-  by country; each world by others has a static page at `/worlds/<id>/` (`scripts/lib/worlds-pages.ts`).
-  On a wide screen the list stands on the left and a globe on the right (`src/globe/`, built by
-  `scripts/lib/globe-build.ts` from `build-root.ts`): one module script, which loads three.js only
-  where WebGL can draw, and leaves the static list as the page where it cannot. The questions left the
-  page; a note under the list says how to add a world, through the issue form "A campus world". The
-  Tsinghua World Model's card became a line of About and the globe's one line of lineage. The 404 page
-  still runs no script.
+- **Campus worlds (2026-11-20 to 2026-12-16).** For a time the page was a collection of 3D campus
+  worlds from around the world, with a globe. Both are gone (see below).
+- **Straight to a campus (the maintainer, 2026-12-16; PROGRESS.md, "Decisions", One neutral
+  address).** Each school is a map to walk and meet people in, so the root no longer asks a visitor
+  to choose. One inline script in its head sends them on to the campus they last opened (each map
+  writes its id to `localStorage`, `campus.lastSchool.v1`), or to `/uoa/` on a first visit; the
+  ids it accepts are the list's, so nothing else in storage is followed. `/?all` stays: the maps'
+  "All schools" links there, and the same list of cards, grouped by country, is the page's static
+  HTML for search engines and for a browser without script. An old `/#about-<id>` goes to
+  `/about/#<id>`. About is its own static page, `/about/`, as short as a project's About: the unofficial notice,
+  the MIT licence and the source code; "Credits and licences", each as its licence asks (holder,
+  licence linked to its text, source): OpenStreetMap (ODbL, which the derived data keeps), the ground
+  heights (the notice of LINZ, Mapzen/Tilezen, USGS and NOAA, CC BY 3.0 NZ) and Open-Meteo's weather
+  (CC BY 4.0); one table, a row a school, with its own sources and each one's notice (the LiDAR's
+  CC BY 4.0 credit on the University of Auckland's row) and the layers its map does not show; and, folded
+  in a `<details>` a school, why each is missing. The school's id (`#<id>`) is inside its details,
+  so a map's "Why?" opens them. How the maps are made stays on GitHub. Campus worlds made by others, their pages at
+  `/worlds/<id>/` and the globe were taken out; `/worlds/` addresses are now plain 404s.
 - **`_redirects`.** The line `/ /uoa/ 302` comes out in the same commit that ships the picker, and
   not before. That is deployment, so it is a gate.
 - **When.** With the second school (decision 6). Until then the root keeps redirecting. A visitor

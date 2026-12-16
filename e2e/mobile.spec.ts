@@ -1,6 +1,6 @@
 // Criterion 6: on a 390 px wide phone the campus is visible and search leads to building and room details.
 import { expect, test, type Page } from "@playwright/test";
-import { expectRealRender, open, openRoot, params, settle, shot } from "./helpers.ts";
+import { expectRealRender, open, openAbout, params, settle, shot } from "./helpers.ts";
 
 test("6. phone: search for a room and see the building and class information", async ({ page }) => {
   await open(page, "?light=day");
@@ -65,20 +65,13 @@ test("6. phone: search for a room and see the building and class information", a
   await settle(page);
   await expect(bar).toContainText("Engineering");
 
-  // About is reachable and readable: on the page at the site's root since 2026-11-10, from its bar.
-  // The page lists the campus worlds by country, the others' worlds among them; About is hidden until asked for.
-  await openRoot(page);
-  await expect(page.locator("#about")).toBeHidden();
-  await expect(page.locator('li[data-world="tsinghua"] a')).toBeVisible();
-  await page.locator("#about-link").tap();
-  await expect(page.locator("#about")).toBeInViewport();
-  await expect(page.locator("#about-uoa .unofficial")).toBeVisible();
-  await expect(page.locator("#inspired-by")).toBeVisible();
+  // About is reachable and readable on a phone: at the site's /about/ since 2026-12-16, one section a school,
+  // the reasons a map links to opened and brought into view.
+  await openAbout(page, "#uoa");
+  await expect(page.locator("#uoa")).toBeInViewport();
+  await expect(page.locator("#schools-link")).toHaveAttribute("href", "/?all");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
   await shot(page, "06-mobile-about");
-  // Close hides it again.
-  await page.locator("#about-close").tap();
-  await expect(page.locator("#about")).toBeHidden();
 });
 
 test("phone: a tap on an unnamed space says its type on the campus map, inside the screen, and selects nothing", async ({ page }) => {

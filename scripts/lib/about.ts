@@ -1,9 +1,7 @@
-// About, on the page at the site's root: the maintainer moved it there from each school's page on 2026-11-10,
-// with the Tsinghua World Model. Each school has a section of its own, in its own words (its overlay laid
-// over src/i18n/locales/en.json), made from the files its site publishes, as src/ui/AboutPanel.tsx made
-// it inside the school's page until then: the unofficial notice, what the site shows and how, every
-// source with its link, snapshot date and licence, the buildings drawn in detail, the coverage, the known
-// limitations, privacy, and when its data was built. Static HTML: no script.
+// About, at the site's /about/ (scripts/lib/picker.ts): the maintainer moved it there from each school's page on
+// 2026-11-10 and cut it short on 2026-12-16. Each school has a section of its own, in its own words (its overlay
+// laid over src/i18n/locales/en.json), made from the files its site publishes: the unofficial notice, every source
+// with its link and licence and the credits they ask for, and why each absent layer is absent. Static HTML: no script.
 import fs from "node:fs";
 import path from "node:path";
 import type { Words } from "../../src/shared/school.ts";
@@ -100,17 +98,8 @@ export function longDate(date: string, words: Words): string {
   return new Intl.DateTimeFormat(locale(words), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
-/** The date, in Auckland, that an ISO time falls on (aucklandWallTime of src/shared/time.ts); anything else as it is. */
-function aucklandDate(iso: string): string {
-  if (Number.isNaN(Date.parse(iso))) return iso;
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Pacific/Auckland", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(iso));
-  const get = (t: string) => parts.find((p) => p.type === t)!.value;
-  return `${get("year")}-${get("month")}-${get("day")}`;
-}
-
 const list = (words: Words, items: string[]) => new Intl.ListFormat(locale(words), { type: "conjunction" }).format(items);
 const link = (href: string, text: string) => `<a href="${e(href)}" rel="noopener noreferrer">${e(text)}</a>`;
-const section = (title: string, body: string) => `<section><h4>${e(title)}</h4>${body}</section>`;
 
 /** The links of the LiDAR the landmarks are measured from and of LINZ's credit page (src/app/links.ts). */
 export interface AboutLinks {
@@ -119,85 +108,95 @@ export interface AboutLinks {
   linzElevationCredit: string;
 }
 
-/** One school's About, as an article headed by its site's name, its id the anchor its page links to (#about-<id>). */
-export function schoolAboutHtml(id: string, site: string, words: Words, a: SchoolAbout, links: AboutLinks): string {
-  const c = a.meta.coverage;
-  const n = (x: number) => x.toLocaleString(locale(words));
-  const pct = (x: number) => (c.sessions ? ` (${Math.round((x / c.sessions) * 100)}%)` : "");
-  const absent = new Set(absentLayers(a.meta));
-  const buildingsOnly = absent.has("indoor");
-  const available = a.schedule.available;
-  const what = buildingsOnly ? word(words, a.noCodes ? "about.whatBuildingsNames" : "about.whatBuildings") : available ? word(words, "about.what") : word(words, "about.whatNoTimetable");
-  const how = buildingsOnly ? word(words, a.noCodes ? "about.howBuildingsNames" : "about.howBuildings") : word(words, "about.how");
-  const sources = a.meta.sources
-    .map(
-      (s) =>
-        `<li>${link(s.url, s.name)}<dl><dt>${e(word(words, "about.sourceProvides"))}</dt><dd>${e(s.provides)}</dd>` +
-        `<dt>${e(word(words, "about.sourceSnapshot"))}</dt><dd><time datetime="${e(s.snapshotDate)}">${e(longDate(s.snapshotDate, words))}</time></dd>` +
-        `<dt>${e(word(words, "about.sourceLicence"))}</dt><dd>${e(s.licence)}</dd></dl></li>`,
-    )
-    .join("");
-  const L = a.landmarks;
-  const landmarks =
-    L.detailed.length + L.measured.length > 0
-      ? section(
-          word(words, "about.landmarksTitle"),
-          `<p class="landmarks">${e(word(words, "about.landmarks", { buildings: list(words, L.detailed) }))}</p>` +
-            L.credits.map((x) => `<p class="landmark-credit">${e(word(words, "about.landmarksOtherSource", { buildings: list(words, x.buildings), credit: x.credit }))}</p>`).join("") +
-            (L.measured.length ? `<p class="measured">${e(word(words, "about.measured", { buildings: list(words, L.measured) }))}</p>` : "") +
-            `<p class="landmark-links">${link(links.landmarkLidar, word(words, "about.landmarksLidar"))} · ${link(links.linzElevationCredit, word(words, "about.landmarksCredit"))} · ${link(`${links.repo}/tree/main/landmarks`, word(words, "about.landmarksLink"))}</p>`,
-        )
-      : "";
-  const row = (key: string, value: string, sub = false) => `<tr${sub ? ' class="sub"' : ""}><th>${e(word(words, key))}</th><td>${e(value)}</td></tr>`;
-  const coverage = [
-    row("about.coverage.buildings", n(c.buildings)),
-    row("about.coverage.buildingsOnMap", n(c.buildingsOnMap), true),
-    c.buildingsExcluded !== undefined
-      ? row(a.meta.sources.some((x) => x.id === "campus-map") ? "about.coverage.buildingsExcludedByMap" : "about.coverage.buildingsExcluded", n(c.buildingsExcluded), true)
-      : "",
-    ...(absent.has("indoor") ? [] : [row("about.coverage.rooms", n(c.rooms)), row("about.coverage.indexedRooms", n(c.indexedRooms)), row("about.coverage.planShapes", n(c.planShapes))]),
-    absent.has("subjects") ? "" : row("about.coverage.subjects", n(c.subjects)),
-    ...(absent.has("timetable") ? [] : [row("about.coverage.courses", n(c.courses)), row("about.coverage.sessions", n(c.sessions))]),
-    ...(available
-      ? [
-          row("about.coverage.sessionsRoom", n(c.sessionsLocatedToRoom) + pct(c.sessionsLocatedToRoom), true),
-          row("about.coverage.sessionsFloor", n(c.sessionsLocatedToFloor) + pct(c.sessionsLocatedToFloor), true),
-          row("about.coverage.sessionsBuilding", n(c.sessionsLocatedToBuilding) + pct(c.sessionsLocatedToBuilding), true),
-          row("about.coverage.sessionsExcluded", n(c.sessionsExcluded), true),
-        ]
-      : []),
+/** The licences About names, each linked to its text, as CC BY asks ("a URI or hyperlink to the licence"). */
+export const LICENCE_LINKS = {
+  odbl: "https://opendatacommons.org/licenses/odbl/1-0/",
+  ccBy3Nz: "https://creativecommons.org/licenses/by/3.0/nz/",
+  ccBy4: "https://creativecommons.org/licenses/by/4.0/",
+  openMeteo: "https://open-meteo.com/en/licence",
+};
+
+/**
+ * The limit that says why a layer is absent (about.limits.*), keyed by the layer: what the strip's and the building
+ * card's "Why?" links open (src/ui/CampusStatus.tsx, src/ui/BuildingView.tsx).
+ */
+const LAYER_LIMIT: Partial<Record<Layer, string>> = { timetable: "about.limits.timetable", indoor: "about.limits.rooms", calendar: "about.limits.calendar", subjects: "about.limits.subjects" };
+
+/** A sentence ended with one stop, whether or not its text has one. */
+const sentence = (text: string) => e(/[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
+
+/** What About is made from for one school. */
+export interface AboutSchool {
+  id: string;
+  /** Its site's name, "UoA World Model". */
+  site: string;
+  words: Words;
+  about: SchoolAbout;
+}
+
+/** Whether a source is the ground's heights, which every map takes from LINZ and About credits once. */
+const isTerrain = (s: Meta["sources"][number]) => /Elevation|Terrain/i.test(s.name);
+/** Whether a source is OpenStreetMap, which every map uses and About credits once. */
+const isOsm = (s: Meta["sources"][number]) => /^OpenStreetMap\b/.test(s.name);
+
+/**
+ * The layers a school's map does not show, each with the reason its words give: the layers its data says are
+ * absent, and its class times where none are loaded though it has them (the University of Auckland's, until they
+ * are published).
+ */
+export function missingLayers(a: SchoolAbout): Layer[] {
+  const absent = absentLayers(a.meta);
+  return !a.schedule.available && !absent.includes("timetable") ? ["timetable", ...absent] : absent;
+}
+
+/**
+ * About's body, under its lead (the maintainer, 2026-12-16: as short as a mature project's About). Its parts:
+ * - one line of credits for what every map is built from (OpenStreetMap and LINZ's ground heights, with their
+ *   licences and OpenStreetMap's copyright page);
+ * - one table, a row a school: its own sources, linked, and the layers its map does not show;
+ * - "Why some data is missing": for each school that lacks a layer, a closed <details> with the reason for each and
+ *   any other credit its landmarks name. Its contents carry the school's id, the anchor its map's "Why?" and
+ *   attribution link to (/about/#<id>), so the browser opens it when the address points there.
+ * How the maps are made, coverage and privacy are on GitHub.
+ */
+export function aboutBodyHtml(schools: AboutSchool[], words: Words, links: AboutLinks): string {
+  const terrain = schools[0]?.about.meta.sources.find(isTerrain);
+  const lic = (href: string, key: string) => link(href, word(words, `picker.about.licence.${key}`));
+  const credits = [
+    `<section class="credits" id="shared"><h2>${e(word(words, "picker.about.creditsHeading"))}</h2><ul>`,
+    `<li class="osm-attribution">${e(word(words, "picker.about.osmCredit"))} ${link("https://www.openstreetmap.org/copyright", word(words, "about.osmLink"))} · ${lic(LICENCE_LINKS.odbl, "odbl")}</li>`,
+    terrain ? `<li class="terrain-credit">${link(terrain.url, terrain.name)}: ${sentence(terrain.licence)} ${lic(LICENCE_LINKS.ccBy3Nz, "ccBy3Nz")}</li>` : "",
+    `<li class="weather-credit">${e(word(words, "picker.about.weatherCredit"))} ${link("https://open-meteo.com/", "Open-Meteo")} · ${lic(LICENCE_LINKS.openMeteo, "ccBy4")}</li>`,
+    `</ul><p>${e(word(words, "picker.about.universities"))}</p></section>`,
   ].join("");
-  const limit = (text: string, layer?: Layer) => `<li${layer ? ` data-layer="${layer}"` : ""}>${e(text)}</li>`;
-  const limits = [
-    limit(
-      available ? word(words, "about.limits.timetableLoaded", { date: longDate(a.schedule.snapshotDate ?? "", words) }) : word(words, "about.limits.timetable"),
-      absent.has("timetable") ? "timetable" : undefined,
-    ),
-    absent.has("timetable") ? "" : limit(word(words, "about.limits.scheduled")),
-    limit(word(words, "about.limits.rooms"), absent.has("indoor") ? "indoor" : undefined),
-    limit(word(words, "about.limits.heights", { height: a.floorHeight })),
-    limit(word(words, "about.limits.campuses")),
-    limit(word(words, "about.limits.context")),
-    limit(word(words, "about.limits.walker")),
-    limit(word(words, "about.limits.calendar"), absent.has("calendar") ? "calendar" : undefined),
-    absent.has("subjects") ? limit(word(words, "about.limits.subjects"), "subjects") : "",
-    limit(word(words, "about.limits.daylight")),
+  const layer = (l: Layer) => e(word(words, `picker.about.layers.${l}`));
+  const rows = schools.map(({ id, site, words: w, about: a }) => {
+    // each of its own sources with its holder's notice, kept as the source gives it
+    const own = a.meta.sources.filter((s) => !isTerrain(s) && !isOsm(s)).map((s) => `${link(s.url, s.name)}<small>${sentence(s.licence)}</small>`);
+    const L = a.landmarks;
+    if (L.detailed.length + L.measured.length > 0) {
+      own.push(
+        `${link(links.landmarkLidar, word(words, "picker.about.lidarName"))}<small class="landmark-lidar">${e(word(words, "picker.about.lidarCredit"))} ` +
+          `${lic(LICENCE_LINKS.ccBy4, "ccBy4")} · ${link(links.linzElevationCredit, word(w, "about.landmarksCredit"))}</small>`,
+      );
+    }
+    // any other source a landmark's sizes come from, with its own licence
+    for (const x of L.credits) own.push(`<small class="landmark-credit">${e(word(w, "about.landmarksOtherSource", { buildings: list(w, x.buildings), credit: x.credit }))}</small>`);
+    const missing = missingLayers(a);
+    const gap = missing.length ? `<a href="#${e(id)}">${missing.map(layer).join(", ")}</a>` : e(word(words, "picker.about.nothingMissing"));
+    return `<tr data-school="${e(id)}"${missing.length ? "" : ` id="${e(id)}"`}><th scope="row">${e(site)}</th><td>${own.length ? own.map((x) => `<div>${x}</div>`).join("") : e(word(words, "picker.about.osmOnly"))}</td><td>${gap}</td></tr>`;
+  });
+  const table = [
+    `<table class="schools-data">`,
+    `<thead><tr><th scope="col">${e(word(words, "picker.about.campus"))}</th><th scope="col">${e(word(words, "picker.about.own"))}</th><th scope="col">${e(word(words, "picker.about.missing"))}</th></tr></thead>`,
+    `<tbody>${rows.join("")}</tbody>`,
+    `</table>`,
   ].join("");
-  return [
-    `<article class="about-school" id="about-${e(id)}" data-school="${e(id)}">`,
-    `<h3>${e(site)}</h3>`,
-    `<div class="callout unofficial"><strong>${e(word(words, "about.unofficialTitle"))}</strong><p>${e(word(words, "about.unofficial"))}</p></div>`,
-    section(word(words, "about.whatTitle"), `<p>${e(what)}</p>`),
-    section(word(words, "about.howTitle"), `<p>${e(how)}</p>`),
-    section(
-      word(words, "about.sourcesTitle"),
-      `<ul class="sources">${sources}</ul><p class="osm-attribution">${e(word(words, "about.osm"))} ${link("https://www.openstreetmap.org/copyright", word(words, "about.osmLink"))}</p>`,
-    ),
-    landmarks,
-    section(word(words, "about.coverageTitle"), `<table class="coverage"><tbody>${coverage}</tbody></table>`),
-    section(word(words, "about.limitsTitle"), `<ul class="limits">${limits}</ul>`),
-    section(word(words, "about.privacyTitle"), `<p>${e(word(words, "about.privacy"))}</p>`),
-    `<p class="built">${e(word(words, "about.built", { date: longDate(aucklandDate(a.meta.generatedAt), words) }))}</p>`,
-    `</article>`,
-  ].join("\n");
+  const whys = schools.flatMap(({ id, site, words: w, about: a }) => {
+    const missing = missingLayers(a);
+    if (!missing.length) return [];
+    const reasons = missing.map((l) => `<li data-layer="${l}">${e(word(w, LAYER_LIMIT[l]!))}</li>`).join("");
+    return [`<details class="about-school" data-school="${e(id)}"><summary>${e(site)}</summary><div id="${e(id)}"><ul class="limits">${reasons}</ul></div></details>`];
+  });
+  return [credits, table, whys.length ? `<h2>${e(word(words, "picker.about.why"))}</h2>` : "", ...whys].filter(Boolean).join("\n");
 }

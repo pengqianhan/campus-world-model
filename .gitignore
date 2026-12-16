@@ -25,7 +25,6 @@ Thumbs.db
 data/raw/*
 !data/raw/osm/
 !data/raw/terrain/
-!data/raw/naturalearth/
 !data/raw/README.md
 
 # Playwright

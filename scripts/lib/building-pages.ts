@@ -8,7 +8,7 @@
 // No other space is named or given a code here, and a floor the map leaves blank says why, in the
 // map's own words. A building without learning spaces has no page of its own: the list links it to
 // the 3D map, so that no page is all but empty. Each building keeps its name as the source gives it.
-import { aboutHref, homeHref } from "../../src/app/links.ts";
+import { aboutHref, schoolsHref } from "../../src/app/links.ts";
 import type { Words } from "../../src/shared/school.ts";
 import type { Building, Campus, Floor, Meta, Room } from "../../src/shared/types.ts";
 import { lookupWords } from "../../src/shared/words.ts";
@@ -154,7 +154,7 @@ export function buildingPageFiles(input: BuildingPagesInput): PageFile[] {
   const open3d = word(words, "picker.buildings.open3d");
   const listName = word(words, "picker.buildings.crumb");
   const trail = [
-    { name: SITE_NAME, url: siteUrl(), href: homeHref(base, id) },
+    { name: SITE_NAME, url: siteUrl(), href: schoolsHref(base, id) },
     { name: site, url: siteUrl(`${id}/`) },
     { name: listName, url: listUrl },
   ];
@@ -169,7 +169,7 @@ export function buildingPageFiles(input: BuildingPagesInput): PageFile[] {
   const listed = new Set(groups.flatMap((g) => g.buildings));
   if (listed.size !== campus.buildings.length) throw new Error(`campus.json has buildings on no campus it lists: ${campus.buildings.filter((b) => !listed.has(b)).map((b) => b.id).join(", ")}`);
   const listBody = [
-    crumbs(words, [{ name: SITE_NAME, href: homeHref(base, id) }, { name: site, href: "../" }, { name: listName }]),
+    crumbs(words, [{ name: SITE_NAME, href: schoolsHref(base, id) }, { name: site, href: "../" }, { name: listName }]),
     `<h1>${e(word(words, "picker.buildings.heading"))}</h1>`,
     `<p class="lead">${e(word(words, showsFloors ? "picker.buildings.lead" : "picker.buildings.leadBuildings", { site }))}</p>`,
     `<p class="notice">${e(notice)}</p>`,
@@ -254,7 +254,7 @@ export function buildingPageFiles(input: BuildingPagesInput): PageFile[] {
       ].join("\n");
     };
     const body = [
-      crumbs(words, [{ name: SITE_NAME, href: homeHref(base, id) }, { name: site, href: "../../" }, { name: listName, href: "../" }, { name: title }]),
+      crumbs(words, [{ name: SITE_NAME, href: schoolsHref(base, id) }, { name: site, href: "../../" }, { name: listName, href: "../" }, { name: title }]),
       `<h1>${e(title)}</h1>`,
       `<p class="where">${e(`${where} · ${school}`)}</p>`,
       `<p class="lead">${e(counts(b))}</p>`,

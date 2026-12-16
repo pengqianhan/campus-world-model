@@ -719,65 +719,34 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
   (Victoria, if it goes live) is asked too, as the University of Auckland would be.
 - **One neutral address, one path per school.** The user plans to add other New Zealand universities
   and registered `campusworldmodel.com` with Cloudflare on 2026-10-13 (expires 2027-10-13,
-  auto-renew off), with each school under its own path: `/uoa/` and `/aut/` now, and a school
-  picker at the root (`scripts/build-root.ts`; until the second school the root redirected to
-  `/uoa/`). Path names are each school's
-  own short name, not its city: AUT is in Auckland too. Several schools share this repository as
-  `docs/schools/DESIGN.md` sets out: one build per school (`SCHOOL`, `BASE_PATH=/<id>/`), each
-  school's published data in `public/data/<id>/`, and a school picker at the root from the second
-  school on. `www.campusworldmodel.com` is not set up.
-- **Other worlds (the user, 2026-10-14; changed by the user, 2026-11-10).** The site names the
-  Tsinghua World Model (`tsinghua-world-model.pages.dev`, an independent student project) as its
-  inspiration, with a link to it, on the page at the site's root and in the README. Since 2026-11-10
-  that page shows the list of schools and, under it, a card like theirs that links to the Tsinghua
-  World Model and says what it inspired. About is on the same page, hidden until asked for (its link
-  in the bar at the top, or a school's page linking to its section): the source code, and one
-  section a school (`scripts/lib/about.ts`) with its unofficial notice, sources, licences, coverage,
-  limits and privacy. The bar also links to the source code on GitHub, with its mark. A school's page has no About and no link to the Tsinghua World Model
-  of its own; it keeps its GitHub link, and its attribution and its "Why?" links open its section
-  of About (`aboutHref` in `src/app/links.ts`: the root it is served from, or campusworldmodel.com's
-  from the GitHub Pages copy). The "Other worlds" row and its 2.2 s flight, from 2026-10-14 to
-  2026-11-10, are gone. The other site is linked to and nothing is loaded from it. Since 2026-11-20 (the user), under that card stands a
-  card like it for each of two other independent campus worlds, in this order, each with its school,
-  what it is and a link to its source code on GitHub (`OTHER_WORLDS` in `src/app/links.ts`):
-  ZJU-LAPUTA (Zhejiang University) and the Westlake Campus Game (Westlake University).
-- **A global collection of campus worlds (the user, 2026-11-20).** The page at the site's root becomes a
-  collection of independent 3D campus projects from around the world, after the idea of Awesome Slop
-  Cities (`zz85.github.io/slop-cities`), with its own code, data and look and a link to it. Decided
-  with the user in one session, question by question:
-  - *Scope.* Real university campuses only, in 3D, to walk, explore or play in a browser. An entry
-    has a play link that opens without signing in, or public source code, or both; it says it is
-    unofficial; a link that no longer opens is marked or removed. Entries come by pull request or by
-    an issue form that the maintainer turns into one; candidates found by an agent wait for the
-    user's yes, one by one.
-  - *One list.* The site's own schools are entries too, marked as maps on this site, and open their
-    map at `/<id>/`. Every other entry has a static page at `/worlds/<id>/`: its screenshot, what it
-    is, its school in English and in the school's own language (as `.reo` shows te reo Māori), its
-    flags, and links to play it and to its source. The Tsinghua, ZJU and Westlake cards become
-    entries. About stays. Changed by the user on 2026-11-21: the questions
-    left the page (llms.txt keeps them, and the structured data no longer lists them), and a note under the
-    list says how to add a project, with a link to open an issue. The same day, at the user's word, the list
-    stands on the left and the globe on the right on a wide screen, and the page turned light: white cards,
-    a pale sea and sand-coloured land, the accent kept for fills and pins and a darker orange (#a65400) for
-    accent text, which passes WCAG AA on white.
-  - *Data.* Other entries are in `src/worlds/worlds.json` (JSON: no new dependency), read when the
-    root is built (`scripts/build-root.ts`), not by `npm run data:build`, so a contributor can
-    build it. The site's own schools come from `.github/schools.json` and their published data. Each
-    campus is placed by one OpenStreetMap Nominatim search through `snapshot.ts`, recorded in
-    `data/sources.json`. A screenshot is taken by us through `scripts/research/polite.mjs`, 960×540
-    JPEG, with its site and date; an entry with no public play link has none, and says why.
-  - *Lineage.* `inspiredBy` is set only where a project says so in public, quoted with its link.
-  - *Globe.* Drawn with three.js, coastlines from Natural Earth 1:110m (public domain, committed),
-    in the site's own palette. A tour visits the campuses in the order they were added; any input
-    stops it. Lineage is drawn as arcs. Without WebGL the static list stands alone; on a phone the
-    globe is shorter and the tour does not start by itself. The list stays static HTML under it.
-  - *Links.* `npm run worlds:check`, run by the maintainer by hand, checks that each link opens and
-    whether it can be framed. No scheduled job.
-  - *Landing.* A long-lived branch `worlds` takes four pull requests: the data, list and pages; the
-    globe; the tour and lineage; the issue form and `worlds:check`. It merges into `main` once, after
-    the preview is checked. Gates the user accepted for it: this decision, Nominatim and Natural
-    Earth as new sources (Natural Earth joins OpenStreetMap and LINZ as committed raw data), the
-    visits to each project's site for its screenshot, and the issue form under `.github/`.
+  auto-renew off), with each school under its own path (`/uoa/`, `/aut/`, ...). Path names are each
+  school's own short name, not its city: AUT is in Auckland too. Several schools share this
+  repository as `docs/schools/DESIGN.md` sets out: one build per school (`SCHOOL`,
+  `BASE_PATH=/<id>/`), each school's published data in `public/data/<id>/`, and the root written by
+  `scripts/build-root.ts`. `www.campusworldmodel.com` is not set up. Since 2026-12-16 (the user) each
+  school is a map to walk and meet people in, as a game has maps: the root sends a visitor straight
+  on to the campus they last opened, or to `/uoa/` on a first visit, and a map's "All schools" opens
+  `/?all`, the list of campuses as cards grouped by country, which is also the root's static HTML for
+  search engines.
+- **About and the inspiration (the user, 2026-10-14; changed 2026-11-10 and 2026-12-16).** The
+  README names the Tsinghua World Model (`tsinghua-world-model.pages.dev`, an independent student
+  project) as the project's inspiration, with a link to it; the site no longer does. Since 2026-12-16
+  About is its own page, `/about/`, as short as a mature project's (the user): the unofficial
+  notice, the MIT licence and the source code; "Credits and licences", each credit whole as its
+  licence asks (OpenStreetMap, the ground heights, Open-Meteo); one table, a row a school, with its
+  own sources, each with its notice, and what its map does not show; and the reasons, folded a
+  school, which open from `/about/#<id>` (`scripts/lib/about.ts`). What GitHub or the README already says (how the
+  maps are made, coverage tables, privacy) is not repeated there. A school's page has no About of
+  its own; its attribution and its "Why?" links open its section (`aboutHref` in
+  `src/app/links.ts`: the root it is served from, or campusworldmodel.com's from the GitHub Pages
+  copy). An old `/#about-<id>` address goes to `/about/#<id>`.
+- **Only campuses built here (the user, 2026-12-16; replaces "A global collection of campus worlds",
+  2026-11-20).** The site lists only schools built in this repository to the University of
+  Auckland's standard: a 3D map and Street Walk, with social. A new school is built by the
+  maintainer or comes by an accepted pull request that meets that standard. Projects made by others
+  are no longer listed: `src/worlds/`, their pages at `/worlds/<id>/` (now plain 404s, no
+  redirects), the globe, the issue form "A campus world", `npm run worlds:check` and the Natural Earth
+  coastlines were taken out.
 - **How a University building looks from outside (the user, 2026-10-14).** After comparing with
   the Tsinghua World Model the user asked for five changes, in this order: roofs in a colour of
   their own; floors that are alike drawn as one block; a rim and firmer edges on roofs; storeys and

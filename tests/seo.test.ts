@@ -92,11 +92,6 @@ describe("the picker at the site's root", () => {
     for (const { q } of faq(shared)) expect(pages.index).not.toContain(`<h3>${q.replace(/'/g, "&#39;")}</h3>`);
   });
 
-  it("says how to add a campus world, under the list, with a link to suggest one on GitHub", () => {
-    expect(pages.index).toMatch(/<p class="add-note">Made a 3D world of a real university campus\?[^<]*<a href="https:\/\/github\.com\/pengqianhan\/campus-world-model\/issues\/new\?template=campus-world\.yml" rel="noopener noreferrer">Suggest it on GitHub<\/a><\/p>\n<\/section>/);
-    expect(pages.notFound).not.toContain('class="add-note"');
-  });
-
   it("says in llms.txt that it is not affiliated with any university, in its first answer", () => {
     expect(faq(shared)[0]!.a).toMatch(/not affiliated with any university/);
     expect(faq(shared).find((x) => /official/.test(x.q))!.a).toMatch(/^No\./);
@@ -144,9 +139,9 @@ describe("a school's page", () => {
       expect(body).toContain(`${line.form}.`);
       expect(body).toContain(`${line.snapshot}.`);
       for (const c of read<{ campuses: Campus[] }>(id, "campus.json").campuses.filter((c) => c.onMap && c.buildingCount > 0)) expect(body).toContain(c.name.en);
-      // a link to every school's map: the root it is served from, or campusworldmodel.com from the GitHub Pages copy
-      expect(body).toContain('<a href="/">');
-      expect(pageOf(id, "/campus-world-model/").body).toContain(`<a href="${SITE}">`);
+      // a link to the list of every school's map: on the root it is served from, or campusworldmodel.com's from the GitHub Pages copy
+      expect(body).toContain('<a href="/?all">');
+      expect(pageOf(id, "/campus-world-model/").body).toContain(`<a href="${SITE}?all">`);
       expect(body).not.toMatch(/<script|\bon[a-z]+=/i);
     });
   }
@@ -173,12 +168,12 @@ describe("the pictures for link previews", () => {
 });
 
 describe("the files at the site's root", () => {
-  it("sitemap.xml lists the picker, each school's page and the pages under it, each dated", () => {
+  it("sitemap.xml lists the root, About, each school's page and the pages under it, each dated", () => {
     const pagesUnder = Object.fromEntries(ids.map((id) => [id, buildingPagePaths({ campus: read<CampusData>(id, "campus.json") })]));
     const xml = sitemapXml(sitemapEntries(schools, pagesUnder));
     expect(xml).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www.sitemaps.org\/schemas\/sitemap\/0.9">/);
     const locs = [...xml.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
-    expect(locs).toEqual([SITE, ...ids.flatMap((id) => [`${SITE}${id}/`, ...pagesUnder[id]!.map((p) => `${SITE}${id}/${p}`)])]);
+    expect(locs).toEqual([SITE, `${SITE}about/`, ...ids.flatMap((id) => [`${SITE}${id}/`, ...pagesUnder[id]!.map((p) => `${SITE}${id}/${p}`)])]);
     // every school's building list, and one page for each building with learning spaces
     for (const id of ids) {
       expect(locs).toContain(`${SITE}${id}/buildings/`);
@@ -189,7 +184,8 @@ describe("the files at the site's root", () => {
     const dates = [...xml.matchAll(/<lastmod>([^<]*)<\/lastmod>/g)].map((m) => m[1]!);
     expect(dates).toHaveLength(locs.length);
     for (const d of dates) expect(d).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(dates[0]).toBe([...dates.slice(1)].sort().at(-1));
+    expect(dates[0]).toBe([...dates.slice(2)].sort().at(-1));
+    expect(dates[1]).toBe(dates[0]);
     expect(sitemapXml([{ url: `${SITE}?a=1&b=2` }])).toContain("<loc>https://campusworldmodel.com/?a=1&amp;b=2</loc>");
   });
 

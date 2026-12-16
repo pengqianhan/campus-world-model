@@ -310,8 +310,6 @@
     "landmarksLink": "How they are drawn (source code)",
     "landmarksLidar": "The LiDAR point cloud",
     "landmarksCredit": "LINZ: attributing elevation data",
-    "inspirationTitle": "Inspiration",
-    "inspiration": "This site was inspired by the Tsinghua World Model, an independent student project that lets you walk through Tsinghua University's campus and find courses and classrooms in it. The idea of a campus you can step into comes from there. The code, models and data here were made separately.",
     "codeTitle": "Code and corrections",
     "code": "The code is open source under the MIT licence. If a room is in the wrong place, please open an issue.",
     "repo": "Source code on GitHub",
@@ -358,13 +356,6 @@
     "show": "{campus}: the term and other campuses",
     "showBuildings": "{campus}: what the site shows of it",
     "hide": "Hide the campus panel"
-  },
-  "travel": {
-    "worlds": {
-      "tsinghua": {
-        "name": "Tsinghua World Model"
-      }
-    }
   },
   "walker": {
     "heading": "Street Walk",
@@ -863,14 +854,13 @@
     }
   },
   "picker": {
-    "documentTitle": "Campus World Model: 3D campus worlds (unofficial student project)",
-    "description": "A collection of 3D campus worlds from around the world: unofficial student-made 3D maps of New Zealand's universities, and independent campus projects made by others. Not affiliated with any university.",
+    "documentTitle": "Campus World Model: 3D maps of New Zealand's university campuses (unofficial student project)",
+    "description": "Unofficial student-made 3D maps of New Zealand's university campuses: walk through a campus, meet the people there, and find its buildings and rooms. Not affiliated with any university.",
     "heading": "Campus World Model",
-    "lead": "3D campus worlds from around the world: the maps made on this site, and projects made by others. Choose a campus.",
-    "notice": "An unofficial student project. Not affiliated with any university. Projects made by others are their makers' own.",
-    "listLabel": "Campus worlds",
-    "navLabel": "Source code and About",
-    "aboutSchools": "Each school's map: what it shows, its sources and their licences, its coverage and its limits",
+    "lead": "Each campus is a 3D map you can walk through, and meet the people there. Choose a campus.",
+    "notice": "An unofficial student project. Not affiliated with any university.",
+    "listLabel": "Campuses",
+    "navLabel": "About and source code",
     "form": {
       "floors": "Buildings, floors and rooms",
       "roomCodes": "Buildings and room codes",
@@ -887,15 +877,15 @@
     "faq": {
       "what": {
         "q": "What is Campus World Model?",
-        "a": "Campus World Model is a collection of 3D campus worlds from around the world. It has free 3D maps of the campuses of the eight universities in New Zealand, made on this site, and it lists independent campus projects that others made, each with a page that says what it is and links to it. It runs in a web browser. A student made it, and its code is open source. It is not affiliated with any university."
+        "a": "Campus World Model is a set of free 3D maps of the campuses of New Zealand's universities. Each map shows its campus's buildings in 3D; you can walk through it and meet the other people and AI agents there. It runs in a web browser. A student made it, and its code is open source. It is not affiliated with any university."
       },
       "shows": {
         "q": "What does each map show?",
         "a": "Each map shows the buildings of its school's campuses in 3D. Some maps also show the floors and the teaching rooms of the buildings. The line of each school in the list above says what its map shows."
       },
       "add": {
-        "q": "How do I add my campus project?",
-        "a": "A project can join if it shows a real university campus in 3D, says it is unofficial, and has a link to play it without signing in or public source code. Open an issue or a pull request at github.com/pengqianhan/campus-world-model with its links; the entries are in src/worlds/worlds.json."
+        "q": "Can another university be added?",
+        "a": "Yes, when its map is built in this project to the same standard as the others: its buildings in 3D, with where each height comes from; a walk through the campus; a place to meet others there; and every record from a public source that anyone can open. Ask with the \"Another university\" issue form at github.com/pengqianhan/campus-world-model."
       },
       "room": {
         "q": "How do I find a room at the University of Auckland?",
@@ -947,7 +937,7 @@
       "linkFloor": "https://campusworldmodel.com/uoa/?building=303&floor=G opens floor G of building 303.",
       "linkRoom": "https://campusworldmodel.com/uoa/?room=303-G23 opens room 303-G23 on its floor.",
       "moreTitle": "More",
-      "about": "About: the sources, licences, coverage and limits of each map",
+      "about": "About: each map's sources, their licences, and what it does not show",
       "repo": "Source code on GitHub (MIT License)"
     },
     "schools": {
@@ -990,49 +980,34 @@
         "city": "Lincoln"
       }
     },
-    "worlds": {
-      "ownMark": "Map on this site",
-      "by": "By {name}",
-      "othersTitle": "Campus worlds made by others",
-      "inspirationList": "The idea of a list of campus worlds on a globe comes from a collection of 3D cities made with AI. The code, data and look here are this site's own.",
-      "flags": {
-        "game": "Game",
-        "multiplayer": "Multiplayer",
-        "classes": "Class times",
-        "wip": "Work in progress",
-        "heavy": "Slow to load; needs a strong graphics card"
+    "about": {
+      "documentTitle": "About · Campus World Model (unofficial student project)",
+      "heading": "About",
+      "lead": "Campus World Model is an unofficial student project, open source under the MIT licence. No university made, endorsed or checks these maps, and none uses a university's logo or colours. For anything that matters, use your university's own maps and timetable.",
+      "creditsHeading": "Credits and licences",
+      "osmCredit": "Map data © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0; the map data this site derives from it is under the same licence.",
+      "weatherCredit": "Weather on the maps (current conditions only):",
+      "universities": "A university's own public pages are used only where its terms allow, with its notice beside it in the table below. The code is under the MIT licence; that licence does not cover the data.",
+      "lidarName": "Auckland Part 1 LiDAR point cloud (2024)",
+      "lidarCredit": "The sizes of the landmarks and measured buildings. Captured by Woolpert for Regional Software Holdings Limited, distributed by OpenTopography and Land Information New Zealand, and licensed by Regional Software Holdings Limited for re-use under the Creative Commons Attribution 4.0 International licence; the sizes were measured from it by a program.",
+      "licence": {
+        "odbl": "ODbL 1.0",
+        "ccBy3Nz": "CC BY 3.0 NZ",
+        "ccBy4": "CC BY 4.0"
       },
-      "page": {
-        "crumb": "Campus worlds",
-        "documentTitle": "{title}: {place} · Campus World Model (unofficial)",
-        "description": "{title}: {about} Listed on Campus World Model, a collection of 3D campus worlds.",
-        "notOurs": "{title} is made by others, not by this site. Campus World Model links to it and says what it is. It is not affiliated with {school}.",
-        "play": "Play {title}",
-        "source": "Source code",
-        "screenshotAlt": "A screenshot of {title}",
-        "screenshotCredit": "Screenshot of {url}, taken on {date} by this site.",
-        "noScreenshot": "No screenshot. {why}",
-        "factsTitle": "Facts",
-        "school": "School",
-        "campus": "Campus",
-        "city": "City",
-        "country": "Country",
-        "by": "Made by",
-        "added": "On this list since",
-        "inspiredBy": "In its own words, it was inspired by {name}:",
-        "placeCredit": "Placed with OpenStreetMap Nominatim on {date}. © OpenStreetMap contributors, ODbL.",
-        "imageAlt": "Campus World Model: 3D campus worlds from around the world"
+      "campus": "Campus",
+      "own": "Its own data",
+      "osmOnly": "OpenStreetMap only",
+      "missing": "Not on the map",
+      "nothingMissing": "Nothing",
+      "why": "Why some data is missing",
+      "layers": {
+        "indoor": "floors and rooms",
+        "timetable": "class times",
+        "calendar": "term dates",
+        "subjects": "course list"
       },
-      "globe": {
-        "label": "A globe with a pin for each campus world",
-        "caption": "Drag to turn the globe, and scroll or pinch to zoom. Point at a pin to see its campus, and click it to open it; where pins stand together, choose one. The tour visits each campus in the order it joined. The line shows where one project says another inspired it. Every campus is also in the list.",
-        "tour": "Tour the campuses",
-        "stop": "Stop the tour",
-        "group": "{count} campuses here",
-        "inspired": "Inspired by {from}"
-      },
-      "addNote": "Made a 3D world of a real university campus? It can join the list if it says it is unofficial and has a link to play it without signing in, or public source code.",
-      "addLink": "Suggest it on GitHub"
+      "back": "All campuses"
     }
   },
   "venue": {

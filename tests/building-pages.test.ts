@@ -124,11 +124,11 @@ describe("the building list and the building pages", () => {
     expect(trail.map((x) => x.item)).toEqual([SITE, `${SITE}uoa/`, `${SITE}uoa/buildings/`, `${SITE}uoa/buildings/303/`]);
   });
 
-  it("links to the root and About it is served beside, or to campusworldmodel.com's from the GitHub Pages copy", () => {
+  it("links to the list of campuses and About on the root it is served beside, or to campusworldmodel.com's from the GitHub Pages copy", () => {
     const here = filesOf("uoa").get("buildings/303/index.html")!;
-    expect(hrefs(here)).toEqual(expect.arrayContaining(["/", "../../", "../", "/#about-uoa"]));
+    expect(hrefs(here)).toEqual(expect.arrayContaining(["/?all", "../../", "../", "/about/#uoa"]));
     const copy = filesOf("uoa", "/campus-world-model/").get("buildings/303/index.html")!;
-    expect(hrefs(copy)).toEqual(expect.arrayContaining([SITE, `${SITE}#about-uoa`]));
+    expect(hrefs(copy)).toEqual(expect.arrayContaining([`${SITE}?all`, `${SITE}about/#uoa`]));
     expect(canonical(copy)).toBe(`${SITE}uoa/buildings/303/`);
   });
 

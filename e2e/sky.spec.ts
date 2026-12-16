@@ -45,6 +45,9 @@ test("the sun stands where it really does at the time shown, and deciduous trees
 });
 
 test("in Now mode the sky follows Open-Meteo's current weather: rain falls and darkens the streets, fog hazes the view", async ({ page }) => {
+  // Fog compiles every material's shader again, which software WebGL on CI can take minutes over (2026-12-16:
+  // the page painted nothing for 34 s after the fog's load, on both tries); a graphics card does it in a moment.
+  test.slow();
   await weatherNow(page, { temperature_2m: 14.2, weather_code: 63, cloud_cover: 100, precipitation: 2.4, wind_speed_10m: 28, wind_direction_10m: 250 });
   await open(page, "");
   await page.waitForFunction(() => !!window.__scene!.lightState().weather);
@@ -60,7 +63,7 @@ test("in Now mode the sky follows Open-Meteo's current weather: rain falls and d
 
   // Fog: no rain, a hazy distance.
   await weatherNow(page, { temperature_2m: 11, weather_code: 45, cloud_cover: 100, precipitation: 0, wind_speed_10m: 4, wind_direction_10m: 90 });
-  await open(page, "");
+  await open(page, "", 120_000);
   await page.waitForFunction(() => window.__scene!.lightState().weather?.fog === 1);
   l = await light(page);
   expect(l.fog).toBe(true);

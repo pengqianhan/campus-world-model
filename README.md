@@ -143,6 +143,7 @@ The three latest days are below; everything, with its pull request, is in the
 <details>
 <summary><strong>Latest changes</strong></summary>
 
+- **2026-12-16:** The site opens straight into the campus you last visited (the University of Auckland's on a first visit); "All schools" lists the rest, and About is a short page of its own. The collection of other projects' campus worlds and the globe are gone.
 - **2026-12-16:** The Vibe Coding Club's booth links to its website, vibecoding-app-store.pages.dev.
 - **2026-12-16:** A social campus: a sidebar, a 3D plaza and an Appearance Studio with nine original round-headed students drawn from code, VRM uploads, accessories and beards; the Vibe Coding Club's booth has its own geeky Vibe Coder.
 - **2026-12-10:** **Take a walk** and **Game** are now one **Play** mode: click **Play** on the campus map to enter open-campus play immediately, drive vehicles or fly the Exo-Suit without invisible air-walls, walk and turn upright without sideways banking, step into buildings, and chat in **Venue** (#193).
@@ -222,12 +223,6 @@ This project was inspired by the
 independent student project that lets you walk through Tsinghua University's campus and find
 courses and classrooms in it. The idea of a campus you can step into comes from there. The code,
 models and data here were made separately; nothing is copied from that site.
-
-The home page is a collection of independent 3D campus worlds from around the world, after the
-idea of [Awesome Slop Cities](https://zz85.github.io/slop-cities/), a collection of 3D cities; the
-code, data and look here are this project's own. The worlds made by others are listed in
-[src/worlds/worlds.json](src/worlds/worlds.json), each with its makers' own links. To suggest one,
-open an issue with the form "A campus world".
 
 ## Star history
 

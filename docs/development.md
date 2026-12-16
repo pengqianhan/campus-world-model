@@ -60,24 +60,18 @@ That job runs only when the repository variable `CLOUDFLARE_PROJECT` names a Pag
 secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are set, so a fork deploys to GitHub
 Pages alone until it has them. Only the steps that run `wrangler` get the two secrets.
 
-The root of the Cloudflare site is the school picker, `index.html`, and an unknown path gets
+The root of the Cloudflare site is `index.html`, About is `about/index.html`, and an unknown path gets
 `404.html` with status 404. After the schools are laid out in `site/`, `scripts/build-root.ts`
-writes both, with each campus world's page at `worlds/<id>/` and the globe's script and land in
-`globe/`. The list on `index.html` is static HTML, from each school's `meta.json`, the campus worlds
-of `src/worlds/worlds.json` and the `picker.*` words of `src/i18n/locales/en.json`; the globe beside
-it is one module script, and `404.html` runs none. To make them on your machine after the same layout:
-`node scripts/build-root.ts .github/schools.json site`. The root does not redirect.
-
-A campus world made by others joins by an entry in `src/worlds/worlds.json` (its rules are in
-`src/worlds/worlds.ts`). The maintainer then places it with `node scripts/worlds/geocode.ts`, which
-asks OpenStreetMap's Nominatim once a campus, and takes its screenshot with
-`node scripts/worlds/screenshot.ts <id> --close`, through the research browser. `npm run worlds:check`
-asks for every play and source link once and says which are broken, which hosts have closed
-(`src/worlds/closed.json`, never asked again) and which play pages may be framed. Nothing runs it on
-a schedule.
+writes all three from each school's `meta.json` and the `picker.*` words of
+`src/i18n/locales/en.json`. The root holds one short inline script: it sends a visitor on to the
+campus they last opened (the key `campus.lastSchool.v1`, which each map writes), or to the first
+on the list, and sends an address from before About moved (`/#about-<id>`) to `/about/#<id>`.
+`/?all` stays and shows the list of campuses, which is also there as static HTML for search engines;
+the maps' "All schools" links there. `404.html` and `about/index.html` run no script. To make them
+on your machine after the same layout: `node scripts/build-root.ts .github/schools.json site`.
 
 A pull request from a branch of this repository also gets a preview on the same Pages project, at
-`https://<branch>.<project>.pages.dev/uoa/` (the picker at `/`), once its checks pass; the pull request's "View
+`https://<branch>.<project>.pages.dev/uoa/` (the list of campuses at `/?all`), once its checks pass; the pull request's "View
 deployment" opens it, and each push updates it. A preview holds only the schools on `main`'s list,
 built from the branch's code: a school that a branch adds is not online before the merge, and if
 `main`'s list cannot be read, the preview fails. A pull request from a fork gets no preview, because
