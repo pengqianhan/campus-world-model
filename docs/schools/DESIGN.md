@@ -324,7 +324,7 @@ built in. Each goes one of two ways:
 | Base path: `base` in `vite.config.ts`, `baseURL` in `playwright.config.ts` | `BASE_PATH=/<id>/`. With no `BASE_PATH` the default stays `/campus-world-model/` for `uoa`, and is `/<id>/` for any other school. `playwright.config.ts` takes `SCHOOL` too: its `baseURL` (and the `webServer` address it waits on) becomes `http://localhost:4273/<id>/` for a school other than `uoa`, and it picks the tests (section 8). `LOCAL` in `scripts/walker/daemon.ts` follows the same rule |
 | Names and words: `index.html`, `en.json`, `REPO`, `USER_AGENT`, `CAMPUS_SPAN` | `index.html` and the locale overlay for each school; `REPO` and `USER_AGENT` shared (one project); `CAMPUS_SPAN` in the descriptor |
 | Look: `src/scene/palette.ts`, `public/favicon.svg`, the accent | shared, the project's own (section 6) |
-| About and the Tsinghua World Model: `scripts/lib/about.ts`, `INSPIRED_BY` | shared: one page at the root, one section of About a school (section 7) |
+| About: `scripts/lib/about.ts` | shared: one page at `/about/`, one section a school (section 7) |
 | Landmarks: `landmarks/<name>/placement.json` | gains `school`; a file without it is the University of Auckland's, so the Clock Tower's does not change. `src/app/landmarks.ts` keeps the landmarks of the school being built |
 
 **How the app gets its school.** `vite.config.ts` reads `SCHOOL` (default `uoa`) and points the
@@ -393,6 +393,10 @@ the same Vite plugin. Two of those texts are not in `en.json` today (the `og:des
   short section that says so, with the first new school.
 
 ## 7. The school picker at the root
+
+Since 2026-12-16 the root sends a visitor straight on to a campus and About has a page of its
+own: the last bullet, "Straight to a campus", replaces what the ones above it say about the page,
+its script and About.
 
 - **What.** A static page at `/`: no WebGL and no script. For each school, its full name (and its
   name in te reo Māori where the school uses one), its city, its form in plain words ("buildings,
