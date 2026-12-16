@@ -232,6 +232,8 @@ describe("About, at /about/ since 2026-12-16", () => {
     return m![0];
   };
   const words = (id: string) => schools.find((s) => s.id === id)!.words;
+  /** What every map shares, at the top. */
+  const sharedBlock = () => pages.about.match(/<section class="about-shared" id="shared">[\s\S]*?<\/section>/)![0];
 
   it("says it is unofficial in its title and its lead, names its one address, links back to the list and to the source code, and runs nothing", () => {
     expect(pages.about).toMatch(/<title>About[^<]*unofficial[^<]*<\/title>/);
@@ -244,25 +246,44 @@ describe("About, at /about/ since 2026-12-16", () => {
     expect([...pages.about.matchAll(/<article class="about-school" id="([^"]*)"/g)].map((m) => m[1])).toEqual(ids);
   });
 
+  it("says once, at the top, what every map shares: the unofficial notice, OpenStreetMap and LINZ with their licences, and OpenStreetMap's credit", () => {
+    expect(lookupWords(shared, "picker.about.lead")).toMatch(/unofficial[\s\S]*No university made, endorsed or checks these maps[\s\S]*logo or brand colours/);
+    const top = sharedBlock();
+    for (const text of ["OpenStreetMap", "Open Database License", "Land Information New Zealand", "CC BY 3.0 NZ"]) expect(top, text).toContain(text);
+    expect(top).toContain('<li class="osm-attribution">');
+    expect(top).toContain('<a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer">');
+    // and no section repeats it
+    for (const id of ids) {
+      expect(article(id)).not.toContain("CC BY 3.0 NZ");
+      expect(article(id)).not.toContain("osm-attribution");
+      expect(article(id)).not.toContain('class="unofficial"');
+    }
+  });
+
   it("is short: no coverage table, no privacy, no inspiration; those are on GitHub", () => {
     expect(pages.about).not.toMatch(/class="coverage"|tsinghua|slop-cities|<time/i);
   });
 
   for (const id of ids) {
-    it(`${id}: its section has its unofficial notice, every source with its link and licence, and OpenStreetMap's credit`, () => {
+    it(`${id}: every source of its map is named with its link and licence, its own in its section and the shared ones once at the top`, () => {
       const a = article(id);
-      const w = words(id);
-      expect(a).toContain(`<h2>${escapeHtml(lookupWords(w, "app.title")!)}</h2>`);
-      expect(a).toContain(escapeHtml(lookupWords(w, "about.unofficial")!));
-      expect(lookupWords(w, "about.unofficial")).toMatch(/not affiliated with, endorsed by or maintained by (the )?[A-Z][\w ]+[a-z]/);
+      expect(a).toContain(`<h2>${escapeHtml(lookupWords(words(id), "app.title")!)}</h2>`);
       const sources = meta(id).sources;
       expect(sources.length).toBeGreaterThan(0);
+      const top = sharedBlock();
       for (const src of sources) {
         expect(src.url).toMatch(/^https:\/\//);
-        expect(a).toContain(`<li><a href="${escapeHtml(src.url)}" rel="noopener noreferrer">${escapeHtml(src.name)}</a>: ${escapeHtml(src.provides.replace(/\.?$/, "."))} ${escapeHtml(src.licence.replace(/\.?$/, "."))}</li>`);
-        expect(a).not.toContain("..");
+        const named = `<a href="${escapeHtml(src.url)}" rel="noopener noreferrer">${escapeHtml(src.name)}</a>`;
+        const licence = escapeHtml(src.licence.replace(/\.?$/, "."));
+        if (top.includes(named)) {
+          // a shared source carries its licence once, at the top; a section says what it gives that school, where that differs
+          expect(top).toContain(licence);
+          expect(a).not.toContain(licence);
+        } else {
+          expect(a).toContain(`<li>${named}: ${escapeHtml(src.provides.replace(/\.?$/, "."))} ${licence}</li>`);
+        }
       }
-      expect(a).toContain('<a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer">');
+      expect(a).not.toContain("..");
     });
 
     it(`${id}: each layer its data says it cannot show has its reason, as do class times where none are loaded`, () => {

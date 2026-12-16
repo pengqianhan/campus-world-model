@@ -22,7 +22,7 @@ import { LANDMARK_LIDAR, LAST_SCHOOL_KEY, LINZ_ELEVATION_CREDIT, REPO } from "..
 import type { Meta } from "../../src/shared/types.ts";
 import { lookupWords, overlayWords } from "../../src/shared/words.ts";
 import { ICON_BOXES, ICON_PATHS } from "../../src/ui/icons.ts";
-import { type SchoolAbout, schoolAboutHtml } from "./about.ts";
+import { type SchoolAbout, schoolAboutHtml, sharedAboutHtml, sharedSources } from "./about.ts";
 import { SITE_NAME, type SitemapEntry, headTags, isoDate, jsonLd, siteUrl } from "./seo.ts";
 
 /** A school on the list, with what its line and its section of About are made from. */
@@ -161,7 +161,11 @@ h1{margin:0 0 8px;font:600 2.25rem/1.15 var(--font-display);overflow-wrap:anywhe
 .about-school p,.about-school li{font-size:.9375rem}
 .about-school a,.lead a{color:#0b4f7c}
 .about-school ul{margin:0;padding-left:18px}
-.about-school .unofficial{margin:6px 0 0;color:#33424d}
+.about-shared{margin-top:20px;padding:4px 18px 14px;border-radius:12px;background:rgba(255,255,255,.6)}
+.about-shared h2{margin:12px 0 6px;font:600 1.375rem/1.25 var(--font-display)}
+.about-shared li{font-size:.9375rem}
+.about-shared a{color:#0b4f7c}
+.about-shared ul{margin:0;padding-left:18px}
 `.trim();
 
 /** The GitHub mark, as the app draws it (src/ui/icons.ts). */
@@ -304,6 +308,7 @@ export function pickerPages(schools: PickerSchool[], shared: Words): { index: st
     body: listBody(word(shared, "picker.notFound.lead")),
   });
   const links = { repo: REPO, landmarkLidar: LANDMARK_LIDAR, linzElevationCredit: LINZ_ELEVATION_CREDIT };
+  const common = sharedSources(schools.map((s) => s.about.meta));
   const about = page(shared, {
     documentTitle: word(shared, "picker.about.documentTitle"),
     description: word(shared, "picker.about.lead"),
@@ -312,7 +317,8 @@ export function pickerPages(schools: PickerSchool[], shared: Words): { index: st
     nav: { id: "schools-link", href: "/?all", text: word(shared, "picker.about.back") },
     body: [
       `<p class="lead">${e(word(shared, "picker.about.lead"))} <a href="${e(REPO)}" rel="noopener noreferrer">${e(word(shared, "about.repo"))}</a></p>`,
-      ...schools.map((s) => schoolAboutHtml(s.id, word(s.words, "app.title"), s.words, s.about, links)),
+      sharedAboutHtml(shared, common),
+      ...schools.map((s) => schoolAboutHtml(s.id, word(s.words, "app.title"), s.words, s.about, links, common)),
     ].join("\n"),
   });
   return { index, notFound, about };

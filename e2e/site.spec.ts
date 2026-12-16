@@ -272,20 +272,21 @@ test("7. About carries the unofficial notice, every source with its link and lic
   // Since 2026-12-16 About is at the site's /about/, one short section a school; the map links to its own.
   await openAbout(page, "#uoa");
   const about = page.locator("#uoa");
-  await expect(about.locator(".unofficial")).toBeInViewport();
-  await expect(about.locator(".unofficial")).toContainText("not affiliated with");
+  await expect(about.locator("h2")).toBeInViewport();
+  // the notice and what every map shares, once, at the top
+  await expect(page.locator(".lead")).toContainText("unofficial student project");
+  const top = page.locator("#shared");
+  await expect(top).toContainText("Land Information New Zealand");
+  await expect(top).toContainText("CC BY 3.0 NZ");
+  await expect(top.locator(".osm-attribution")).toContainText("© OpenStreetMap contributors");
+  await expect(top.locator(".osm-attribution a")).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
 
   // each source the data names links to it; the credits after them (OpenStreetMap, the LiDAR, a landmark's other source) follow
-  const sources = about.locator("ul.sources > li:not(.osm-attribution):not(.landmark-credit):not(.landmark-lidar)");
-  expect(await sources.count()).toBeGreaterThanOrEqual(3);
+  const sources = about.locator("ul.sources > li:not(.landmark-credit):not(.landmark-lidar)");
+  expect(await sources.count()).toBeGreaterThanOrEqual(2);
   for (const li of await sources.all()) await expect(li.locator("a").first()).toHaveAttribute("href", /^https:\/\//);
   await expect(about.locator("ul.sources")).toContainText("OpenStreetMap");
   await expect(about.locator("ul.sources")).toContainText("maps.auckland.ac.nz");
-  // The ground's heights, with the Crown copyright and licence its source asks for.
-  await expect(about.locator("ul.sources")).toContainText("Land Information New Zealand");
-  await expect(about.locator("ul.sources")).toContainText("CC BY 3.0 NZ");
-  await expect(about.locator(".osm-attribution")).toContainText("© OpenStreetMap contributors");
-  await expect(about.locator(".osm-attribution a")).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
   // Its class times are not published yet: the reason the map's "Why?" beside "no class times" opens.
   await expect(about.locator("ul.limits")).toContainText("No class times yet");
   // How the maps are made is on GitHub, which the page links to.

@@ -731,10 +731,11 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
 - **About and the inspiration (the user, 2026-10-14; changed 2026-11-10 and 2026-12-16).** The
   README names the Tsinghua World Model (`tsinghua-world-model.pages.dev`, an independent student
   project) as the project's inspiration, with a link to it; the site no longer does. Since 2026-12-16
-  About is its own short page, `/about/`: the unofficial notice, a link to the source code on GitHub,
-  and one section a school (`#<id>`, `scripts/lib/about.ts`) with its unofficial notice, its sources
-  with their links and licences, OpenStreetMap's credit, the LiDAR credit where it draws landmarks,
-  and one line for each layer its map cannot show. What GitHub or the README already says (how the
+  About is its own short page, `/about/`: the unofficial notice and a link to the source code on
+  GitHub; once, what every map shares (OpenStreetMap and LINZ's ground heights, with their licences,
+  and OpenStreetMap's credit); then one section a school (`#<id>`, `scripts/lib/about.ts`) with only
+  its own sources, the LiDAR credit where it draws landmarks, and one line for each layer its map
+  cannot show. What GitHub or the README already says (how the
   maps are made, coverage tables, privacy) is not repeated there. A school's page has no About of
   its own; its attribution and its "Why?" links open its section (`aboutHref` in
   `src/app/links.ts`: the root it is served from, or campusworldmodel.com's from the GitHub Pages

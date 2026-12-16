@@ -114,6 +114,33 @@ export interface AboutLinks {
  */
 const LAYER_LIMIT: Partial<Record<Layer, string>> = { timetable: "about.limits.timetable", indoor: "about.limits.rooms", calendar: "about.limits.calendar", subjects: "about.limits.subjects" };
 
+/** A sentence ended with one stop, whether or not its text has one. */
+const sentence = (text: string) => e(/[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
+
+/**
+ * The sources every school's map names (by name): said once at the top of About, with their licences and
+ * OpenStreetMap's credit. `same` holds those that also provide the same thing everywhere (the ground's heights),
+ * which a school's section then leaves out; the others (OpenStreetMap, which gives each school its own buildings)
+ * stay in each section with what they give it, without their licence.
+ */
+export function sharedSources(metas: Meta[]): { all: Meta["sources"]; same: Set<string> } {
+  const first = metas[0]?.sources ?? [];
+  const all = first.filter((s) => metas.every((m) => m.sources.some((x) => x.name === s.name)));
+  const same = new Set(all.filter((s) => metas.every((m) => m.sources.find((x) => x.name === s.name)!.provides === s.provides)).map((s) => s.name));
+  return { all, same };
+}
+
+/** The top of About: the sources every map shares, with their licences, and OpenStreetMap's credit. */
+export function sharedAboutHtml(words: Words, shared: { all: Meta["sources"]; same: Set<string> }): string {
+  const items = shared.all.map((s) => `<li>${link(s.url, s.name)}${shared.same.has(s.name) ? `: ${sentence(s.provides)}` : ":"} ${sentence(s.licence)}</li>`).join("");
+  return [
+    `<section class="about-shared" id="shared">`,
+    `<h2>${e(word(words, "picker.about.shared"))}</h2>`,
+    `<ul class="sources">${items}<li class="osm-attribution">${e(word(words, "about.osm"))} ${link("https://www.openstreetmap.org/copyright", word(words, "about.osmLink"))}</li></ul>`,
+    `</section>`,
+  ].join("\n");
+}
+
 /**
  * One school's About, as an article headed by its site's name, its id the anchor its page links to (/about/#<id>).
  * Since 2026-12-16 (the maintainer) it is short: the school's unofficial notice; its sources, each with its link
@@ -121,10 +148,12 @@ const LAYER_LIMIT: Partial<Record<Layer, string>> = { timetable: "about.limits.t
  * other a landmark names); and one line for each layer its map does not show, saying why. How the maps are made,
  * their coverage and the rest are on GitHub.
  */
-export function schoolAboutHtml(id: string, site: string, words: Words, a: SchoolAbout, links: AboutLinks): string {
-  /** A sentence ended with one stop, whether or not its text has one. */
-  const sentence = (text: string) => e(/[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
-  const sources = a.meta.sources.map((s) => `<li>${link(s.url, s.name)}: ${sentence(s.provides)} ${sentence(s.licence)}</li>`).join("");
+export function schoolAboutHtml(id: string, site: string, words: Words, a: SchoolAbout, links: AboutLinks, shared = { all: [] as Meta["sources"], same: new Set<string>() }): string {
+  const isShared = new Set(shared.all.map((s) => s.name));
+  const sources = a.meta.sources
+    .filter((s) => !shared.same.has(s.name))
+    .map((s) => `<li>${link(s.url, s.name)}: ${sentence(s.provides)}${isShared.has(s.name) ? "" : ` ${sentence(s.licence)}`}</li>`)
+    .join("");
   const L = a.landmarks;
   const landmarkCredits =
     L.detailed.length + L.measured.length > 0
@@ -140,9 +169,8 @@ export function schoolAboutHtml(id: string, site: string, words: Words, a: Schoo
   return [
     `<article class="about-school" id="${e(id)}" data-school="${e(id)}">`,
     `<h2>${e(site)}</h2>`,
-    `<p class="unofficial">${e(word(words, "about.unofficial"))}</p>`,
     `<h3>${e(word(words, "picker.about.sources"))}</h3>`,
-    `<ul class="sources">${sources}<li class="osm-attribution">${e(word(words, "about.osm"))} ${link("https://www.openstreetmap.org/copyright", word(words, "about.osmLink"))}</li>${landmarkCredits}</ul>`,
+    `<ul class="sources">${sources}${landmarkCredits}</ul>`,
     missing,
     `</article>`,
   ].filter(Boolean).join("\n");
