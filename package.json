@@ -19,8 +19,7 @@
     "walker:mcp": "node scripts/walker/mcp.ts",
     "venue:server": "node scripts/venue/server.ts",
     "venue:mcp": "node scripts/venue/mcp.ts",
-    "venue:agent": "node scripts/venue/agent.ts",
-    "worlds:check": "node scripts/worlds/check.ts"
+    "venue:agent": "node scripts/venue/agent.ts"
   },
   "dependencies": {
     "@pixiv/three-vrm": "^3.6.1",

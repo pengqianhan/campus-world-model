@@ -6,7 +6,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { intlLocale, pick, t, tn } from "../app/i18n.ts";
 import { busyBuildings, data, goHome, selBuilding, selCampus, sessionsNow } from "../app/state.ts";
 import { stopWalking, walkerOn } from "../app/walker.ts";
-import { ABOUT_HREF, HOME_HREF, Icon, absentLayers, campusName, noCodes, noIndoor } from "./common.tsx";
+import { ABOUT_HREF, Icon, SCHOOLS_HREF, absentLayers, campusName, noCodes, noIndoor } from "./common.tsx";
 import { notTeachingReason, previewTeachingDay } from "./TimePanel.tsx";
 import { statusLine } from "./TopBar.tsx";
 
@@ -144,7 +144,7 @@ export function StatusPanel() {
             </select>
           </label>
         )}
-        <a class="campus-home" id="all-schools" href={HOME_HREF} title={t("campus.allSchoolsTitle")}>
+        <a class="campus-home" id="all-schools" href={SCHOOLS_HREF} title={t("campus.allSchoolsTitle")}>
           {t("campus.allSchools")}
         </a>
       </div>

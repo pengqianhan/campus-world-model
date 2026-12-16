@@ -104,7 +104,7 @@ test(`${SCHOOL}: the campus panel links back to the page of every school's map`,
   await openStrip(page);
   const link = page.locator(".campus-tabs #all-schools");
   await expect(link).toBeVisible();
-  await expect(link).toHaveAttribute("href", home);
+  await expect(link).toHaveAttribute("href", `${home}?all`);
 });
 
 test(`${SCHOOL}: each campus in an area of its own opens from the campus picker, with its buildings labelled`, async ({ page }) => {
@@ -137,7 +137,7 @@ test(`${SCHOOL}: each absent layer says why, in the status strip and the time pa
   await expect(strip).toBeVisible();
   for (const layer of absent) await expect(strip).toContainText(text(`status.layer.${layer}`));
   // About, with each reason, is on the page at the site's root (tests/picker.test.ts).
-  await expect(strip.getByRole("link", { name: "Why?" })).toHaveAttribute("href", `/#about-${SCHOOL}`);
+  await expect(strip.getByRole("link", { name: "Why?" })).toHaveAttribute("href", `/about/#${SCHOOL}`);
 
   if (absent.includes("calendar")) {
     // The time is in Settings (SettingsPopover.tsx), as on the University of Auckland's map.

@@ -410,16 +410,20 @@ the same Vite plugin. Two of those texts are not in `en.json` today (the `og:des
   coverage, its limits and its privacy. On the heading's line, at its right, two plain links: About,
   and the source code on GitHub, with its mark (above the heading on a narrow screen). A school's page has no About of its own: its attribution and its "Why?"
   links open its section, `/#about-<id>`, which shows About.
-- **Campus worlds (the maintainer, 2026-11-20 and 21; PROGRESS.md, "Decisions", A global collection of
-  campus worlds).** The page became a collection of 3D campus worlds from around the world. The list
-  holds this site's schools ("Map on this site") and worlds made by others (`src/worlds/worlds.json`),
-  by country; each world by others has a static page at `/worlds/<id>/` (`scripts/lib/worlds-pages.ts`).
-  On a wide screen the list stands on the left and a globe on the right (`src/globe/`, built by
-  `scripts/lib/globe-build.ts` from `build-root.ts`): one module script, which loads three.js only
-  where WebGL can draw, and leaves the static list as the page where it cannot. The questions left the
-  page; a note under the list says how to add a world, through the issue form "A campus world". The
-  Tsinghua World Model's card became a line of About and the globe's one line of lineage. The 404 page
-  still runs no script.
+- **Campus worlds (2026-11-20 to 2026-12-16).** For a time the page was a collection of 3D campus
+  worlds from around the world, with a globe. Both are gone (see below).
+- **Straight to a campus (the maintainer, 2026-12-16; PROGRESS.md, "Decisions", One neutral
+  address).** Each school is a map to walk and meet people in, so the root no longer asks a visitor
+  to choose. One inline script in its head sends them on to the campus they last opened (each map
+  writes its id to `localStorage`, `campus.lastSchool.v1`), or to `/uoa/` on a first visit; the
+  ids it accepts are the list's, so nothing else in storage is followed. `/?all` stays: the maps'
+  "All schools" links there, and the same list of cards, grouped by country, is the page's static
+  HTML for search engines and for a browser without script. An old `/#about-<id>` goes to
+  `/about/#<id>`. About is its own static page, `/about/`: the unofficial notice, a link to the
+  source code, and one short section a school (`#<id>`) with its sources, their links and licences,
+  OpenStreetMap's credit, the LiDAR credit where it draws landmarks, and one line for each layer it
+  cannot show. How the maps are made stays on GitHub. Campus worlds made by others, their pages at
+  `/worlds/<id>/` and the globe were taken out; `/worlds/` addresses are now plain 404s.
 - **`_redirects`.** The line `/ /uoa/ 302` comes out in the same commit that ships the picker, and
   not before. That is deployment, so it is a gate.
 - **When.** With the second school (decision 6). Until then the root keeps redirecting. A visitor

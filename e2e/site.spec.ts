@@ -1,7 +1,7 @@
 // End-to-end checks of the acceptance criteria, numbered as in the project brief.
 // They run against a local build by default and against the deployed site when E2E_BASE_URL is set.
 import { expect, test } from "@playwright/test";
-import { expectRealRender, open, openRoot, openStrip, params, settle, shot, withFixtureSchedule } from "./helpers.ts";
+import { expectRealRender, open, openAbout, openStrip, params, settle, shot, withFixtureSchedule } from "./helpers.ts";
 
 /** What the clocks in Auckland show right now, computed independently of the app. */
 function aucklandNow(): { hhmm: string; minutes: number } {
@@ -268,19 +268,17 @@ test("5. a copied URL restores the same building, floor, room and time", async (
   await expectRealRender(copy);
 });
 
-test("7. About carries the unofficial notice, every source with link and snapshot date, attribution and limitations", async ({ page }) => {
-  // Since 2026-11-10 About is on the page at the site's root, one section a school; the map links to its own.
-  await openRoot(page, "#about-uoa");
-  const about = page.locator("#about-uoa");
+test("7. About carries the unofficial notice, every source with its link and licence, and the attribution", async ({ page }) => {
+  // Since 2026-12-16 About is at the site's /about/, one short section a school; the map links to its own.
+  await openAbout(page, "#uoa");
+  const about = page.locator("#uoa");
   await expect(about.locator(".unofficial")).toBeInViewport();
   await expect(about.locator(".unofficial")).toContainText("not affiliated with");
 
-  const sources = about.locator("ul.sources > li");
+  // each source the data names links to it; the credits after them (OpenStreetMap, the LiDAR, a landmark's other source) follow
+  const sources = about.locator("ul.sources > li:not(.osm-attribution):not(.landmark-credit):not(.landmark-lidar)");
   expect(await sources.count()).toBeGreaterThanOrEqual(3);
-  for (const li of await sources.all()) {
-    await expect(li.locator("a")).toHaveAttribute("href", /^https:\/\//);
-    await expect(li.locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}$/);
-  }
+  for (const li of await sources.all()) await expect(li.locator("a").first()).toHaveAttribute("href", /^https:\/\//);
   await expect(about.locator("ul.sources")).toContainText("OpenStreetMap");
   await expect(about.locator("ul.sources")).toContainText("maps.auckland.ac.nz");
   // The ground's heights, with the Crown copyright and licence its source asks for.
@@ -288,11 +286,9 @@ test("7. About carries the unofficial notice, every source with link and snapsho
   await expect(about.locator("ul.sources")).toContainText("CC BY 3.0 NZ");
   await expect(about.locator(".osm-attribution")).toContainText("© OpenStreetMap contributors");
   await expect(about.locator(".osm-attribution a")).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
+  // Its class times are not published yet: the reason the map's "Why?" beside "no class times" opens.
   await expect(about.locator("ul.limits")).toContainText("No class times yet");
-  await expect(about.locator("ul.limits")).toContainText("not surveyed");
-  await expect(about.locator("table.coverage")).toContainText("Learning spaces with an outline");
-  // The page names the Tsinghua World Model, which inspired the site, and links to the source code.
-  await expect(page.locator("#inspired-by")).toHaveAttribute("href", /^https:\/\/tsinghua-world-model\.pages\.dev\//);
+  // How the maps are made is on GitHub, which the page links to.
   await expect(page.locator("#repo-link")).toHaveAttribute("href", "https://github.com/pengqianhan/campus-world-model");
   await shot(page, "07-about");
 
@@ -302,22 +298,22 @@ test("7. About carries the unofficial notice, every source with link and snapsho
   await expect(page.locator("#attribution")).toContainText("LINZ");
 });
 
-test("the map has no About of its own: its attribution, a room's card and an address saved with About open go to its section at the site's root", async ({ page }) => {
-  // Nor does it link to the Tsinghua World Model; the page at the root does (test 7).
+test("the map has no About of its own: its attribution, a room's card and an address saved with About open go to its section at the site's /about/", async ({ page }) => {
+  // Nor does it link to the Tsinghua World Model, which the README credits.
   await open(page, "?light=day");
   await expect(page.getByRole("button", { name: "About", exact: true })).toHaveCount(0);
   await expect(page.locator('a[href*="tsinghua-world-model"]')).toHaveCount(0);
   const attribution = page.locator("#attribution");
-  await expect(attribution).toHaveAttribute("href", /^(\/|https:\/\/campusworldmodel\.com\/)#about-uoa$/);
+  await expect(attribution).toHaveAttribute("href", /^(\/|https:\/\/campusworldmodel\.com\/)about\/#uoa$/);
   await open(page, "?light=day&building=260&floor=0&room=260-098");
-  await expect(page.locator("#no-timetable a")).toHaveAttribute("href", /#about-uoa$/);
+  await expect(page.locator("#no-timetable a")).toHaveAttribute("href", /about\/#uoa$/);
 
   // An address saved while About was open on the map goes to its section. The root it goes to is
   // answered here: from a local build or the GitHub Pages copy it is campusworldmodel.com's.
-  await page.route(/^https:\/\/campusworldmodel\.com\/$/, (route) => route.fulfill({ contentType: "text/html", body: "" }));
-  await page.route(/^http:\/\/localhost:\d+\/$/, (route) => route.fulfill({ contentType: "text/html", body: "" }));
+  await page.route(/^https:\/\/campusworldmodel\.com\/about\/$/, (route) => route.fulfill({ contentType: "text/html", body: "" }));
+  await page.route(/^http:\/\/localhost:\d+\/about\/$/, (route) => route.fulfill({ contentType: "text/html", body: "" }));
   await page.goto("?panel=about");
-  await expect(page).toHaveURL(/#about-uoa$/);
+  await expect(page).toHaveURL(/about\/#uoa$/);
 });
 
 test("8. ?lang= is honoured and unknown languages fall back to English", async ({ page }) => {
@@ -422,7 +418,7 @@ test("the campus panel starts shut, as the campus's name beside the site name in
   await expect(strip.locator(".campus-tabs")).toBeVisible();
   // the way back to the page of every school's map, after the campuses, on the Cloudflare site its root, or the site's
   await expect(strip.locator(".campus-tabs #all-schools")).toBeVisible();
-  await expect(strip.locator(".campus-tabs #all-schools")).toHaveAttribute("href", new URL(page.url()).pathname.startsWith("/uoa/") ? "/" : "https://campusworldmodel.com/");
+  await expect(strip.locator(".campus-tabs #all-schools")).toHaveAttribute("href", new URL(page.url()).pathname.startsWith("/uoa/") ? "/?all" : "https://campusworldmodel.com/?all");
   // Focus goes into the panel and back to its button, for whoever is using the keyboard.
   await expect(page.locator("#status-hide")).toBeFocused();
   await shot(page, "01-campus-panel-open");

@@ -5,7 +5,6 @@ import type { Meta } from "../src/shared/types.ts";
 import type { Words } from "../src/shared/school.ts";
 import { loadSchoolAbout } from "../scripts/lib/about.ts";
 import { pickerPages, schoolWords } from "../scripts/lib/picker.ts";
-import { readWorlds } from "../scripts/lib/worlds-pages.ts";
 import { parseSchoolList } from "../scripts/lib/school-list.ts";
 
 export const SHOTS = path.join("e2e", "screenshots");
@@ -160,15 +159,15 @@ export async function withFixtureSchedule(page: Page): Promise<void> {
 }
 
 /**
- * The page at the site's root, where About is since 2026-11-10. On the Cloudflare site, the one it
+ * About, at the site's /about/ since 2026-12-16 (at its root from 2026-11-10). On the Cloudflare site, the one it
  * serves. Anywhere else (a local build, the GitHub Pages copy) the server serves one school's site
  * only, so the page is built as scripts/build-root.ts builds it, from every school's published data in
- * the checkout, and served at site-root/ beside it.
+ * the checkout, and served at site-root/about/ beside it.
  */
-export async function openRoot(page: Page, hash = ""): Promise<void> {
+export async function openAbout(page: Page, hash = ""): Promise<void> {
   const live = process.env.E2E_BASE_URL?.match(/^https:\/\/campusworldmodel\.com\//);
   if (live) {
-    await page.goto(`${live[0]}${hash}`);
+    await page.goto(`${live[0]}about/${hash}`);
     return;
   }
   const root = process.cwd();
@@ -179,7 +178,7 @@ export async function openRoot(page: Page, hash = ""): Promise<void> {
     meta: JSON.parse(fs.readFileSync(path.join("public", "data", id, "meta.json"), "utf8")) as Meta,
     about: loadSchoolAbout(root, path.join("public", "data", id), id),
   }));
-  const html = pickerPages(schools, shared, readWorlds(root, schools.map((s) => s.id))).index;
-  await page.route("**/site-root/", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: html }));
-  await page.goto(`site-root/${hash}`);
+  const html = pickerPages(schools, shared).about;
+  await page.route("**/site-root/about/", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: html }));
+  await page.goto(`site-root/about/${hash}`);
 }

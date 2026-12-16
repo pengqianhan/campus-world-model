@@ -310,8 +310,6 @@
     "landmarksLink": "建模源码",
     "landmarksLidar": "LiDAR 点云数据",
     "landmarksCredit": "LINZ 高程数据署名",
-    "inspirationTitle": "灵感来源",
-    "inspiration": "本项目受到独立学生项目“清华世界模型（Tsinghua World Model）”的启发。代码、模型与数据均独立编写完成。",
     "codeTitle": "源码与勘误",
     "code": "项目以 MIT 协议开源。如发现教室位置有误，欢迎提交 Issue。",
     "repo": "GitHub 源代码",
@@ -358,13 +356,6 @@
     "show": "{campus}：学期与其他校区",
     "showBuildings": "{campus}：当前展示内容",
     "hide": "隐藏校区面板"
-  },
-  "travel": {
-    "worlds": {
-      "tsinghua": {
-        "name": "清华世界模型"
-      }
-    }
   },
   "walker": {
     "heading": "校园漫游",
@@ -863,14 +854,13 @@
     }
   },
   "picker": {
-    "documentTitle": "校园世界模型：3D 校园世界集合（非官方学生项目）",
-    "description": "世界各地的 3D 校园世界集合：新西兰多所大学的非官方学生 3D 校园地图，以及其他人制作的独立校园项目。与任何大学均无官方关联。",
+    "documentTitle": "校园世界模型：新西兰大学的 3D 校园地图（非官方学生项目）",
+    "description": "新西兰各大学的非官方学生 3D 校园地图：在校园里漫步、遇见在那里的人，找到楼宇和教室。与任何大学均无官方关联。",
     "heading": "校园世界模型",
-    "lead": "来自世界各地的 3D 校园世界：本站自建地图与创作者分享的校园项目。请选择一座校园。",
-    "notice": "非官方学生项目，与任何大学均无官方关联。其他创作者的作品归原作者所有。",
+    "lead": "每座校园都是一张可以漫步、可以遇见他人的 3D 地图。请选择一座校园。",
+    "notice": "非官方学生项目，与任何大学均无官方关联。",
     "listLabel": "校园世界列表",
     "navLabel": "源码与关于",
-    "aboutSchools": "各校地图说明：展示内容、数据来源、许可协议、覆盖范围与局限",
     "form": {
       "floors": "建筑、楼层与教室",
       "roomCodes": "建筑与教室编号",
@@ -892,10 +882,6 @@
       "shows": {
         "q": "每张地图展示什么？",
         "a": "每张地图都以 3D 形式呈现对应学校的校园建筑，部分地图还提供楼层平面与教学教室查询。"
-      },
-      "add": {
-        "q": "如何收录我制作的校园项目？",
-        "a": "只要项目展示了真实大学校园的 3D 场景、声明非官方属性且无需登录即可访问或公开源码，即可前往 GitHub 仓库提交 Issue 或 PR。"
       },
       "room": {
         "q": "如何在奥克兰大学地图上查找教室？",
@@ -989,50 +975,6 @@
         "name": "林肯大学",
         "city": "林肯"
       }
-    },
-    "worlds": {
-      "ownMark": "本站自建地图",
-      "by": "作者：{name}",
-      "othersTitle": "其他创作者的校园世界",
-      "inspirationList": "在地球仪上展示世界各地校园世界的想法源自一组 AI 生成 3D 城市合集，代码、数据与视觉风格均为本站原创。",
-      "flags": {
-        "game": "含游戏玩法",
-        "multiplayer": "支持联机",
-        "classes": "含课表",
-        "wip": "建设中",
-        "heavy": "体量较大，建议高配显卡"
-      },
-      "page": {
-        "crumb": "校园世界",
-        "documentTitle": "{title}：{place} · 校园世界模型（非官方）",
-        "description": "{title}：{about} 收录于校园世界模型。",
-        "notOurs": "{title} 由独立创作者制作，本站仅提供收录与介绍，与 {school} 无任何官方关联。",
-        "play": "体验 {title}",
-        "source": "源代码",
-        "screenshotAlt": "{title} 的画面截图",
-        "screenshotCredit": "{url} 的截图，由本站于 {date} 截取。",
-        "noScreenshot": "暂无截图。{why}",
-        "factsTitle": "基本信息",
-        "school": "学校",
-        "campus": "校区",
-        "city": "城市",
-        "country": "国家",
-        "by": "作者",
-        "added": "收录日期",
-        "inspiredBy": "作者提及受 {name} 启发：",
-        "placeCredit": "坐标于 {date} 通过 OpenStreetMap Nominatim 定位。© OpenStreetMap contributors, ODbL。",
-        "imageAlt": "校园世界模型：世界各地的 3D 校园世界"
-      },
-      "globe": {
-        "label": "标注各地校园世界的 3D 地球仪",
-        "caption": "拖动旋转地球，滚轮或双指缩放，点击图钉查看对应校园。",
-        "tour": "开启校园巡游",
-        "stop": "停止巡游",
-        "group": "此处共有 {count} 个校园",
-        "inspired": "灵感源自 {from}"
-      },
-      "addNote": "制作了真实大学的 3D 校园世界？只要声明非官方并提供免登录访问链接或开源仓库，即可申请收录。",
-      "addLink": "在 GitHub 上推荐"
     }
   },
   "venue": {
