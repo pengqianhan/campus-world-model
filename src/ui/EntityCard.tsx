@@ -112,7 +112,7 @@ export function EntityCard({ entity, onBack }: { entity: SocialEntity; onBack: (
         >
           <div class="entity-homepage-meta">
             <span class="entity-homepage-label">{t("social.shops.homepageLabel")}</span>
-            <span class="entity-homepage-url">{entity.url.replace(/^https?:\/\//i, "")}</span>
+            <span class="entity-homepage-url">{entity.url.replace(/^https?:\/\//i, "").replace(/\/$/, "")}</span>
           </div>
           <span class="soc-btn soc-btn-sm soc-btn-primary">{t("social.shops.openHomepage")}</span>
         </a>

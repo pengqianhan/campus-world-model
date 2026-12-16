@@ -64,14 +64,14 @@ test("zero-gate campus landing, 1-screen Booth Studio with residential exclusion
   await expect(page.locator('[data-label^="venue:"]')).not.toHaveCount(0);
   await expectRealRender(page);
 
-  // Open Vibe Coding Club card, verify clickable GitHub homepage link & single Go there button, and message the booth.
+  // Open Vibe Coding Club card, verify clickable homepage link & single Go there button, and message the booth.
   await page.locator("#social-sidebar").getByText("Vibe Coding Club").first().click();
   await expect(page.locator(".entity-card")).toBeVisible();
   await expect(page.locator(".entity-actions button")).toHaveCount(1);
   await expect(page.locator(".entity-actions button")).toHaveText("Go there");
   await expect(page.locator('[data-testid="entity-homepage-link"]')).toHaveAttribute(
     "href",
-    "https://github.com/pengqianhan/vibecoding-app-store",
+    "https://vibecoding-app-store.pages.dev/",
   );
   await page.locator(".entity-reply-form input").fill("Where can I see member projects?");
   await page.locator('.entity-reply-form button[type="submit"]').click();

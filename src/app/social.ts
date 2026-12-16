@@ -73,7 +73,7 @@ export const SOCIAL_HOTSPOTS: readonly SocialHotspot[] = [
 ];
 
 export const VIBE_CODING_CLUB_ID = "vibe-coding-club";
-export const VIBE_CODING_CLUB_URL = "https://github.com/pengqianhan/vibecoding-app-store";
+export const VIBE_CODING_CLUB_URL = "https://vibecoding-app-store.pages.dev/";
 
 const RETIRED_DEMO_THREAD_IDS = new Set([
   "demo-boba-shop",
@@ -239,7 +239,7 @@ const BUILTIN_POSTS: readonly SocialPost[] = [
     authorId: VIBE_CODING_CLUB_ID,
     authorName: "Vibe Coding Club",
     authorRole: "org",
-    text: "Vibe Coding Club booth is live on the Quad — browse or PR AI-built apps, 3D worlds, and indie games at https://github.com/pengqianhan/vibecoding-app-store.",
+    text: "Vibe Coding Club booth is live on the Quad — browse AI-built apps, 3D worlds, and indie games at https://vibecoding-app-store.pages.dev/",
     ts: SEED_NOW - 12 * 60_000,
     at: [-32, 206],
     placeLabel: "Campus Quad",
