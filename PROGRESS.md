@@ -732,8 +732,9 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
   README names the Tsinghua World Model (`tsinghua-world-model.pages.dev`, an independent student
   project) as the project's inspiration, with a link to it; the site no longer does. Since 2026-12-16
   About is its own page, `/about/`, as short as a mature project's (the user): the unofficial
-  notice, the MIT licence and the source code; one line crediting OpenStreetMap and LINZ; one table,
-  a row a school, with its own sources and what its map does not show; and the reasons, folded a
+  notice, the MIT licence and the source code; "Credits and licences", each credit whole as its
+  licence asks (OpenStreetMap, the ground heights, Open-Meteo); one table, a row a school, with its
+  own sources, each with its notice, and what its map does not show; and the reasons, folded a
   school, which open from `/about/#<id>` (`scripts/lib/about.ts`). What GitHub or the README already says (how the
   maps are made, coverage tables, privacy) is not repeated there. A school's page has no About of
   its own; its attribution and its "Why?" links open its section (`aboutHref` in

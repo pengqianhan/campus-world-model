@@ -274,10 +274,13 @@ test("7. About carries the unofficial notice, the credits, each school's sources
   await expect(page.locator(".lead")).toContainText("unofficial student project");
   await expect(page.locator(".credits")).toContainText("© OpenStreetMap contributors");
   await expect(page.locator(".credits")).toContainText("CC BY 3.0 NZ");
-  await expect(page.locator(".credits a").first()).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
+  await expect(page.locator(".credits .osm-attribution a").first()).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
+  await expect(page.locator(".credits")).toContainText("Open-Meteo");
   const row = page.locator('tr[data-school="uoa"]');
   await expect(row).toContainText("maps.auckland.ac.nz");
   for (const a of await row.locator("td a[rel]").all()) await expect(a).toHaveAttribute("href", /^https:\/\//);
+  await expect(row).toContainText("© University of Auckland");
+  await expect(row).toContainText("Regional Software Holdings Limited");
   // The address opened its reasons: its class times are not published yet.
   await expect(page.locator('details[data-school="uoa"]')).toHaveAttribute("open", "");
   await expect(page.locator("#uoa")).toBeInViewport();

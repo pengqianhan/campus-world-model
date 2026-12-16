@@ -108,11 +108,22 @@ export interface AboutLinks {
   linzElevationCredit: string;
 }
 
+/** The licences About names, each linked to its text, as CC BY asks ("a URI or hyperlink to the licence"). */
+export const LICENCE_LINKS = {
+  odbl: "https://opendatacommons.org/licenses/odbl/1-0/",
+  ccBy3Nz: "https://creativecommons.org/licenses/by/3.0/nz/",
+  ccBy4: "https://creativecommons.org/licenses/by/4.0/",
+  openMeteo: "https://open-meteo.com/en/licence",
+};
+
 /**
  * The limit that says why a layer is absent (about.limits.*), keyed by the layer: what the strip's and the building
  * card's "Why?" links open (src/ui/CampusStatus.tsx, src/ui/BuildingView.tsx).
  */
 const LAYER_LIMIT: Partial<Record<Layer, string>> = { timetable: "about.limits.timetable", indoor: "about.limits.rooms", calendar: "about.limits.calendar", subjects: "about.limits.subjects" };
+
+/** A sentence ended with one stop, whether or not its text has one. */
+const sentence = (text: string) => e(/[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
 
 /** What About is made from for one school. */
 export interface AboutSchool {
@@ -150,19 +161,30 @@ export function missingLayers(a: SchoolAbout): Layer[] {
  */
 export function aboutBodyHtml(schools: AboutSchool[], words: Words, links: AboutLinks): string {
   const terrain = schools[0]?.about.meta.sources.find(isTerrain);
-  const credits =
-    `<p class="credits" id="shared">${e(word(words, "picker.about.credits"))} ` +
-    `${link("https://www.openstreetmap.org/copyright", word(words, "about.osmLink"))}` +
-    (terrain ? ` · ${link(terrain.url, word(words, "picker.about.terrain"))}` : "") +
-    `</p>`;
+  const lic = (href: string, key: string) => link(href, word(words, `picker.about.licence.${key}`));
+  const credits = [
+    `<section class="credits" id="shared"><h2>${e(word(words, "picker.about.creditsHeading"))}</h2><ul>`,
+    `<li class="osm-attribution">${e(word(words, "picker.about.osmCredit"))} ${link("https://www.openstreetmap.org/copyright", word(words, "about.osmLink"))} · ${lic(LICENCE_LINKS.odbl, "odbl")}</li>`,
+    terrain ? `<li class="terrain-credit">${link(terrain.url, terrain.name)}: ${sentence(terrain.licence)} ${lic(LICENCE_LINKS.ccBy3Nz, "ccBy3Nz")}</li>` : "",
+    `<li class="weather-credit">${e(word(words, "picker.about.weatherCredit"))} ${link("https://open-meteo.com/", "Open-Meteo")} · ${lic(LICENCE_LINKS.openMeteo, "ccBy4")}</li>`,
+    `</ul><p>${e(word(words, "picker.about.universities"))}</p></section>`,
+  ].join("");
   const layer = (l: Layer) => e(word(words, `picker.about.layers.${l}`));
-  const rows = schools.map(({ id, site, about: a }) => {
-    const own = a.meta.sources.filter((s) => !isTerrain(s) && !isOsm(s)).map((s) => link(s.url, s.name));
+  const rows = schools.map(({ id, site, words: w, about: a }) => {
+    // each of its own sources with its holder's notice, kept as the source gives it
+    const own = a.meta.sources.filter((s) => !isTerrain(s) && !isOsm(s)).map((s) => `${link(s.url, s.name)}<small>${sentence(s.licence)}</small>`);
     const L = a.landmarks;
-    if (L.detailed.length + L.measured.length > 0) own.push(link(links.landmarkLidar, word(words, "about.landmarksLidar")));
+    if (L.detailed.length + L.measured.length > 0) {
+      own.push(
+        `${link(links.landmarkLidar, word(words, "picker.about.lidarName"))}<small class="landmark-lidar">${e(word(words, "picker.about.lidarCredit"))} ` +
+          `${lic(LICENCE_LINKS.ccBy4, "ccBy4")} · ${link(links.linzElevationCredit, word(w, "about.landmarksCredit"))}</small>`,
+      );
+    }
+    // any other source a landmark's sizes come from, with its own licence
+    for (const x of L.credits) own.push(`<small class="landmark-credit">${e(word(w, "about.landmarksOtherSource", { buildings: list(w, x.buildings), credit: x.credit }))}</small>`);
     const missing = missingLayers(a);
     const gap = missing.length ? `<a href="#${e(id)}">${missing.map(layer).join(", ")}</a>` : e(word(words, "picker.about.nothingMissing"));
-    return `<tr data-school="${e(id)}"><th scope="row">${e(site)}</th><td>${own.length ? own.join("<br>") : e(word(words, "picker.about.osmOnly"))}</td><td>${gap}</td></tr>`;
+    return `<tr data-school="${e(id)}"${missing.length ? "" : ` id="${e(id)}"`}><th scope="row">${e(site)}</th><td>${own.length ? own.map((x) => `<div>${x}</div>`).join("") : e(word(words, "picker.about.osmOnly"))}</td><td>${gap}</td></tr>`;
   });
   const table = [
     `<table class="schools-data">`,
@@ -172,10 +194,9 @@ export function aboutBodyHtml(schools: AboutSchool[], words: Words, links: About
   ].join("");
   const whys = schools.flatMap(({ id, site, words: w, about: a }) => {
     const missing = missingLayers(a);
-    const otherCredits = a.landmarks.credits.map((x) => `<p class="landmark-credit">${e(word(w, "about.landmarksOtherSource", { buildings: list(w, x.buildings), credit: x.credit }))}</p>`);
-    if (!missing.length && !otherCredits.length) return [];
+    if (!missing.length) return [];
     const reasons = missing.map((l) => `<li data-layer="${l}">${e(word(w, LAYER_LIMIT[l]!))}</li>`).join("");
-    return [`<details class="about-school" data-school="${e(id)}"><summary>${e(site)}</summary><div id="${e(id)}">${reasons ? `<ul class="limits">${reasons}</ul>` : ""}${otherCredits.join("")}</div></details>`];
+    return [`<details class="about-school" data-school="${e(id)}"><summary>${e(site)}</summary><div id="${e(id)}"><ul class="limits">${reasons}</ul></div></details>`];
   });
   return [credits, table, whys.length ? `<h2>${e(word(words, "picker.about.why"))}</h2>` : "", ...whys].filter(Boolean).join("\n");
 }

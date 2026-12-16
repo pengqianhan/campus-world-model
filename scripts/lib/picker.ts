@@ -154,13 +154,18 @@ h1{margin:0 0 8px;font:600 2.25rem/1.15 var(--font-display);overflow-wrap:anywhe
 .top a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .top svg{width:22px;height:22px}
 @media (max-width:560px){main{padding-top:20px}}
-.credits{margin:0 0 14px;font-size:.9375rem;color:#33424d}
+.credits{margin:0 0 16px;font-size:.9375rem;color:#33424d}
+.credits ul{margin:0;padding-left:18px}
+.credits p{margin:6px 0 0}
+.schools-data small{display:block;margin:2px 0 0;font-size:.8125rem;color:#4a5a66}
+.schools-data td>div+div{margin-top:8px}
+.schools-data td:last-child{width:30%}
 .credits a,.lead a,.schools-data a,.about-school a{color:#0b4f7c}
 .schools-data{width:100%;border-collapse:collapse;font-size:.9375rem;background:rgba(255,255,255,.6);border-radius:12px;overflow:hidden}
 .schools-data th,.schools-data td{padding:8px 12px;text-align:left;vertical-align:top;border-bottom:1px solid rgba(0,0,0,.06)}
 .schools-data thead th{font-weight:600;color:#33424d}
 .schools-data tbody th{font-weight:600;white-space:nowrap}
-main>h2{margin:24px 0 8px;font:600 1.25rem/1.25 var(--font-display)}
+main>h2,.credits h2{margin:24px 0 8px;font:600 1.25rem/1.25 var(--font-display)}
 .about-school{margin:6px 0;padding:8px 14px;border-radius:10px;background:rgba(255,255,255,.6);font-size:.9375rem}
 .about-school summary{cursor:pointer;font-weight:600}
 .about-school ul{margin:6px 0 0;padding-left:18px}

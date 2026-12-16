@@ -424,8 +424,11 @@ its script and About.
   "All schools" links there, and the same list of cards, grouped by country, is the page's static
   HTML for search engines and for a browser without script. An old `/#about-<id>` goes to
   `/about/#<id>`. About is its own static page, `/about/`, as short as a project's About: the unofficial notice,
-  the MIT licence and the source code; one line crediting OpenStreetMap and LINZ's ground heights;
-  one table, a row a school, with its own sources and the layers its map does not show; and, folded
+  the MIT licence and the source code; "Credits and licences", each as its licence asks (holder,
+  licence linked to its text, source): OpenStreetMap (ODbL, which the derived data keeps), the ground
+  heights (the notice of LINZ, Mapzen/Tilezen, USGS and NOAA, CC BY 3.0 NZ) and Open-Meteo's weather
+  (CC BY 4.0); one table, a row a school, with its own sources and each one's notice (the LiDAR's
+  CC BY 4.0 credit on the University of Auckland's row) and the layers its map does not show; and, folded
   in a `<details>` a school, why each is missing. The school's id (`#<id>`) is inside its details,
   so a map's "Why?" opens them. How the maps are made stays on GitHub. Campus worlds made by others, their pages at
   `/worlds/<id>/` and the globe were taken out; `/worlds/` addresses are now plain 404s.
