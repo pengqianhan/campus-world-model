@@ -70,15 +70,22 @@ declare global {
   }
 }
 
-/** Opens a path relative to the site root and waits until the 3D scene has drawn and settled. */
-export async function open(page: Page, query = ""): Promise<void> {
+/**
+ * Opens a path relative to the site root and waits until the 3D scene has drawn and settled. `firstFrames` is how long
+ * the first frames may take; see settle.
+ */
+export async function open(page: Page, query = "", firstFrames = 30_000): Promise<void> {
   await page.goto(`./${query}`);
-  await settle(page);
+  await settle(page, firstFrames);
 }
 
-/** Waits for data, the first frames, and any camera animation to finish. */
-export async function settle(page: Page): Promise<void> {
-  await page.waitForFunction(() => !!window.__scene && window.__scene.frames > 2, undefined, { timeout: 30_000 });
+/**
+ * Waits for data, the first frames, and any camera animation to finish. The first frames get `firstFrames` (30 s):
+ * longer where they compile every shader again, as fog does, which software WebGL on CI's two cores can take
+ * well over that for (the page paints nothing meanwhile).
+ */
+export async function settle(page: Page, firstFrames = 30_000): Promise<void> {
+  await page.waitForFunction(() => !!window.__scene && window.__scene.frames > 2, undefined, { timeout: firstFrames });
   await expect(page.locator(".splash")).toHaveCount(0);
   await page.waitForFunction(() => !window.__scene!.animating && !window.__scene!.loading && !window.__scene!.preparing);
   // Let label layout and the last frame land.
