@@ -316,7 +316,7 @@ export function SocialSidebar() {
                             data-testid="shop-list-homepage-link"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <span class="social-shop-link-text">{shop.url.replace(/^https?:\/\//i, "")}</span>
+                            <span class="social-shop-link-text">{shop.url.replace(/^https?:\/\//i, "").replace(/\/$/, "")}</span>
                             <Icon name="arrow" size={12} />
                           </a>
                         </div>

@@ -131,7 +131,7 @@ describe("social store actions", () => {
 
     const booths = social.socialEntities.value.filter((e) => e.role === "org");
     expect(booths).toHaveLength(1);
-    expect(booths[0]?.url).toBe("https://github.com/pengqianhan/vibecoding-app-store");
+    expect(booths[0]?.url).toBe("https://vibecoding-app-store.pages.dev/");
 
     expect(sanitizeHomepageUrl("https://github.com/pengqianhan/vibecoding-app-store")).toBe(
       "https://github.com/pengqianhan/vibecoding-app-store",
