@@ -22,7 +22,7 @@ import { LANDMARK_LIDAR, LAST_SCHOOL_KEY, LINZ_ELEVATION_CREDIT, REPO } from "..
 import type { Meta } from "../../src/shared/types.ts";
 import { lookupWords, overlayWords } from "../../src/shared/words.ts";
 import { ICON_BOXES, ICON_PATHS } from "../../src/ui/icons.ts";
-import { type SchoolAbout, schoolAboutHtml, sharedAboutHtml, sharedSources } from "./about.ts";
+import { type SchoolAbout, aboutBodyHtml } from "./about.ts";
 import { SITE_NAME, type SitemapEntry, headTags, isoDate, jsonLd, siteUrl } from "./seo.ts";
 
 /** A school on the list, with what its line and its section of About are made from. */
@@ -154,18 +154,18 @@ h1{margin:0 0 8px;font:600 2.25rem/1.15 var(--font-display);overflow-wrap:anywhe
 .top a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .top svg{width:22px;height:22px}
 @media (max-width:560px){main{padding-top:20px}}
-.about-school{margin-top:20px;padding:4px 18px 14px;border-radius:12px;background:rgba(255,255,255,.6);scroll-margin-top:16px}
-.about-school:target{outline:2px solid var(--accent);outline-offset:2px}
-.about-school h2{margin:12px 0 6px;font:600 1.375rem/1.25 var(--font-display)}
-.about-school h3{margin:14px 0 4px;font:600 1rem/1.3 var(--font)}
-.about-school p,.about-school li{font-size:.9375rem}
-.about-school a,.lead a{color:#0b4f7c}
-.about-school ul{margin:0;padding-left:18px}
-.about-shared{margin-top:20px;padding:4px 18px 14px;border-radius:12px;background:rgba(255,255,255,.6)}
-.about-shared h2{margin:12px 0 6px;font:600 1.375rem/1.25 var(--font-display)}
-.about-shared li{font-size:.9375rem}
-.about-shared a{color:#0b4f7c}
-.about-shared ul{margin:0;padding-left:18px}
+.credits{margin:0 0 14px;font-size:.9375rem;color:#33424d}
+.credits a,.lead a,.schools-data a,.about-school a{color:#0b4f7c}
+.schools-data{width:100%;border-collapse:collapse;font-size:.9375rem;background:rgba(255,255,255,.6);border-radius:12px;overflow:hidden}
+.schools-data th,.schools-data td{padding:8px 12px;text-align:left;vertical-align:top;border-bottom:1px solid rgba(0,0,0,.06)}
+.schools-data thead th{font-weight:600;color:#33424d}
+.schools-data tbody th{font-weight:600;white-space:nowrap}
+main>h2{margin:24px 0 8px;font:600 1.25rem/1.25 var(--font-display)}
+.about-school{margin:6px 0;padding:8px 14px;border-radius:10px;background:rgba(255,255,255,.6);font-size:.9375rem}
+.about-school summary{cursor:pointer;font-weight:600}
+.about-school ul{margin:6px 0 0;padding-left:18px}
+.about-school p{margin:6px 0 0}
+@media (max-width:640px){.schools-data tbody th{white-space:normal}.schools-data th,.schools-data td{padding:6px 8px}}
 `.trim();
 
 /** The GitHub mark, as the app draws it (src/ui/icons.ts). */
@@ -308,7 +308,6 @@ export function pickerPages(schools: PickerSchool[], shared: Words): { index: st
     body: listBody(word(shared, "picker.notFound.lead")),
   });
   const links = { repo: REPO, landmarkLidar: LANDMARK_LIDAR, linzElevationCredit: LINZ_ELEVATION_CREDIT };
-  const common = sharedSources(schools.map((s) => s.about.meta));
   const about = page(shared, {
     documentTitle: word(shared, "picker.about.documentTitle"),
     description: word(shared, "picker.about.lead"),
@@ -317,8 +316,7 @@ export function pickerPages(schools: PickerSchool[], shared: Words): { index: st
     nav: { id: "schools-link", href: "/?all", text: word(shared, "picker.about.back") },
     body: [
       `<p class="lead">${e(word(shared, "picker.about.lead"))} <a href="${e(REPO)}" rel="noopener noreferrer">${e(word(shared, "about.repo"))}</a></p>`,
-      sharedAboutHtml(shared, common),
-      ...schools.map((s) => schoolAboutHtml(s.id, word(s.words, "app.title"), s.words, s.about, links, common)),
+      aboutBodyHtml(schools.map((s) => ({ id: s.id, site: word(s.words, "app.title"), words: s.words, about: s.about })), shared, links),
     ].join("\n"),
   });
   return { index, notFound, about };

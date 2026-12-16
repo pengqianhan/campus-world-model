@@ -268,27 +268,21 @@ test("5. a copied URL restores the same building, floor, room and time", async (
   await expectRealRender(copy);
 });
 
-test("7. About carries the unofficial notice, every source with its link and licence, and the attribution", async ({ page }) => {
-  // Since 2026-12-16 About is at the site's /about/, one short section a school; the map links to its own.
+test("7. About carries the unofficial notice, the credits, each school's sources and why some data is missing", async ({ page }) => {
+  // Since 2026-12-16 About is a short page at the site's /about/; the map links to its school's reasons.
   await openAbout(page, "#uoa");
-  const about = page.locator("#uoa");
-  await expect(about.locator("h2")).toBeInViewport();
-  // the notice and what every map shares, once, at the top
   await expect(page.locator(".lead")).toContainText("unofficial student project");
-  const top = page.locator("#shared");
-  await expect(top).toContainText("Land Information New Zealand");
-  await expect(top).toContainText("CC BY 3.0 NZ");
-  await expect(top.locator(".osm-attribution")).toContainText("© OpenStreetMap contributors");
-  await expect(top.locator(".osm-attribution a")).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
-
-  // each source the data names links to it; the credits after them (OpenStreetMap, the LiDAR, a landmark's other source) follow
-  const sources = about.locator("ul.sources > li:not(.landmark-credit):not(.landmark-lidar)");
-  expect(await sources.count()).toBeGreaterThanOrEqual(2);
-  for (const li of await sources.all()) await expect(li.locator("a").first()).toHaveAttribute("href", /^https:\/\//);
-  await expect(about.locator("ul.sources")).toContainText("OpenStreetMap");
-  await expect(about.locator("ul.sources")).toContainText("maps.auckland.ac.nz");
-  // Its class times are not published yet: the reason the map's "Why?" beside "no class times" opens.
-  await expect(about.locator("ul.limits")).toContainText("No class times yet");
+  await expect(page.locator(".credits")).toContainText("© OpenStreetMap contributors");
+  await expect(page.locator(".credits")).toContainText("CC BY 3.0 NZ");
+  await expect(page.locator(".credits a").first()).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
+  const row = page.locator('tr[data-school="uoa"]');
+  await expect(row).toContainText("maps.auckland.ac.nz");
+  for (const a of await row.locator("td a[rel]").all()) await expect(a).toHaveAttribute("href", /^https:\/\//);
+  // The address opened its reasons: its class times are not published yet.
+  await expect(page.locator('details[data-school="uoa"]')).toHaveAttribute("open", "");
+  await expect(page.locator("#uoa")).toBeInViewport();
+  await expect(page.locator("#uoa ul.limits")).toContainText("No class times yet");
+  await expect(page.locator('details[data-school="aut"]')).not.toHaveAttribute("open", "");
   // How the maps are made is on GitHub, which the page links to.
   await expect(page.locator("#repo-link")).toHaveAttribute("href", "https://github.com/pengqianhan/campus-world-model");
   await shot(page, "07-about");

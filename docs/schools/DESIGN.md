@@ -423,10 +423,11 @@ its script and About.
   ids it accepts are the list's, so nothing else in storage is followed. `/?all` stays: the maps'
   "All schools" links there, and the same list of cards, grouped by country, is the page's static
   HTML for search engines and for a browser without script. An old `/#about-<id>` goes to
-  `/about/#<id>`. About is its own static page, `/about/`: the unofficial notice and a link to the
-  source code; once, what every map shares (OpenStreetMap and LINZ's ground heights, with their
-  licences, and OpenStreetMap's credit); then one short section a school (`#<id>`) with only its own
-  sources, the LiDAR credit where it draws landmarks, and one line for each layer it cannot show. How the maps are made stays on GitHub. Campus worlds made by others, their pages at
+  `/about/#<id>`. About is its own static page, `/about/`, as short as a project's About: the unofficial notice,
+  the MIT licence and the source code; one line crediting OpenStreetMap and LINZ's ground heights;
+  one table, a row a school, with its own sources and the layers its map does not show; and, folded
+  in a `<details>` a school, why each is missing. The school's id (`#<id>`) is inside its details,
+  so a map's "Why?" opens them. How the maps are made stays on GitHub. Campus worlds made by others, their pages at
   `/worlds/<id>/` and the globe were taken out; `/worlds/` addresses are now plain 404s.
 - **`_redirects`.** The line `/ /uoa/ 302` comes out in the same commit that ships the picker, and
   not before. That is deployment, so it is a gate.

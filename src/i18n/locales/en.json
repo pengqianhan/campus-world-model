@@ -983,10 +983,21 @@
     "about": {
       "documentTitle": "About · Campus World Model (unofficial student project)",
       "heading": "About",
-      "lead": "Campus World Model is an unofficial student project. No university made, endorsed or checks these maps, and none uses a university's logo or brand colours. For anything that matters, check your university's own maps and your own timetable. How the maps are made, and the code, are on GitHub.",
-      "shared": "Used by every map",
-      "sources": "Its own sources",
-      "missing": "What this map does not show",
+      "lead": "Campus World Model is an unofficial student project, open source under the MIT licence. No university made, endorsed or checks these maps, and none uses a university's logo or colours. For anything that matters, use your university's own maps and timetable.",
+      "credits": "Every map is built from OpenStreetMap (© OpenStreetMap contributors, ODbL) and LINZ's ground heights (CC BY 3.0 NZ), and from a university's own public pages where its terms allow.",
+      "terrain": "LINZ elevation data",
+      "campus": "Campus",
+      "own": "Its own data",
+      "osmOnly": "OpenStreetMap only",
+      "missing": "Not on the map",
+      "nothingMissing": "Nothing",
+      "why": "Why some data is missing",
+      "layers": {
+        "indoor": "floors and rooms",
+        "timetable": "class times",
+        "calendar": "term dates",
+        "subjects": "course list"
+      },
       "back": "All campuses"
     }
   },

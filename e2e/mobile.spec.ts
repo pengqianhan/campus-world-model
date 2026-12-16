@@ -66,9 +66,9 @@ test("6. phone: search for a room and see the building and class information", a
   await expect(bar).toContainText("Engineering");
 
   // About is reachable and readable on a phone: at the site's /about/ since 2026-12-16, one section a school,
-  // the one a map links to brought into view.
+  // the reasons a map links to opened and brought into view.
   await openAbout(page, "#uoa");
-  await expect(page.locator("#uoa h2")).toBeInViewport();
+  await expect(page.locator("#uoa")).toBeInViewport();
   await expect(page.locator("#schools-link")).toHaveAttribute("href", "/?all");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
   await shot(page, "06-mobile-about");

@@ -114,64 +114,68 @@ export interface AboutLinks {
  */
 const LAYER_LIMIT: Partial<Record<Layer, string>> = { timetable: "about.limits.timetable", indoor: "about.limits.rooms", calendar: "about.limits.calendar", subjects: "about.limits.subjects" };
 
-/** A sentence ended with one stop, whether or not its text has one. */
-const sentence = (text: string) => e(/[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
-
-/**
- * The sources every school's map names (by name): said once at the top of About, with their licences and
- * OpenStreetMap's credit. `same` holds those that also provide the same thing everywhere (the ground's heights),
- * which a school's section then leaves out; the others (OpenStreetMap, which gives each school its own buildings)
- * stay in each section with what they give it, without their licence.
- */
-export function sharedSources(metas: Meta[]): { all: Meta["sources"]; same: Set<string> } {
-  const first = metas[0]?.sources ?? [];
-  const all = first.filter((s) => metas.every((m) => m.sources.some((x) => x.name === s.name)));
-  const same = new Set(all.filter((s) => metas.every((m) => m.sources.find((x) => x.name === s.name)!.provides === s.provides)).map((s) => s.name));
-  return { all, same };
+/** What About is made from for one school. */
+export interface AboutSchool {
+  id: string;
+  /** Its site's name, "UoA World Model". */
+  site: string;
+  words: Words;
+  about: SchoolAbout;
 }
 
-/** The top of About: the sources every map shares, with their licences, and OpenStreetMap's credit. */
-export function sharedAboutHtml(words: Words, shared: { all: Meta["sources"]; same: Set<string> }): string {
-  const items = shared.all.map((s) => `<li>${link(s.url, s.name)}${shared.same.has(s.name) ? `: ${sentence(s.provides)}` : ":"} ${sentence(s.licence)}</li>`).join("");
-  return [
-    `<section class="about-shared" id="shared">`,
-    `<h2>${e(word(words, "picker.about.shared"))}</h2>`,
-    `<ul class="sources">${items}<li class="osm-attribution">${e(word(words, "about.osm"))} ${link("https://www.openstreetmap.org/copyright", word(words, "about.osmLink"))}</li></ul>`,
-    `</section>`,
-  ].join("\n");
-}
+/** Whether a source is the ground's heights, which every map takes from LINZ and About credits once. */
+const isTerrain = (s: Meta["sources"][number]) => /Elevation|Terrain/i.test(s.name);
+/** Whether a source is OpenStreetMap, which every map uses and About credits once. */
+const isOsm = (s: Meta["sources"][number]) => /^OpenStreetMap\b/.test(s.name);
 
 /**
- * One school's About, as an article headed by its site's name, its id the anchor its page links to (/about/#<id>).
- * Since 2026-12-16 (the maintainer) it is short: the school's unofficial notice; its sources, each with its link
- * and licence, and the credits their licences ask for (OpenStreetMap's, LINZ's for the landmarks' heights, and any
- * other a landmark names); and one line for each layer its map does not show, saying why. How the maps are made,
- * their coverage and the rest are on GitHub.
+ * The layers a school's map does not show, each with the reason its words give: the layers its data says are
+ * absent, and its class times where none are loaded though it has them (the University of Auckland's, until they
+ * are published).
  */
-export function schoolAboutHtml(id: string, site: string, words: Words, a: SchoolAbout, links: AboutLinks, shared = { all: [] as Meta["sources"], same: new Set<string>() }): string {
-  const isShared = new Set(shared.all.map((s) => s.name));
-  const sources = a.meta.sources
-    .filter((s) => !shared.same.has(s.name))
-    .map((s) => `<li>${link(s.url, s.name)}: ${sentence(s.provides)}${isShared.has(s.name) ? "" : ` ${sentence(s.licence)}`}</li>`)
-    .join("");
-  const L = a.landmarks;
-  const landmarkCredits =
-    L.detailed.length + L.measured.length > 0
-      ? `<li class="landmark-lidar">${link(links.landmarkLidar, word(words, "about.landmarksLidar"))} · ${link(links.linzElevationCredit, word(words, "about.landmarksCredit"))}</li>` +
-        L.credits.map((x) => `<li class="landmark-credit">${e(word(words, "about.landmarksOtherSource", { buildings: list(words, x.buildings), credit: x.credit }))}</li>`).join("")
-      : "";
-  // Each absent layer, and the timetable where none is loaded though the school has one (the University of
-  // Auckland's, until its class times are published): the reason a map's "Why?" beside "no class times" opens.
+export function missingLayers(a: SchoolAbout): Layer[] {
   const absent = absentLayers(a.meta);
-  const lines = absent.map((layer) => `<li data-layer="${layer}">${e(word(words, LAYER_LIMIT[layer]!))}</li>`);
-  if (!a.schedule.available && !absent.includes("timetable")) lines.unshift(`<li>${e(word(words, "about.limits.timetable"))}</li>`);
-  const missing = lines.length ? `<h3>${e(word(words, "picker.about.missing"))}</h3><ul class="limits">${lines.join("")}</ul>` : "";
-  return [
-    `<article class="about-school" id="${e(id)}" data-school="${e(id)}">`,
-    `<h2>${e(site)}</h2>`,
-    `<h3>${e(word(words, "picker.about.sources"))}</h3>`,
-    `<ul class="sources">${sources}${landmarkCredits}</ul>`,
-    missing,
-    `</article>`,
-  ].filter(Boolean).join("\n");
+  return !a.schedule.available && !absent.includes("timetable") ? ["timetable", ...absent] : absent;
+}
+
+/**
+ * About's body, under its lead (the maintainer, 2026-12-16: as short as a mature project's About). Its parts:
+ * - one line of credits for what every map is built from (OpenStreetMap and LINZ's ground heights, with their
+ *   licences and OpenStreetMap's copyright page);
+ * - one table, a row a school: its own sources, linked, and the layers its map does not show;
+ * - "Why some data is missing": for each school that lacks a layer, a closed <details> with the reason for each and
+ *   any other credit its landmarks name. Its contents carry the school's id, the anchor its map's "Why?" and
+ *   attribution link to (/about/#<id>), so the browser opens it when the address points there.
+ * How the maps are made, coverage and privacy are on GitHub.
+ */
+export function aboutBodyHtml(schools: AboutSchool[], words: Words, links: AboutLinks): string {
+  const terrain = schools[0]?.about.meta.sources.find(isTerrain);
+  const credits =
+    `<p class="credits" id="shared">${e(word(words, "picker.about.credits"))} ` +
+    `${link("https://www.openstreetmap.org/copyright", word(words, "about.osmLink"))}` +
+    (terrain ? ` · ${link(terrain.url, word(words, "picker.about.terrain"))}` : "") +
+    `</p>`;
+  const layer = (l: Layer) => e(word(words, `picker.about.layers.${l}`));
+  const rows = schools.map(({ id, site, about: a }) => {
+    const own = a.meta.sources.filter((s) => !isTerrain(s) && !isOsm(s)).map((s) => link(s.url, s.name));
+    const L = a.landmarks;
+    if (L.detailed.length + L.measured.length > 0) own.push(link(links.landmarkLidar, word(words, "about.landmarksLidar")));
+    const missing = missingLayers(a);
+    const gap = missing.length ? `<a href="#${e(id)}">${missing.map(layer).join(", ")}</a>` : e(word(words, "picker.about.nothingMissing"));
+    return `<tr data-school="${e(id)}"><th scope="row">${e(site)}</th><td>${own.length ? own.join("<br>") : e(word(words, "picker.about.osmOnly"))}</td><td>${gap}</td></tr>`;
+  });
+  const table = [
+    `<table class="schools-data">`,
+    `<thead><tr><th scope="col">${e(word(words, "picker.about.campus"))}</th><th scope="col">${e(word(words, "picker.about.own"))}</th><th scope="col">${e(word(words, "picker.about.missing"))}</th></tr></thead>`,
+    `<tbody>${rows.join("")}</tbody>`,
+    `</table>`,
+  ].join("");
+  const whys = schools.flatMap(({ id, site, words: w, about: a }) => {
+    const missing = missingLayers(a);
+    const otherCredits = a.landmarks.credits.map((x) => `<p class="landmark-credit">${e(word(w, "about.landmarksOtherSource", { buildings: list(w, x.buildings), credit: x.credit }))}</p>`);
+    if (!missing.length && !otherCredits.length) return [];
+    const reasons = missing.map((l) => `<li data-layer="${l}">${e(word(w, LAYER_LIMIT[l]!))}</li>`).join("");
+    return [`<details class="about-school" data-school="${e(id)}"><summary>${e(site)}</summary><div id="${e(id)}">${reasons ? `<ul class="limits">${reasons}</ul>` : ""}${otherCredits.join("")}</div></details>`];
+  });
+  return [credits, table, whys.length ? `<h2>${e(word(words, "picker.about.why"))}</h2>` : "", ...whys].filter(Boolean).join("\n");
 }

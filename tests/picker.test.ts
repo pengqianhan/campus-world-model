@@ -12,7 +12,7 @@ import type { Words } from "../src/shared/school.ts";
 import type { CampusData, Meta } from "../src/shared/types.ts";
 import { LANDMARK_LIDAR, LAST_SCHOOL_KEY, LINZ_ELEVATION_CREDIT, REPO, SITE, aboutHref, homeHref, schoolsHref } from "../src/app/links.ts";
 import { lookupWords, wordKeys } from "../src/shared/words.ts";
-import { absentLayers, loadSchoolAbout, longDate } from "../scripts/lib/about.ts";
+import { loadSchoolAbout, longDate, missingLayers } from "../scripts/lib/about.ts";
 import { type PickerSchool, OWN_COUNTRY, escapeHtml, llmsTxt, pickerPages, rootScript, schoolForm, schoolLine, schoolWords, sitemapEntries } from "../scripts/lib/picker.ts";
 import { parseSchoolList } from "../scripts/lib/school-list.ts";
 import { robotsTxt, sitemapXml } from "../scripts/lib/seo.ts";
@@ -225,93 +225,72 @@ describe("the root and the page for an unknown path", () => {
 });
 
 describe("About, at /about/ since 2026-12-16", () => {
-  /** A school's section of About. */
-  const article = (id: string) => {
-    const m = pages.about.match(new RegExp(`<article class="about-school" id="${id}" data-school="${id}">[\\s\\S]*?</article>`));
-    expect(m, id).not.toBeNull();
-    return m![0];
-  };
+  /** The row of a school in About's table. */
+  const row = (id: string) => pages.about.match(new RegExp(`<tr data-school="${id}">[\\s\\S]*?</tr>`))![0];
+  /** A school's folded reasons, or undefined where it has none. */
+  const why = (id: string) => pages.about.match(new RegExp(`<details class="about-school" data-school="${id}">[\\s\\S]*?</details>`))?.[0];
   const words = (id: string) => schools.find((s) => s.id === id)!.words;
-  /** What every map shares, at the top. */
-  const sharedBlock = () => pages.about.match(/<section class="about-shared" id="shared">[\s\S]*?<\/section>/)![0];
 
-  it("says it is unofficial in its title and its lead, names its one address, links back to the list and to the source code, and runs nothing", () => {
+  it("is short, as a project's About is: its notice, its licence, its credits, one table and the reasons folded away", () => {
     expect(pages.about).toMatch(/<title>About[^<]*unofficial[^<]*<\/title>/);
-    expect(pages.about).toContain(escapeHtml(lookupWords(shared, "picker.about.lead")!));
+    const lead = lookupWords(shared, "picker.about.lead")!;
+    expect(lead).toMatch(/unofficial student project[\s\S]*MIT[\s\S]*No university made, endorsed or checks these maps/);
+    expect(pages.about).toContain(escapeHtml(lead));
     expect(pages.about).toContain('<link rel="canonical" href="https://campusworldmodel.com/about/">');
     expect(pages.about).toContain('<a id="schools-link" href="/?all">All campuses</a>');
     expect(pages.about).toContain(`<a id="repo-link" href="${escapeHtml(REPO)}"`);
     expect(pages.about).not.toMatch(/<script|javascript:|\bon[a-z]+=/i);
-    // the sections, in the list's order
-    expect([...pages.about.matchAll(/<article class="about-school" id="([^"]*)"/g)].map((m) => m[1])).toEqual(ids);
-  });
-
-  it("says once, at the top, what every map shares: the unofficial notice, OpenStreetMap and LINZ with their licences, and OpenStreetMap's credit", () => {
-    expect(lookupWords(shared, "picker.about.lead")).toMatch(/unofficial[\s\S]*No university made, endorsed or checks these maps[\s\S]*logo or brand colours/);
-    const top = sharedBlock();
-    for (const text of ["OpenStreetMap", "Open Database License", "Land Information New Zealand", "CC BY 3.0 NZ"]) expect(top, text).toContain(text);
-    expect(top).toContain('<li class="osm-attribution">');
-    expect(top).toContain('<a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer">');
-    // and no section repeats it
-    for (const id of ids) {
-      expect(article(id)).not.toContain("CC BY 3.0 NZ");
-      expect(article(id)).not.toContain("osm-attribution");
-      expect(article(id)).not.toContain('class="unofficial"');
-    }
-  });
-
-  it("is short: no coverage table, no privacy, no inspiration; those are on GitHub", () => {
     expect(pages.about).not.toMatch(/class="coverage"|tsinghua|slop-cities|<time/i);
+    // what shows before anything is unfolded stays under 2,000 characters
+    const shown = pages.about.replace(/<style>[\s\S]*?<\/style>/, "").replace(/<script[\s\S]*?<\/script>/g, "").replace(/(<details[^>]*>\s*<summary>[^<]*<\/summary>)[\s\S]*?<\/details>/g, "$1").replace(/<[^>]+>/g, "");
+    expect(shown.length).toBeLessThan(2000);
+    // a row a school, in the list's order
+    expect([...pages.about.matchAll(/<tr data-school="([^"]*)">/g)].map((m) => m[1])).toEqual(ids);
+  });
+
+  it("credits once what every map is built from: OpenStreetMap, with its copyright page, and LINZ's ground heights", () => {
+    const credits = pages.about.match(/<p class="credits" id="shared">[\s\S]*?<\/p>/)![0];
+    for (const text of ["© OpenStreetMap contributors, ODbL", "LINZ", "CC BY 3.0 NZ"]) expect(credits, text).toContain(escapeHtml(text));
+    expect(credits).toContain('<a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer">');
+    const terrain = meta("uoa").sources.find((s) => /Elevation|Terrain/.test(s.name))!;
+    expect(credits).toContain(`<a href="${escapeHtml(terrain.url)}" rel="noopener noreferrer">`);
+    expect(pages.about.split("CC BY 3.0 NZ")).toHaveLength(2);
   });
 
   for (const id of ids) {
-    it(`${id}: every source of its map is named with its link and licence, its own in its section and the shared ones once at the top`, () => {
-      const a = article(id);
-      expect(a).toContain(`<h2>${escapeHtml(lookupWords(words(id), "app.title")!)}</h2>`);
-      const sources = meta(id).sources;
-      expect(sources.length).toBeGreaterThan(0);
-      const top = sharedBlock();
-      for (const src of sources) {
+    it(`${id}: its row links to each of its own sources and names what its map does not show; its reasons open from /about/#${id}`, () => {
+      const r = row(id);
+      expect(r).toContain(`<th scope="row">${escapeHtml(lookupWords(words(id), "app.title")!)}</th>`);
+      for (const src of meta(id).sources.filter((s) => !/^OpenStreetMap\b|Elevation|Terrain/.test(s.name))) {
         expect(src.url).toMatch(/^https:\/\//);
-        const named = `<a href="${escapeHtml(src.url)}" rel="noopener noreferrer">${escapeHtml(src.name)}</a>`;
-        const licence = escapeHtml(src.licence.replace(/\.?$/, "."));
-        if (top.includes(named)) {
-          // a shared source carries its licence once, at the top; a section says what it gives that school, where that differs
-          expect(top).toContain(licence);
-          expect(a).not.toContain(licence);
-        } else {
-          expect(a).toContain(`<li>${named}: ${escapeHtml(src.provides.replace(/\.?$/, "."))} ${licence}</li>`);
-        }
+        expect(r).toContain(`<a href="${escapeHtml(src.url)}" rel="noopener noreferrer">${escapeHtml(src.name)}</a>`);
       }
-      expect(a).not.toContain("..");
-    });
-
-    it(`${id}: each layer its data says it cannot show has its reason, as do class times where none are loaded`, () => {
-      const a = article(id);
+      const missing = missingLayers(aboutOf(id));
+      for (const l of missing) expect(r).toContain(escapeHtml(lookupWords(shared, `picker.about.layers.${l}`)!));
       const key = { indoor: "rooms", timetable: "timetable", calendar: "calendar", subjects: "subjects" } as Record<string, string>;
-      for (const layer of absentLayers(meta(id))) {
-        expect(a).toContain(`<li data-layer="${layer}">${escapeHtml(lookupWords(words(id), `about.limits.${key[layer]}`)!)}</li>`);
+      if (missing.length) {
+        expect(r).toContain(`<a href="#${id}">`);
+        const w = why(id)!;
+        // the anchor inside the closed details, so a browser opens it when the address points there
+        expect(w).toMatch(new RegExp(`^<details class="about-school" data-school="${id}"><summary>[^<]*</summary><div id="${id}">`));
+        for (const l of missing) expect(w).toContain(`<li data-layer="${l}">${escapeHtml(lookupWords(words(id), `about.limits.${key[l]}`)!)}</li>`);
       }
-      if (!aboutOf(id).schedule.available) expect(a).toContain(escapeHtml(lookupWords(words(id), "about.limits.timetable")!));
+      // every school's map is reachable at /about/#<id>
+      expect(pages.about).toContain(`id="${id}"`);
     });
   }
 
-  it("the University of Auckland's section credits the LiDAR its landmarks are measured from, as LINZ asks, and each landmark's other source", () => {
-    const a = article("uoa");
+  it("the University of Auckland's row credits the LiDAR its landmarks are measured from, and its reasons the other source some sizes come from", () => {
+    expect(row("uoa")).toContain(`<a href="${escapeHtml(LANDMARK_LIDAR)}" rel="noopener noreferrer">`);
+    expect(row("uoa")).toContain("class times");
     const about = aboutOf("uoa");
-    expect(about.landmarks.detailed.length).toBeGreaterThan(30);
-    expect(a).toContain(`<a href="${escapeHtml(LANDMARK_LIDAR)}" rel="noopener noreferrer">`);
-    expect(a).toContain(`<a href="${escapeHtml(LINZ_ELEVATION_CREDIT)}" rel="noopener noreferrer">`);
     expect(about.landmarks.credits.flatMap((c) => c.buildings)).toContain("820 Kenneth Myers Centre");
-    const credits = [...a.matchAll(/<li class="landmark-credit">(.*?)<\/li>/g)].map((m) => m[1]!);
+    const credits = [...why("uoa")!.matchAll(/<p class="landmark-credit">(.*?)<\/p>/g)].map((m) => m[1]!);
     expect(credits).toHaveLength(about.landmarks.credits.length);
     for (const [k, c] of about.landmarks.credits.entries()) expect(credits[k]).toContain(escapeHtml(c.credit));
-    // its class times are not published yet: the reason sits in its section
-    expect(a).toContain("No class times yet");
-  });
-
-  it("no other school's section credits the landmarks' LiDAR: each landmark is drawn only on its own school's site", () => {
-    for (const id of ids.filter((x) => x !== "uoa")) expect(article(id)).not.toContain(escapeHtml(LANDMARK_LIDAR));
+    expect(why("uoa")).toContain("No class times yet");
+    for (const id of ids.filter((x) => x !== "uoa")) expect(row(id)).not.toContain(escapeHtml(LANDMARK_LIDAR));
+    expect(LINZ_ELEVATION_CREDIT).toMatch(/^https:\/\//);
   });
 
   it("a date that is not one is shown as it is", () => {
