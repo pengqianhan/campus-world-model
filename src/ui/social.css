@@ -2452,7 +2452,6 @@
   background: rgba(255, 170, 80, 0.14);
   color: #ffc06a;
   box-shadow: inset 0 0 0 1.5px rgba(255, 170, 80, 0.85);
-  animation: walk-invite 4s var(--ease-out) 1.2s infinite;
 }
 
 .view-switch-btn#view-mode-walk:not(.is-active) .icon {
@@ -2463,7 +2462,25 @@
   background: linear-gradient(135deg, #ffc06a, #ff8a3d);
   color: #2a1606;
   box-shadow: 0 2px 10px rgba(255, 138, 61, 0.38);
-  animation: walk-fab-invite 4s var(--ease-out) 1.2s infinite;
+}
+
+/* The invitation: a ring that spreads from the button three times after the page opens, then rests.
+   Only its opacity and scale move, so the compositor runs it without repainting the glass. */
+.view-switch-btn#view-mode-walk:not(.is-active),
+.walk-fab {
+  position: relative;
+}
+
+.view-switch-btn#view-mode-walk:not(.is-active)::after,
+.walk-fab::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2px rgba(255, 150, 60, 0.75);
+  opacity: 0;
+  pointer-events: none;
+  animation: walk-invite 4s var(--ease-out) 1.2s 3;
 }
 
 .walk-fab .icon {
@@ -2483,21 +2500,13 @@
 
 @keyframes walk-invite {
   0% {
-    box-shadow: inset 0 0 0 1.5px rgba(255, 170, 80, 0.85), 0 0 0 0 rgba(255, 150, 60, 0.55);
+    opacity: 1;
+    transform: scale(1);
   }
   32%,
   100% {
-    box-shadow: inset 0 0 0 1.5px rgba(255, 170, 80, 0.85), 0 0 0 9px rgba(255, 150, 60, 0);
-  }
-}
-
-@keyframes walk-fab-invite {
-  0% {
-    box-shadow: 0 0 0 0 rgba(255, 150, 60, 0.6), 0 2px 10px rgba(255, 138, 61, 0.38);
-  }
-  32%,
-  100% {
-    box-shadow: 0 0 0 11px rgba(255, 150, 60, 0), 0 2px 10px rgba(255, 138, 61, 0.38);
+    opacity: 0;
+    transform: scale(1.18, 1.5);
   }
 }
 
@@ -2600,8 +2609,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .view-switch-btn#view-mode-walk:not(.is-active),
-  .walk-fab,
+  .view-switch-btn#view-mode-walk:not(.is-active)::after,
+  .walk-fab::after,
   .soc-unread,
   .soc-unread.is-inline {
     animation: none;
@@ -2613,9 +2622,12 @@
    apart from the tools on the right. Narrower, it keeps its place at the head of the tools. */
 @media (min-width: 1280px) {
   .topbar .view-switch {
+    /* Centred by its margins, not a transform, so it takes no compositing layer of its own. */
     position: absolute;
     top: 0;
-    left: 50%;
-    transform: translateX(-50%);
+    right: 0;
+    left: 0;
+    width: max-content;
+    margin-inline: auto;
   }
 }
