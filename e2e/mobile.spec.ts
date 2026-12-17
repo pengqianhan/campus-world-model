@@ -316,3 +316,21 @@ test("phone on its side: in the passage under the Clock Tower East Wing's link, 
   await settle(page);
   await expectRealRender(page);
 });
+
+test("phone: the first-visit bubble stands under the Street Walk button, inside the screen, and goes at the first tap", async ({ page }) => {
+  await open(page, "?light=day");
+  const hint = page.locator("#walk-hint");
+  await expect(hint).toBeVisible();
+  const fab = (await page.locator("#walk-fab").boundingBox())!;
+  const box = (await hint.boundingBox())!;
+  expect(box.y).toBeGreaterThan(fab.y + fab.height);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  // its arrow points at the button's middle
+  const arrow = await hint.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--arrow")));
+  expect(Math.abs(box.x + arrow - (fab.x + fab.width / 2))).toBeLessThan(2);
+  await shot(page, "06-mobile-walk-hint");
+  await page.locator("#search-button").tap();
+  await expect(page.locator("#search-input")).toBeVisible();
+  await expect(hint).toHaveCount(0);
+});

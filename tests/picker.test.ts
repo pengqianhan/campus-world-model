@@ -74,7 +74,7 @@ function sendsTo(address: string, stored?: string | null | "refused"): string | 
   };
   const document = { documentElement: { className: "" } };
   new Function("location", "localStorage", "document", rootScript(ids))(location, localStorage, document);
-  if (to) expect(document.documentElement.className).toBe("going");
+  if (to) expect(document.documentElement.className.split(" ")).toContain("going");
   return to;
 }
 
@@ -167,6 +167,27 @@ describe("the root and the page for an unknown path", () => {
     expect(schoolForm({ ...base, coverage: { ...base.coverage, planShapes: 0, rooms: 0 } })).toBe("buildings");
   });
 
+  it("shows each school as a card with its map's picture, and marks class times only where the timetable is loaded", () => {
+    for (const id of ids) {
+      const card = pages.index.match(new RegExp(`<li data-school="${id}">.*?</li></ul></div></li>`))![0];
+      expect(card).toContain(`<img class="thumb" src="/thumbs/${id}.jpg" width="640" height="400" alt="" loading="lazy"`);
+      expect(fs.existsSync(path.join("docs", "thumbs", `${id}.jpg`))).toBe(true);
+      // no school's timetable is loaded today, so no card says it has class times
+      expect(aboutOf(id).schedule.available).toBe(false);
+      expect(card).not.toContain('class="on"');
+    }
+    const withTimes: PickerSchool = { ...schools[0]!, about: { ...schools[0]!.about, schedule: { available: true, snapshotDate: "2026-12-01" } } };
+    expect(schoolLine(withTimes, shared).timetable).toBe(true);
+    expect(pickerPages([withTimes], shared).index).toContain('<li class="on">Class times</li>');
+    // the pictures are the maps, so the list credits them, at About's credits
+    expect(pages.index).toContain('<a href="/about/#shared">Credits and licences</a>');
+    expect(pages.about).toContain('id="shared"');
+    // the list's pages wear the map-select look; About does not
+    expect(pages.index).toMatch(/^<!doctype html>\n<html lang="en" class="select">/);
+    expect(pages.notFound).toMatch(/^<!doctype html>\n<html lang="en" class="select">/);
+    expect(pages.about).toMatch(/^<!doctype html>\n<html lang="en">/);
+  });
+
   it("escapes every text", () => {
     const evil = '<script>alert("x")</script> & \'';
     const words = JSON.parse(JSON.stringify(shared)) as { picker: { schools: Record<string, { name: string }> }; app: { title: string } };
@@ -214,6 +235,8 @@ describe("the root and the page for an unknown path", () => {
       expect(fs.readFileSync(path.join(dir, "sitemap.xml"), "utf8")).toBe(sitemapXml(sitemapEntries(schools, pagesUnder)));
       expect(fs.readFileSync(path.join(dir, "robots.txt"), "utf8")).toBe(robotsTxt());
       expect(fs.readFileSync(path.join(dir, "llms.txt"), "utf8")).toBe(llmsTxt(schools, shared));
+      // and each card's picture
+      for (const id of ids) expect(fs.readFileSync(path.join(dir, "thumbs", `${id}.jpg`))).toEqual(fs.readFileSync(path.join("docs", "thumbs", `${id}.jpg`)));
 
       // A school on the list that was not laid out stops it.
       fs.rmSync(path.join(dir, ids.at(-1)!), { recursive: true });

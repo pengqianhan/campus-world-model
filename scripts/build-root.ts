@@ -4,7 +4,8 @@
 // site without a top-level 404.html is taken for a single-page app, and every unknown path would get the root with
 // status 200); and the favicon the pages name (scripts/lib/picker.ts). All static HTML; the root runs one inline script.
 // Beside them, what search engines and AI assistants read (scripts/lib/seo.ts): og.jpg, the
-// root's picture for link previews (docs/og/home.jpg), sitemap.xml, robots.txt and llms.txt.
+// root's picture for link previews (docs/og/home.jpg), sitemap.xml, robots.txt and llms.txt. And for the cards on
+// the list: thumbs/<id>.jpg.
 //   node scripts/build-root.ts <list.json> <site>
 // Each school's meta.json is read from <site>/<id>/data/, the file the site publishes, so a school
 // on the list that was not laid out stops the job; About's section for it from the same folder
@@ -41,6 +42,9 @@ try {
   fs.mkdirSync(path.join(site, "about"), { recursive: true });
   fs.writeFileSync(path.join(site, "about", "index.html"), about);
   fs.copyFileSync(path.join(root, "public", "favicon.svg"), path.join(site, "favicon.svg"));
+  // Each card's picture (docs/thumbs/<id>.jpg, scripts/research/thumbs.mjs).
+  fs.mkdirSync(path.join(site, "thumbs"), { recursive: true });
+  for (const id of ids) fs.copyFileSync(path.join(root, "docs", "thumbs", `${id}.jpg`), path.join(site, "thumbs", `${id}.jpg`));
   // What search engines and AI assistants read (scripts/lib/seo.ts): the root's picture for link
   // previews, the sitemap of the root, About and each school's pages, robots.txt and llms.txt.
   fs.copyFileSync(path.join(root, "docs", "og", "home.jpg"), path.join(site, "og.jpg"));
@@ -48,7 +52,7 @@ try {
   fs.writeFileSync(path.join(site, "sitemap.xml"), sitemapXml(sitemapEntries(schools, pagesUnder)));
   fs.writeFileSync(path.join(site, "robots.txt"), robotsTxt());
   fs.writeFileSync(path.join(site, "llms.txt"), llmsTxt(schools, shared));
-  console.log(`${site}: index.html and 404.html list ${ids.join(", ")}; about/index.html, sitemap.xml, robots.txt and llms.txt written`);
+  console.log(`${site}: index.html and 404.html list ${ids.join(", ")}; about/index.html, thumbs/, sitemap.xml, robots.txt and llms.txt written`);
 } catch (e) {
   console.error((e as Error).message);
   process.exit(1);

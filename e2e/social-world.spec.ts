@@ -115,6 +115,9 @@ test("a message to this visitor shows as a red unread badge on Social and on its
 });
 
 test("bilingual Chinese UI, unified TopBar without Go-to duplicate, Search walk-to, and 1-page AgentConnect", async ({ page }) => {
+  // The longest walk of the specs, in the walker view, which software WebGL on CI's two cores draws slowly: it took
+  // 1.6 min on 2026-12-16 and more than its 3 min from that evening on, every step slower (a screenshot alone 36 s).
+  test.slow();
   await open(page, "?lang=zh&light=day&time=preview&date=2026-03-20&t=15:00");
 
   await expect(page.locator(".identity-wizard")).toHaveCount(0);

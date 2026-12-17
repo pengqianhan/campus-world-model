@@ -739,3 +739,29 @@ test("a building opens on the floor at street level, and the floors under the gr
   await expectRealRender(page);
   await shot(page, "19-below-ground");
 });
+
+test("a first look at the map: a bubble under Street Walk says what it is for, once for the whole site, and lets the first click through", async ({ page }) => {
+  await open(page, "?light=day");
+  const hint = page.locator("#walk-hint");
+  await expect(hint).toBeVisible();
+  await expect(hint).toHaveText("Walk the campus and meet the people here");
+  // under the switch's Street Walk half, taking no clicks of its own and not moving
+  const walk = (await page.locator("#view-mode-walk").boundingBox())!;
+  const box = (await hint.boundingBox())!;
+  expect(box.y).toBeGreaterThan(walk.y + walk.height);
+  expect(box.y - (walk.y + walk.height)).toBeLessThan(20);
+  expect(Math.abs(box.x + box.width / 2 - (walk.x + walk.width / 2))).toBeLessThan(4);
+  expect(await hint.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
+  expect(await hint.evaluate((el) => el.getAnimations().length)).toBe(0);
+  await shot(page, "01-walk-hint");
+  // The first click goes where it was meant, and the bubble goes with it, for good.
+  await page.locator("#status-toggle").click();
+  await expect(page.locator("#status-strip")).toBeVisible();
+  await expect(hint).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("campus.walkHint.v1"))).toBe("1");
+  await page.reload();
+  await settle(page);
+  await expect(page.locator("#view-mode-walk")).toBeVisible();
+  await expect(hint).toHaveCount(0);
+});
+

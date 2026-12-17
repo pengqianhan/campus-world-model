@@ -432,6 +432,16 @@ its script and About.
   in a `<details>` a school, why each is missing. The school's id (`#<id>`) is inside its details,
   so a map's "Why?" opens them. How the maps are made stays on GitHub. Campus worlds made by others, their pages at
   `/worlds/<id>/` and the globe were taken out; `/worlds/` addresses are now plain 404s.
+- **Choose a campus like a map (the maintainer, 2026-12-17).** The list (`/?all`, the root's static
+  HTML and `404.html`) is a full-screen map-select, dark like the map's panels: a card a school with
+  a picture of its map as it opens, `docs/thumbs/<id>.jpg` (640 x 400, daylight, no interface; shot by
+  `scripts/research/thumbs.mjs` and copied to `/thumbs/` by `scripts/build-root.ts`), its city, its
+  form as a tag, and a "Class times" tag only where its `schedule.json` is loaded. Under the cards one
+  line credits the pictures, which are the maps, at About's credits (`/about/#shared`). About keeps the
+  light page. A panel of campuses dropped over the map was tried beside it and dropped: the page
+  won, so "All schools" is a plain link. A first visit to any map shows a bubble
+  under Street Walk; it takes no clicks, goes at the first one, and `campus.walkHint.v1` in
+  `localStorage` keeps it away on every campus.
 - **`_redirects`.** The line `/ /uoa/ 302` comes out in the same commit that ships the picker, and
   not before. That is deployment, so it is a gate.
 - **When.** With the second school (decision 6). Until then the root keeps redirecting. A visitor

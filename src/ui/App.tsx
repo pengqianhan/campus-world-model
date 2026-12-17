@@ -17,6 +17,7 @@ import { SettingsPopover } from "./SettingsPopover.tsx";
 import { SocialSidebar } from "./SocialSidebar.tsx";
 import { TimePanel } from "./TimePanel.tsx";
 import { TopBar, WalkFab } from "./TopBar.tsx";
+import { WalkHint } from "./WalkHint.tsx";
 import { WalkerPanel } from "./WalkerPanel.tsx";
 import { hudHidden, startWalkerKeys, stopWalking, walkerMenuOpen, walkerOn, walkerView } from "../app/walker.ts";
 import { gameMenu, gameOn, gamePlaying, setMenu, togglePause } from "../app/gameState.ts";
@@ -100,6 +101,7 @@ export function App() {
       <SceneHost />
       {!gaming && <TopBar />}
       {!gaming && <WalkFab />}
+      {!gaming && <WalkHint />}
       {!loaded && (
         <div class="splash" role="status">
           {loadError.value ? t("app.loadError") : t("app.loading")}

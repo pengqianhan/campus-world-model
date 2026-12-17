@@ -144,7 +144,12 @@ export function StatusPanel() {
             </select>
           </label>
         )}
-        <a class="campus-home" id="all-schools" href={SCHOOLS_HREF} title={t("campus.allSchoolsTitle")}>
+        <a
+          class="campus-home"
+          id="all-schools"
+          href={SCHOOLS_HREF}
+          title={t("campus.allSchoolsTitle")}
+        >
           {t("campus.allSchools")}
         </a>
       </div>

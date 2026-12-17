@@ -2631,3 +2631,29 @@
     margin-inline: auto;
   }
 }
+
+/* ---- The first-visit bubble under Street Walk (WalkHint.tsx) ------------------------------------ */
+/* It takes no clicks and does not move: the first touch anywhere goes through to the map and sends it away. */
+.walk-hint {
+  position: fixed;
+  z-index: 40;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ffc06a, #ff8a3d);
+  color: #2a1606;
+  font: 600 13.5px/1.35 var(--font);
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(3, 8, 14, 0.32);
+  pointer-events: none;
+}
+
+.walk-hint::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: calc(var(--arrow) - 6px);
+  width: 12px;
+  height: 12px;
+  background: #ffb25a;
+  transform: rotate(45deg);
+}

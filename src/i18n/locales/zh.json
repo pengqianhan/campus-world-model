@@ -867,6 +867,9 @@
       "buildings": "仅建筑模型"
     },
     "snapshot": "校园快照：{date}",
+    "timetable": "有课表",
+    "pictures": "每张图片就是该校园自己的地图，由 OpenStreetMap 和 LINZ 的数据绘制。",
+    "picturesLink": "署名与许可",
     "notFound": {
       "documentTitle": "页面不存在 · 校园世界模型（非官方学生项目）",
       "heading": "未找到该页面",
@@ -1219,5 +1222,8 @@
       "antigravity": "粘贴到 ~/.gemini/config/mcp_config.json（或项目 .agents/mcp_config.json）。",
       "cursor": "粘贴到 .cursor/mcp.json 或支持标准 mcpServers url 的客户端。"
     }
+  },
+  "walkHint": {
+    "text": "进入校园漫步，遇见这里的人"
   }
 }
