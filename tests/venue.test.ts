@@ -1,3 +1,4 @@
+import { landmarksOf, spawnOf } from "../src/shared/socialPlaces.ts";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   HEAR_RADIUS_M,
@@ -10,7 +11,6 @@ import {
   MAX_SAY_CHARS,
   MAX_WALK_DISTANCE_M,
   SAY_COOLDOWN_MS,
-  VENUE_LANDMARKS,
   VENUE_PROTOCOL,
   parseClientMessage,
   sanitizeName,
@@ -65,11 +65,36 @@ describe("VenueRoom state machine", () => {
     expect(a.ok && b.ok).toBe(true);
     if (!a.ok || !b.ok) return;
 
-    const clockTower = VENUE_LANDMARKS["Clock Tower"]!;
+    const clockTower = landmarksOf("uoa")["Clock Tower"]!;
     expect(a.value.self.name).toBe("Alice");
     expect(b.value.self.name).toBe("Alice 2");
     expect(Math.hypot(a.value.self.at[0] - clockTower[0], a.value.self.at[1] - clockTower[1])).toBeLessThanOrEqual(5);
     expect(a.value.self.at).not.toEqual(b.value.self.at);
+  });
+
+  it("starts each school's figures at its own spawn, walks to its own places by name, and a school without any at its origin", () => {
+    let r = 0.5;
+    const random = () => (r = (r + 0.13) % 1);
+    for (const school of ["vuw", "waikato", "lincoln"]) {
+      const room = new VenueRoom({ school, room: "main", random });
+      const a = room.join({ name: "Ana", kind: "agent" });
+      if (!a.ok) throw new Error("join failed");
+      const home = spawnOf(school);
+      expect(Math.hypot(a.value.self.at[0] - home[0], a.value.self.at[1] - home[1])).toBeLessThanOrEqual(5);
+      // nothing from the University of Auckland's map
+      const seen = room.observe(a.value.self.id);
+      if (!seen.ok) throw new Error("observe failed");
+      expect(seen.value.landmarks.map((l) => l.name)).not.toContain("Clock Tower");
+    }
+    const vuw = new VenueRoom({ school: "vuw", room: "main", random });
+    const near = vuw.join({ name: "Lee", kind: "agent", near: "hunter lawn" });
+    if (!near.ok) throw new Error("join failed");
+    const lawn = landmarksOf("vuw")["Hunter Lawn"]!;
+    expect(Math.hypot(near.value.self.at[0] - lawn[0], near.value.self.at[1] - lawn[1])).toBeLessThanOrEqual(5);
+    const none = new VenueRoom({ school: "elsewhere", room: "main", random });
+    const b = none.join({ name: "Bo", kind: "agent" });
+    if (!b.ok) throw new Error("join failed");
+    expect(Math.hypot(b.value.self.at[0], b.value.self.at[1])).toBeLessThanOrEqual(5);
   });
 
   it("enforces 25m proximity for say, emote, and turn_to and marks say untrusted", () => {

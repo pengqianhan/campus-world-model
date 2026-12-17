@@ -6,6 +6,7 @@ import fs from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import type { Words } from "../../src/shared/school.ts";
 import type { Building, CampusData, Layer, Meta } from "../../src/shared/types.ts";
+import { socialOf } from "../../src/shared/socialPlaces.ts";
 import { lookupWords, overlayWords } from "../../src/shared/words.ts";
 import { expectRealRender, open, openStrip, params, settle, shot } from "../helpers.ts";
 
@@ -92,6 +93,20 @@ test(`${SCHOOL}: the main buildings carry labels with their codes`, async ({ pag
   expect(labelled.length, `labelled: ${labelled.map(shown).join(", ")}`).toBeGreaterThan(asked / 2);
   // The tallest buildings stand above the rest, so their labels show.
   for (const b of [...onMap].sort((a, z) => z.height - a.height).slice(0, 3)) expect(labelled.map(shown), `${shown(b)}`).toContain(shown(b));
+});
+
+test(`${SCHOOL}: Street Walk starts on open ground beside the school's own first place (src/schools/<id>/social.ts), facing it`, async ({ page }) => {
+  const social = socialOf(SCHOOL)!;
+  await open(page, DAY);
+  await page.locator("#view-mode-walk").click();
+  const walker = () =>
+    page.evaluate(() => (window.__scene! as unknown as { walkers: { state(n: string): { at: [number, number] } | undefined } }).walkers.state("Walker")?.at.slice());
+  await expect.poll(walker).toBeTruthy();
+  const at = (await walker()) as [number, number];
+  // on the walker's own open ground, within a few metres of the place the file gives, never at the campus's middle
+  expect(Math.hypot(at[0] - social.walkStart.at[0], at[1] - social.walkStart.at[1])).toBeLessThan(10);
+  await expectRealRender(page, 12);
+  await shot(page, `schools-${SCHOOL}-walk-start`);
 });
 
 test(`${SCHOOL}: the campus panel links back to the page of every school's map`, async ({ page }) => {

@@ -143,6 +143,7 @@ The three latest days are below; everything, with its pull request, is in the
 <details>
 <summary><strong>Latest changes</strong></summary>
 
+- **2026-12-17:** On every campus, Street Walk starts at that campus's own library or student centre, and Agents walk to its own places by name.
 - **2026-12-17:** "All schools" is a full-screen choice of campuses, each a card with a picture of its map; a bubble under Street Walk greets a first visit.
 - **2026-12-16:** The site opens straight into the campus you last visited (the University of Auckland's on a first visit); "All schools" lists the rest, and About is a short page of its own. The collection of other projects' campus worlds and the globe are gone.
 - **2026-12-16:** The Vibe Coding Club's booth links to its website, vibecoding-app-store.pages.dev.

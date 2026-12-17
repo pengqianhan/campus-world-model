@@ -2,6 +2,15 @@ name: Another university
 description: Ask for a campus to be added, or offer to add one
 labels: ["new-school"]
 body:
+  - type: markdown
+    attributes:
+      value: >-
+        Each school on the site is a map that a visitor can walk and meet people on, as the
+        University of Auckland's is. Before a school goes on the site, it meets each item of
+        [What a school needs to be on the site](https://github.com/pengqianhan/campus-world-model/blob/main/docs/schools/DESIGN.md#12-what-a-school-needs-to-be-on-the-site):
+        real public sources, its buildings in 3D, Street Walk, and places where people meet. The
+        site lists only schools that this repository builds. It does not list campus worlds that
+        others build.
   - type: input
     id: school
     attributes:
@@ -15,6 +24,13 @@ body:
       description: >-
         Links to the campus map, a class search or timetable that opens without signing in, and
         the page of key dates. The site only uses data anyone can open without an account.
+  - type: textarea
+    id: places
+    attributes:
+      label: Where people meet on the campus, if you know
+      description: >-
+        The library, a student centre, and an open square or lawn, by the names they have on
+        OpenStreetMap or on the university's own public map. A new visitor starts at the library.
   - type: dropdown
     id: who
     attributes:

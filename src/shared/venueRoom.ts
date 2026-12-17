@@ -13,7 +13,6 @@ import {
   MAX_WALK_DISTANCE_M,
   SAY_BURST,
   SAY_COOLDOWN_MS,
-  VENUE_LANDMARKS,
   VENUE_PROTOCOL,
   VENUE_V1_CAPABILITIES,
   WALK_SPEED_DEFAULT,
@@ -51,6 +50,7 @@ import {
   type WalkToResult,
   type WelcomeMessage,
 } from "./venue.ts";
+import { landmarksOf, spawnOf } from "./socialPlaces.ts";
 
 export interface VenueRoomOptions {
   school?: string;
@@ -178,6 +178,8 @@ export class VenueRoom {
   readonly ipJoinWindowMs: number;
   readonly ipJoinMax: number;
   readonly maxMessageBytes: number;
+  /** The school's places by name (src/shared/socialPlaces.ts): none for a school without any. */
+  readonly landmarks: Readonly<Record<string, Pt>>;
 
   private readonly now: () => number;
   private readonly customRandom?: () => number;
@@ -197,6 +199,7 @@ export class VenueRoom {
   constructor(options: VenueRoomOptions = {}) {
     this.school = normalizeVenueId(options.school, "uoa");
     this.room = normalizeVenueId(options.room, "main");
+    this.landmarks = landmarksOf(this.school);
     this.now = options.now ?? (() => Date.now());
     this.customRandom = options.random;
     this.random = options.random ?? (() => Math.random());
@@ -800,7 +803,7 @@ export class VenueRoom {
     }
     nearby.sort((a, b) => a.distanceM - b.distanceM);
 
-    const landmarks: NearbyLandmark[] = Object.entries(VENUE_LANDMARKS)
+    const landmarks: NearbyLandmark[] = Object.entries(this.landmarks)
       .map(([name, at]) => ({
         name,
         at: [at[0], at[1]] as Pt,
@@ -973,7 +976,7 @@ export class VenueRoom {
       }
     }
 
-    const landmark = resolveLandmark(trimmed);
+    const landmark = resolveLandmark(trimmed, this.landmarks);
     if (landmark) {
       return bearingRad(self.at, landmark.at);
     }
@@ -1018,7 +1021,7 @@ export class VenueRoom {
       };
     }
 
-    const landmark = resolveLandmark(rawTo);
+    const landmark = resolveLandmark(rawTo, this.landmarks);
     if (landmark) {
       return { to: landmark.at, targetName: landmark.name };
     }
@@ -1042,7 +1045,9 @@ export class VenueRoom {
         return { at, heading: bearingRad(at, target.at) };
       }
     }
-    const base = (near ? resolveLandmark(near)?.at : undefined) ?? VENUE_LANDMARKS["Clock Tower"] ?? [-42, 219];
+    // By the place asked for, or the school's own spawn (its library where the source names one); a school without
+    // places starts at its map's origin.
+    const base = (near ? resolveLandmark(near, this.landmarks)?.at : undefined) ?? spawnOf(this.school);
     const angle = this.random() * Math.PI * 2;
     const radius = 1.5 + this.random() * 3.0;
     return { at: [round1(base[0] + Math.cos(angle) * radius), round1(base[1] + Math.sin(angle) * radius)] };
