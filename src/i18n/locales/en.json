@@ -35,13 +35,6 @@
     "more": "Other campuses…",
     "allSchools": "All schools",
     "allSchoolsTitle": "Campus World Model: every school's map",
-    "chooseTitle": "Choose a campus",
-    "chooseClose": "Close the list of campuses",
-    "here": "You are here",
-    "timetable": "Class times",
-    "loading": "Loading campuses…",
-    "pictures": "Each picture is the campus's own map, drawn from OpenStreetMap and LINZ data.",
-    "picturesLink": "Credits and licences",
     "notOnMap": "Not on the 3D map yet",
     "notOnMapLong": "This campus is in the data, but not modelled in 3D."
   },

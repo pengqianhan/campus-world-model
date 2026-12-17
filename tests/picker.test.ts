@@ -13,7 +13,7 @@ import type { CampusData, Meta } from "../src/shared/types.ts";
 import { LANDMARK_LIDAR, LAST_SCHOOL_KEY, LINZ_ELEVATION_CREDIT, REPO, SITE, aboutHref, homeHref, schoolsHref } from "../src/app/links.ts";
 import { lookupWords, wordKeys } from "../src/shared/words.ts";
 import { LICENCE_LINKS, loadSchoolAbout, longDate, missingLayers } from "../scripts/lib/about.ts";
-import { type PickerSchool, OWN_COUNTRY, escapeHtml, llmsTxt, pickerPages, rootScript, schoolForm, schoolLine, schoolsJson, schoolWords, sitemapEntries } from "../scripts/lib/picker.ts";
+import { type PickerSchool, OWN_COUNTRY, escapeHtml, llmsTxt, pickerPages, rootScript, schoolForm, schoolLine, schoolWords, sitemapEntries } from "../scripts/lib/picker.ts";
 import { parseSchoolList } from "../scripts/lib/school-list.ts";
 import { robotsTxt, sitemapXml } from "../scripts/lib/seo.ts";
 import { buildingPagePaths } from "../scripts/lib/building-pages.ts";
@@ -188,18 +188,6 @@ describe("the root and the page for an unknown path", () => {
     expect(pages.about).toMatch(/^<!doctype html>\n<html lang="en">/);
   });
 
-  it("gives the maps' own panel the list as schools.json, in each language, English where a language lacks a word", () => {
-    const zh = JSON.parse(fs.readFileSync("src/i18n/locales/zh.json", "utf8")) as Words;
-    const json = schoolsJson(schools, shared, { en: shared, zh, xx: {} as Words });
-    expect(json.schools.map((s) => s.id)).toEqual(ids);
-    const uoa = json.schools[0]!;
-    expect(uoa).toMatchObject({ id: "uoa", href: "/uoa/", site: "UoA World Model", reo: "Waipapa Taumata Rau", thumb: "/thumbs/uoa.jpg", timetable: false });
-    expect(uoa.text.en).toEqual({ name: "University of Auckland", city: "Auckland", form: "Buildings, floors and rooms" });
-    expect(uoa.text.zh!.name).toBe(lookupWords(zh, "picker.schools.uoa.name"));
-    expect(uoa.text.xx).toEqual(uoa.text.en);
-    expect(json.schools.find((s) => s.id === "waikato")).not.toHaveProperty("reo");
-  });
-
   it("escapes every text", () => {
     const evil = '<script>alert("x")</script> & \'';
     const words = JSON.parse(JSON.stringify(shared)) as { picker: { schools: Record<string, { name: string }> }; app: { title: string } };
@@ -247,10 +235,8 @@ describe("the root and the page for an unknown path", () => {
       expect(fs.readFileSync(path.join(dir, "sitemap.xml"), "utf8")).toBe(sitemapXml(sitemapEntries(schools, pagesUnder)));
       expect(fs.readFileSync(path.join(dir, "robots.txt"), "utf8")).toBe(robotsTxt());
       expect(fs.readFileSync(path.join(dir, "llms.txt"), "utf8")).toBe(llmsTxt(schools, shared));
-      // and for the cards and the maps' own panel: each picture, and the list in every language the site has
+      // and each card's picture
       for (const id of ids) expect(fs.readFileSync(path.join(dir, "thumbs", `${id}.jpg`))).toEqual(fs.readFileSync(path.join("docs", "thumbs", `${id}.jpg`)));
-      const zh = JSON.parse(fs.readFileSync("src/i18n/locales/zh.json", "utf8")) as Words;
-      expect(JSON.parse(fs.readFileSync(path.join(dir, "schools.json"), "utf8"))).toEqual(schoolsJson(schools, shared, { en: shared, zh }));
 
       // A school on the list that was not laid out stops it.
       fs.rmSync(path.join(dir, ids.at(-1)!), { recursive: true });

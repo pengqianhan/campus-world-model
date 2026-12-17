@@ -9,7 +9,7 @@ A change to what the site does or shows adds its line here, and the README's
 
 ## 2026-12-17
 
-- **Choose a campus like a map.** "All schools" opens a full-screen list of campuses, dark like the map's panels: each campus a card with a picture of its own map, its city and what the map shows, and a "Class times" tag where its timetable is loaded (none is today). The root and the page for an unknown address wear the same look. A second form of the list, a panel that drops over the map, can be tried with `?schools=panel` on any map, to choose between the two. On a first visit a bubble under Street Walk says what it is for; it goes at the first click or tap and does not come back on any campus.
+- **Choose a campus like a map.** "All schools" opens a full-screen list of campuses, dark like the map's panels: each campus a card with a picture of its own map, its city and what the map shows, and a "Class times" tag where its timetable is loaded (none is today). The root and the page for an unknown address wear the same look. On a first visit a bubble under Street Walk says what it is for; it goes at the first click or tap and does not come back on any campus.
 
 ## 2026-12-16
 

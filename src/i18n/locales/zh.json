@@ -35,13 +35,6 @@
     "more": "其他校区…",
     "allSchools": "所有学校",
     "allSchoolsTitle": "校园世界模型：全部学校地图",
-    "chooseTitle": "选择校园",
-    "chooseClose": "关闭校园列表",
-    "here": "你在这里",
-    "timetable": "有课表",
-    "loading": "正在载入校园…",
-    "pictures": "每张图片就是该校园自己的地图，由 OpenStreetMap 和 LINZ 的数据绘制。",
-    "picturesLink": "署名与许可",
     "notOnMap": "暂未包含在 3D 地图中",
     "notOnMapLong": "该校区已收录于数据中，但尚未进行 3D 建模。"
   },

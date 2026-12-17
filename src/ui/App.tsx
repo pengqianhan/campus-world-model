@@ -12,7 +12,6 @@ import { BuildingView } from "./BuildingView.tsx";
 import { IdentityCapsule } from "./IdentityCapsule.tsx";
 import { IdentityWizard } from "./IdentityWizard.tsx";
 import { SceneHost } from "./SceneHost.tsx";
-import { SchoolsPanel } from "./SchoolsPanel.tsx";
 import { SearchPanel } from "./SearchPanel.tsx";
 import { SettingsPopover } from "./SettingsPopover.tsx";
 import { SocialSidebar } from "./SocialSidebar.tsx";
@@ -103,7 +102,6 @@ export function App() {
       {!gaming && <TopBar />}
       {!gaming && <WalkFab />}
       {!gaming && <WalkHint />}
-      {!gaming && <SchoolsPanel />}
       {!loaded && (
         <div class="splash" role="status">
           {loadError.value ? t("app.loadError") : t("app.loading")}

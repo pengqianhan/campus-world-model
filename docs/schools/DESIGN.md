@@ -438,10 +438,8 @@ its script and About.
   `scripts/research/thumbs.mjs` and copied to `/thumbs/` by `scripts/build-root.ts`), its city, its
   form as a tag, and a "Class times" tag only where its `schedule.json` is loaded. Under the cards one
   line credits the pictures, which are the maps, at About's credits (`/about/#shared`). About keeps the
-  light page. `build-root.ts` also writes `schools.json`, the same list with each language's words,
-  for a second form to choose between: a panel that drops over the map, which "All schools" opens
-  when the map was opened with `?schools=panel` (kept for the tab until `?schools=page`); where
-  `schools.json` cannot be read, the link goes to the page. A first visit to any map shows a bubble
+  light page. A panel of campuses dropped over the map was tried beside it and dropped: the page
+  won, so "All schools" is a plain link. A first visit to any map shows a bubble
   under Street Walk; it takes no clicks, goes at the first one, and `campus.walkHint.v1` in
   `localStorage` keeps it away on every campus.
 - **`_redirects`.** The line `/ /uoa/ 302` comes out in the same commit that ships the picker, and

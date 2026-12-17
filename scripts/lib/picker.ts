@@ -365,38 +365,6 @@ export function pickerPages(schools: PickerSchool[], shared: Words): { index: st
   return { index, notFound, about };
 }
 
-/** A school as the maps' own list of campuses has it (schools.json, src/ui/SchoolsPanel.tsx): its text in each language the site has words in. */
-export interface SchoolsJsonEntry {
-  id: string;
-  href: string;
-  site: string;
-  reo?: string;
-  thumb: string;
-  timetable: boolean;
-  text: Record<string, { name: string; city: string; form: string }>;
-}
-
-/**
- * schools.json, at the site's root: the list of campuses for the maps' own panel, in the order of the root's list.
- * `languages` are the locale files' words by their code (en, zh); a language whose words lack a school's name,
- * city or form falls back to English for it.
- */
-export function schoolsJson(schools: PickerSchool[], shared: Words, languages: Record<string, Words>): { schools: SchoolsJsonEntry[] } {
-  return {
-    schools: schools.map((school) => {
-      const s = schoolLine(school, shared);
-      const form = schoolForm(school.meta);
-      const text = Object.fromEntries(
-        Object.entries(languages).map(([code, w]) => {
-          const or = (key: string, fallback: string) => lookupWords(w, key) ?? fallback;
-          return [code, { name: or(`picker.schools.${s.id}.name`, s.name), city: or(`picker.schools.${s.id}.city`, s.city), form: or(`picker.form.${form}`, s.form) }];
-        }),
-      );
-      return { id: s.id, href: s.href, site: s.site, ...(s.reo ? { reo: s.reo } : {}), thumb: s.thumb, timetable: s.timetable, text };
-    }),
-  };
-}
-
 /**
  * The pages of the sitemap: the root and About, dated by the newest school's data, then each school's page and the
  * pages under it, its building list and its buildings' pages (buildingPagePaths in scripts/lib/building-pages.ts),
