@@ -18,7 +18,8 @@ import {
   type SocialPost,
   type SocialThreadMessage,
 } from "../shared/social.ts";
-import { VENUE_LANDMARKS, sanitizeSayText, type Participant } from "../shared/venue.ts";
+import { socialOf } from "../shared/socialPlaces.ts";
+import { sanitizeSayText, type Participant } from "../shared/venue.ts";
 import { t } from "./i18n.ts";
 import { data } from "./state.ts";
 import {
@@ -46,7 +47,13 @@ import {
   wearAppearance,
 } from "./walker.ts";
 
-export const SOCIAL_STORAGE_KEY = "campus.social.v1";
+/** The University of Auckland's social state keeps the key it had before every school had its own. */
+const UOA_SOCIAL_KEY = "campus.social.v1";
+/**
+ * Where this school's social state is kept. Every school's map shares one origin, so each keeps its own: a figure,
+ * a booth and posts placed on one campus stand at that campus's metres, which on another map are somewhere else.
+ */
+export const SOCIAL_STORAGE_KEY = school.id === "uoa" ? UOA_SOCIAL_KEY : `campus.social.${school.id}.v1`;
 
 export interface PlacementState {
   active: boolean;
@@ -59,18 +66,24 @@ export interface PlacementState {
 
 export interface SocialHotspot {
   id: string;
-  labelKey: string;
+  /** The place's name, as the source writes it (src/schools/<id>/social.ts). */
+  name: string;
+  labelKey?: string;
   at: Pt;
   heading: number;
 }
 
-export const SOCIAL_HOTSPOTS: readonly SocialHotspot[] = [
-  { id: "quad", labelKey: "social.hotspot.quad", at: [...VENUE_LANDMARKS["Quad"]!] as Pt, heading: 1.3 },
-  { id: "library", labelKey: "social.hotspot.library", at: [...VENUE_LANDMARKS["General Library"]!] as Pt, heading: 3.1 },
-  { id: "kate-edger", labelKey: "social.hotspot.kateEdger", at: [...VENUE_LANDMARKS["Kate Edger"]!] as Pt, heading: 0.4 },
-  { id: "science", labelKey: "social.hotspot.science", at: [...VENUE_LANDMARKS["Science Centre"]!] as Pt, heading: 0.2 },
-  { id: "oggb", labelKey: "social.hotspot.oggb", at: [...VENUE_LANDMARKS["OGGB"]!] as Pt, heading: 4.8 },
-];
+const SOCIAL = socialOf(school.id);
+/**
+ * This school's hotspots (src/schools/<id>/social.ts), the place a figure starts at first. The first is also where a
+ * new figure stands; a school without social places has one at its map's origin.
+ */
+export const SOCIAL_HOTSPOTS: readonly SocialHotspot[] = SOCIAL
+  ? [...SOCIAL.places]
+      .filter((p) => p.hotspot)
+      .sort((a, b) => Number(b.name === SOCIAL.spawn) - Number(a.name === SOCIAL.spawn))
+      .map((p) => ({ id: p.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), name: p.name, labelKey: p.labelKey, at: [p.at[0], p.at[1]] as Pt, heading: p.heading }))
+  : [{ id: "origin", name: "", at: [0, 0], heading: 0 }];
 
 export const VIBE_CODING_CLUB_ID = "vibe-coding-club";
 export const VIBE_CODING_CLUB_URL = "https://vibecoding-app-store.pages.dev/";
@@ -296,6 +309,26 @@ function normalizeEntity(raw: unknown): SocialEntity | null {
   };
 }
 
+/**
+ * A first visit to this school's social state: the figure made on another campus comes along, with its name, look and
+ * words, and stands at this campus's first hotspot; what was placed or posted there stays on that campus.
+ */
+function firstVisitHere(empty: PersistedSocialState): PersistedSocialState {
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key || key === SOCIAL_STORAGE_KEY || !/^campus\.social\.([a-z0-9-]+\.)?v1$/.test(key)) continue;
+    try {
+      const other = normalizeEntity((JSON.parse(localStorage.getItem(key) ?? "null") as Partial<PersistedSocialState> | null)?.myIdentity);
+      if (!other) continue;
+      const home = SOCIAL_HOTSPOTS[0]!;
+      return { ...empty, myIdentity: { ...other, at: [home.at[0], home.at[1]], heading: home.heading, indoor: undefined } };
+    } catch {
+      // Another campus's state that cannot be read is left alone.
+    }
+  }
+  return empty;
+}
+
 function loadPersistedState(): PersistedSocialState {
   const empty: PersistedSocialState = {
     myIdentity: null,
@@ -306,7 +339,7 @@ function loadPersistedState(): PersistedSocialState {
   };
   try {
     const raw = localStorage.getItem(SOCIAL_STORAGE_KEY);
-    if (!raw) return empty;
+    if (!raw) return firstVisitHere(empty);
     const parsed = JSON.parse(raw) as Partial<PersistedSocialState>;
     return {
       myIdentity: normalizeEntity(parsed.myIdentity),

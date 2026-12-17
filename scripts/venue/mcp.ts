@@ -40,7 +40,7 @@ export const TOOLS = [
         near: {
           type: "string",
           description:
-            "Optional campus landmark (e.g. 'Clock Tower', 'Quad') OR an online participant's name (e.g. 'laowang') to spawn ~3.5 m in front of them facing them.",
+            "Optional landmark of this school's map (observe lists them; at uoa e.g. 'Quad', 'General Library', at vuw 'Hunter Lawn') OR an online participant's name (e.g. 'laowang') to spawn ~3.5 m in front of them facing them.",
         },
         at: {
           type: "array",
@@ -122,7 +122,7 @@ export const TOOLS = [
   {
     name: "venue_walk_to",
     description:
-      "Walk smoothly across campus to an online participant (stops ~2.5 m in front facing them), a campus landmark (e.g. 'Clock Tower', 'General Library'), or [east, north] metres (max 250 m per command).",
+      "Walk smoothly across campus to an online participant (stops ~2.5 m in front facing them), a landmark of this school's map (observe lists them; at uoa e.g. 'Clock Tower', at vuw 'Student Union Building'), or [east, north] metres (max 250 m per command).",
     inputSchema: {
       type: "object",
       properties: {

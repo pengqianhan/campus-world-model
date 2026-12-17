@@ -31,6 +31,8 @@ and Canterbury ([uc.md](uc.md), #74). The links work once those pull requests me
 - **The root becomes a school picker** when the second school goes live. That changes
   `cloudflare/_redirects`, which is deployment, so it is a gate of its own (section 7).
 - Section 11 lists the 14 decisions the maintainer must take.
+- Section 12 says what a school needs before it goes on the site: real sources, buildings in 3D,
+  Street Walk, its own social places, its words and picture, and its tests.
 
 ## What this design rests on
 
@@ -649,3 +651,35 @@ pull request, after the migration.)
 What is outside the repository stays the maintainer's: the messages to AUT, MazeMap, Victoria and
 Canterbury that the reports list under "Needs the maintainer". The design does not wait for them.
 Each layer joins its school's site when an answer arrives.
+
+## 12. What a school needs to be on the site
+
+Decided by the maintainer on 2026-12-16: the site lists only schools that this repository builds,
+and each one is a map a visitor can walk and meet people on, as the University of Auckland's is.
+Campus worlds that others build are not listed. A pull request that adds a school shows each of
+these, with its evidence, before the school goes on `.github/schools.json`.
+
+1. **Real sources.** Every record comes from a snapshot of a source that anyone can open without
+   signing in, fetched through `scripts/lib/snapshot.ts`, and follows the rules in `AGENTS.md`.
+   `docs/schools/<id>.md` gives the sources, what each one gives, and the verdict on each layer
+   the site does not show.
+2. **Buildings in 3D.** The school's own buildings stand on the campus the map opens on, each with
+   the source of its outline and of its height (a measurement, a tag, or an estimate labelled as
+   one), on the real ground with the city round it (section 2, the Buildings form at least).
+3. **Street Walk.** Street Walk starts on open ground on that campus, and a visitor can walk from
+   there between the school's buildings.
+4. **Social places.** `src/schools/<id>/social.ts` gives the places where people meet: the library
+   where the source names one, a student centre, and an open square or lawn. Each place has the
+   name that its source gives it and the element the name comes from. Each one stands on open
+   ground beside that element. A new figure starts at the library or, where the source names no
+   library, at the first place on the list. A place the source does not name is left out and the
+   file says so; it is never named from memory. `tests/social-places.test.ts` checks every rule in
+   this item. Agents walk to these places by name, and the app offers them as hotspots.
+5. **Its own words and picture.** Its names in `src/i18n/locales/` (`picker.schools.<id>`), its
+   overlay in `src/schools/<id>/locales/`, and the picture on its card,
+   `docs/thumbs/<id>.jpg`, taken by `scripts/research/thumbs.mjs` (`docs/development.md`).
+6. **Tests.** `e2e/schools/common.spec.ts` passes for it (`SCHOOL=<id> npm run e2e`), and
+   `e2e/schools/<id>/` holds what is particular to it.
+
+Someone who knows a campus can correct its social places by an issue or a pull request. The
+correction gives the element in the source that names the place.

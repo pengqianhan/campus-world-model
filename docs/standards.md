@@ -60,7 +60,12 @@ The report is answered when the reporter's own link shows the right thing on the
    CI runs). Also give the counts that do not change with the device: draw calls and triangles from
    `renderer.info`. How to measure a walker view: "Frame time" in
    `.claude/skills/street-look/CHECKS.md`.
-10. **Not run.** A check that was not run is listed as not run, with the reason.
+10. **A new school.** A pull request that adds a school to `.github/schools.json` meets each item
+    of [docs/schools/DESIGN.md](schools/DESIGN.md), section 12, "What a school needs to be on the
+    site", and gives the evidence for each one. A change to a school's social places
+    (`src/schools/<id>/social.ts`) gives the element in the source that names each place it adds or
+    moves.
+11. **Not run.** A check that was not run is listed as not run, with the reason.
 
 The numbered tests in `e2e/` are the product's acceptance criteria. Each keeps its number and what
 it proves; behaviour that is new gets a test of its own.

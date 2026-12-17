@@ -33,6 +33,7 @@ import { weather } from "../ui/weather.ts";
 import { loadPlans } from "./data.ts";
 import { gameHolds, gameMenu, gameOn, gameView, setPadSteer, stopGame } from "./gameState.ts";
 import { pick } from "./i18n.ts";
+import { socialOf } from "../shared/socialPlaces.ts";
 import { data, defaultFloor, floorByName, goHome, night, openBuilding, openRoom, resolveRoom, selBuilding, selCampus, selFloor, shown, timeMode, urlExtras } from "./state.ts";
 
 /** The visitor's own walker. Agents name theirs. */
@@ -43,19 +44,22 @@ export const AGENT_SPEED = 4;
 const MAX_WALK = 4000;
 /** Metres a second for a walk a visitor starts with a click. */
 export const CLICK_SPEED = 3;
-/** The University of Auckland's site: the starts below are its own (another school's campus can share a campus id, as
- * AUT's `city` does, and starts at its campus's middle). */
+/** The University of Auckland's site, whose rides stand on its City Campus. */
 const UOA = school.id === "uoa";
-/** Where a walker starts on each campus, metres east and north: on the City Campus, the lawn across the road west of
- * the Clock Tower, from where the view behind the walker takes in the whole tower. */
-const START: Record<string, Pt> = UOA ? { city: [-48, 218] } : {};
+/** Where Street Walk starts on the campus the map opens on, from the school's social places (src/schools/<id>/social.ts):
+ * on the City Campus the lawn across the road west of the Clock Tower; elsewhere beside the library where the source
+ * names one. Another campus of the school starts at its middle. */
+const WALK_START = socialOf(school.id);
+/** Where a walker starts on each campus, metres east and north. */
+const START: Record<string, Pt> = WALK_START ? { [WALK_START.campus]: WALK_START.walkStart.at } : {};
 /** What a walker started at its campus's start faces, metres east and north: on the City Campus, the Clock Tower. */
-const START_FACING: Record<string, Pt> = UOA ? { city: [31, 229] } : {};
+const START_FACING: Record<string, Pt> = WALK_START ? { [WALK_START.campus]: WALK_START.walkStart.facing } : {};
 /** How the view behind a walker just started at its campus's start on foot looks, as setView's pitch: on the City
  * Campus 12 degrees lower than the usual view behind on foot (4 degrees over the walker, not 16), so that it takes in
  * the whole Clock Tower, its crown and all. It stays so until the view or the way of getting about changes, or the
  * visitor drags the view round. */
-const START_PITCH: Record<string, number> = UOA ? { city: -12 } : {};
+const START_PITCH: Record<string, number> =
+  WALK_START?.walkStart.pitch !== undefined ? { [WALK_START.campus]: WALK_START.walkStart.pitch } : {};
 
 /** The look for the view behind a walker, given `startWalking`'s reply: START_PITCH's for one it has just started at
  * its campus's start, none for any other. */

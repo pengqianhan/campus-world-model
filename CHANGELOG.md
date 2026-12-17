@@ -9,6 +9,7 @@ A change to what the site does or shows adds its line here, and the README's
 
 ## 2026-12-17
 
+- **Every campus has its own places to meet.** On each of the eight maps, Street Walk and a new figure start at that campus's own library, or its student centre where OpenStreetMap names no library, and not at a spot measured on the University of Auckland's map. Each campus has up to three hotspots (a library, a student centre, an open lawn) that Agents can walk to by name; the University of Auckland's are as before. What a visitor places or posts stays on the campus it was placed on. A school joins the site only when it has its buildings in 3D, Street Walk and places of its own (docs/schools/DESIGN.md, section 12), and the "Another university" form says so.
 - **Choose a campus like a map.** "All schools" opens a full-screen list of campuses, dark like the map's panels: each campus a card with a picture of its own map, its city and what the map shows, and a "Class times" tag where its timetable is loaded (none is today). The root and the page for an unknown address wear the same look. On a first visit a bubble under Street Walk says what it is for; it goes at the first click or tap and does not come back on any campus.
 
 ## 2026-12-16

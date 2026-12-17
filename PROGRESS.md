@@ -910,3 +910,8 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
      (OpenStreetMap, LINZ, the University's campus map), which the site cannot grant for training.
      Cloudflare's managed robots.txt can put its own lines above the site's: read the live file
      after the merge.
+8. **Deploy the Venue worker again after the social-places pull request merges (2026-12-17).** The
+   worker in `cloudflare/venue-worker/` builds `src/shared/venueRoom.ts`, which now reads each
+   school's places from `src/schools/<id>/social.ts`. CI does not deploy the worker, so until it is
+   deployed again (`cd cloudflare/venue-worker && npx wrangler deploy`), the live rooms keep the
+   University of Auckland's landmarks and its Clock Tower spawn for every school.
