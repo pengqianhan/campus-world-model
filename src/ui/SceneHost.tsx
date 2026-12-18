@@ -3,6 +3,7 @@ import { effect } from "@preact/signals";
 import { school } from "@school";
 import { useEffect, useRef } from "preact/hooks";
 import { loadContext, loadPlans, loadTerrain, mergeContexts } from "../app/data.ts";
+import { seasonMonth } from "../shared/daylight.ts";
 import { lang, pick, t } from "../app/i18n.ts";
 import {
   busyBuildings,
@@ -208,7 +209,7 @@ export function SceneHost() {
       effect(() => scene.setNight(night.value)),
       effect(() => scene.setSun(sun.value)),
       effect(() => scene.setWeather(sceneWeather.value)),
-      effect(() => scene.setSeason(Number(shown.value.date.slice(5, 7)))),
+      effect(() => scene.setSeason(seasonMonth(school, Number(shown.value.date.slice(5, 7))))),
       effect(() => {
         lang.value;
         scene.refreshLabels();

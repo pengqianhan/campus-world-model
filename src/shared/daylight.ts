@@ -59,3 +59,13 @@ export function nightAmount(school: SunSchool, date: string, minutes: number): n
   const k = Math.max(0, Math.min(1, (6 - sunAt(school, date, minutes).elevation) / 14));
   return k * k * (3 - 2 * k);
 }
+
+/**
+ * The month of the southern year that has the season of a school's month: the trees' seasons
+ * (leafState in src/scene/street/crowns.ts, and the map's deciduous crowns) follow the southern
+ * year. South of the equator it is the month itself; north of it, the month six months on, so
+ * leaves turn in October and November. 0, a month not yet known, stays 0.
+ */
+export function seasonMonth(school: Pick<School, "sun">, month: number): number {
+  return school.sun.lat < 0 || month < 1 ? month : ((month + 5) % 12) + 1;
+}
