@@ -9,7 +9,7 @@ A change to what the site does or shows adds its line here, and the README's
 
 ## 2026-12-19
 
-- **Street Walk is faster.** The keys jog the walker at 4.8 m/s and Shift sprints it at 7.6 m/s (1.4 and 3.5 before); a click on the ground walks it there at the jog. The scooter reaches 43 km/h (25 before), a car or bus 130 km/h (54), the Exo-Suit 79 km/h (47) and the drone 94 km/h (58), and each speeds up, brakes and climbs harder to match. A fast ride asks about the ground every 0.6 m, so that it does not step over a wall, and the view from behind keeps up with it. A walk an agent asks for without a speed goes at 4.8 m/s (4 before). Study Quest (`?game=1`) keeps its own paces on foot and on the scooter.
+- **Street Walk is faster.** The keys jog the walker at 4.8 m/s and Shift sprints it at 7.6 m/s (1.4 and 3.5 before); a click on the ground walks it there at the jog. The scooter reaches 43 km/h (25 before), a car or bus 130 km/h (54), the Exo-Suit 79 km/h (47) and the drone 94 km/h (58), and each speeds up, brakes and climbs harder to match. A fast ride asks about the ground every 0.6 m, so that it does not step over a wall, and the view from behind keeps up with it. A walk an agent asks for without a speed goes at 4.8 m/s (4 before). Study Quest (`?game=1`) keeps its own paces on foot and on the scooter (#205).
 
 ## 2026-12-18
 
