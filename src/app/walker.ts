@@ -92,7 +92,7 @@ export const PACE = {
   scooter: { forward: 7.2, fast: SCOOTER_TOP, back: 1.7, turn: 90 },
   car: { forward: 18, fast: CAR_TOP, back: 9, turn: 95 },
   mecha: { forward: 12, fast: MECHA_TOP, back: 6.5, turn: 110, climb: MECHA_CLIMB },
-  fly: { forward: 14, fast: DRONE_TOP, back: 6.5, turn: 90, climb: 6.5 },
+  fly: { forward: 14, fast: DRONE_TOP, back: 6.5, turn: 90, climb: 8 },
 } as const;
 /**
  * The paces Study Quest keeps on foot and on the scooter (?game=1): a walk, a run of 3.5 m/s and a
@@ -103,6 +103,8 @@ const GAME_PACE = {
   walk: { forward: WALK_SPEED, fast: WALK_SPEED * 2.5, back: WALK_SPEED * 0.6, turn: 100 },
   scooter: { forward: 16 / 3.6, fast: 25 / 3.6, back: 1, turn: 90 },
 } as const;
+/** Metres a second for a walk started with a click in Study Quest: under its run. */
+const GAME_CLICK_SPEED = 3;
 /** The paces for a way of getting about now: Street Walk's, or in Study Quest the game's own. */
 export function paceOf(ride: Ride): (typeof PACE)[Ride] | (typeof GAME_PACE)["walk" | "scooter"] {
   return gameOn.peek() && (ride === "walk" || ride === "scooter") ? GAME_PACE[ride] : PACE[ride];
@@ -1082,8 +1084,10 @@ export function bindWalkerScene(s: CampusScene | undefined): void {
         : st.ride === "mecha"
           ? PACE.mecha.forward
           : st.ride === "scooter"
-            ? PACE.scooter.forward
-            : CLICK_SPEED;
+            ? paceOf("scooter").forward
+            : gameOn.peek()
+              ? GAME_CLICK_SPEED
+              : CLICK_SPEED;
     if (pick.building) {
       if (!gameOn.peek()) {
         const b = data.value?.buildingById.get(pick.building);

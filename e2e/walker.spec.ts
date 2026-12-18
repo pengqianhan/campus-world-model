@@ -223,7 +223,7 @@ test("on a scooter the walker goes faster on the same ways; a drone flies in its
   expect((await state()).ride).toBe("scooter");
   await expect.poll(() => new URL(page.url()).searchParams.get("ride")).toBe("scooter");
   await page.keyboard.down("w");
-  await expect.poll(async () => (await state()).speed, { message: "the scooter goes faster than a walk" }).toBeGreaterThan(2.5);
+  await expect.poll(async () => (await state()).speed, { message: "the scooter goes faster than a walk" }).toBeGreaterThan(5.5);
   await page.keyboard.up("w");
   const rode = await state();
   const ground = await page.evaluate(([x, y]) => window.__scene!.groundState(x!, y!).ground, rode.at);
