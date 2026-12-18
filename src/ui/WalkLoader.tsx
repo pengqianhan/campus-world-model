@@ -5,7 +5,7 @@
 // agent starts has no cover (walker.ts, startUrlWalk and window.__walker).
 import { useEffect, useState } from "preact/hooks";
 import { t } from "../app/i18n.ts";
-import { walkLoading, walkViewStage, walkerOn } from "../app/walker.ts";
+import { walkLoading, walkViewStage, walkerOn, walkerView } from "../app/walker.ts";
 
 /** Milliseconds the cover stays at least, so that it does not flash. */
 const AT_LEAST = 700;
@@ -43,7 +43,8 @@ export function WalkLoader() {
       setStage((was) => Math.max(was, now));
       steady = now === 3 ? steady + 1 : 0;
       const waited = performance.now() - started;
-      if ((steady >= STEADY && waited >= AT_LEAST) || waited >= AT_MOST) {
+      // Sent back to the map (an agent, a link), there is no walker view to wait for.
+      if ((steady >= STEADY && waited >= AT_LEAST) || waited >= AT_MOST || walkerView.peek() === "map") {
         window.clearInterval(timer);
         finish();
       }
