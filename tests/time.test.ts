@@ -10,7 +10,11 @@ import {
   mondayOf,
   parseIsoDate,
   parseTimeOfDay,
+  schoolZone,
   weekdayFromKey,
+  zoneInstant,
+  zoneOffsetMinutes,
+  zoneWallTime,
 } from "../src/shared/time.ts";
 
 describe("Auckland wall time", () => {
@@ -37,6 +41,25 @@ describe("Auckland wall time", () => {
       expect(w.date).toBe(date);
       expect(w.minutes).toBe(minutes);
     }
+  });
+});
+
+describe("a school's own zone", () => {
+  it("is Pacific/Auckland unless the descriptor names another", () => {
+    expect(schoolZone({})).toBe("Pacific/Auckland");
+    expect(schoolZone({ timeZone: "Asia/Shanghai" })).toBe("Asia/Shanghai");
+  });
+
+  it("keeps China's one offset, UTC+8, all year, with no hour skipped or repeated", () => {
+    const zone = "Asia/Shanghai";
+    for (const date of ["2026-01-15", "2026-04-05", "2026-07-15", "2026-09-27", "2027-03-28", "2027-10-31"]) {
+      expect(zoneOffsetMinutes(zoneInstant(date, 12 * 60, zone), zone), date).toBe(480);
+      const len = (zoneInstant(addDays(date, 1), 0, zone).getTime() - zoneInstant(date, 0, zone).getTime()) / 3600000;
+      expect(len, date).toBe(24);
+    }
+    // 16:30 UTC on Sun 20 Dec 2026 is 00:30 on Mon 21 Dec in Nanjing.
+    expect(zoneWallTime(new Date("2026-12-20T16:30:00Z"), zone)).toEqual({ date: "2026-12-21", minutes: 30, weekday: 1 });
+    expect(zoneInstant("2026-08-24", 8 * 60, zone).toISOString()).toBe("2026-08-24T00:00:00.000Z");
   });
 });
 

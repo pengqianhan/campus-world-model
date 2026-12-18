@@ -106,6 +106,12 @@ export interface School {
   origin: { lat: number; lon: number };
   /** Where the sun is computed for every campus on its map. */
   sun: { lat: number; lon: number };
+  /**
+   * The IANA time zone its clocks keep, where it is not Pacific/Auckland, the zone of every school in
+   * New Zealand: the clock of Now mode, the time panel and the sun read it (schoolZone in
+   * src/shared/time.ts).
+   */
+  timeZone?: string;
   /** The address the weather of Now mode is asked for. */
   weather: string;
   /** Width in metres to show for each campus in the central area, by campus id. */

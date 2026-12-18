@@ -62,6 +62,36 @@ describe("the sun over the City Campus", () => {
   });
 });
 
+describe("the sun over a school in its own zone", () => {
+  // Nanjing University's Xianlin campus, on China's clocks (UTC+8 all year): 118.95° E is 1.05° west of
+  // the zone's meridian, 120° E, so the sun stands highest about 4 minutes after noon, give or take the
+  // equation of time (under 4 minutes at the solstices).
+  const xianlin = { sun: { lat: 32.1197, lon: 118.9531 }, timeZone: "Asia/Shanghai" };
+  const highest = (date: string) => {
+    let best = { minutes: 0, azimuth: 0, elevation: -90 };
+    for (let m = 0; m < 1440; m++) {
+      const s = sunAt(xianlin, date, m);
+      if (s.elevation > best.elevation) best = { minutes: m, ...s };
+    }
+    return best;
+  };
+
+  it("stands due south at its highest, near 12:04 on the zone's clock, at 90° less the latitude plus or minus the tilt", () => {
+    for (const [date, elevation] of [["2026-06-21", 81.3], ["2026-12-21", 34.4]] as const) {
+      const noon = highest(date);
+      expect(Math.abs(noon.azimuth - 180), date).toBeLessThan(2);
+      expect(noon.minutes, date).toBeGreaterThanOrEqual(12 * 60);
+      expect(noon.minutes, date).toBeLessThanOrEqual(12 * 60 + 9);
+      expect(noon.elevation, date).toBeCloseTo(elevation, 0);
+    }
+  });
+
+  it("is dark at 18:00 in December and light at 18:00 in June", () => {
+    expect(nightAmount(xianlin, "2026-12-21", 18 * 60)).toBe(1);
+    expect(nightAmount(xianlin, "2026-06-21", 18 * 60)).toBe(0);
+  });
+});
+
 describe("night", () => {
   it("is full at midnight, none at noon, and half done at sunrise and sunset", () => {
     expect(nightAmount(uoa, "2026-06-21", 0)).toBe(1);

@@ -1,12 +1,12 @@
-// Where the sun stands over a school at a given Auckland date and time, and how dark it is. The place
+// Where the sun stands over a school at a given date and time on its clocks, and how dark it is. The place
 // is the school's descriptor's `sun` (the City Campus for the University of Auckland), passed in.
 // The sun's position uses NOAA's published solar-position equations (after Meeus), good to well
 // under a degree for any year this site will see; that is far closer than the scene can show.
 import type { School } from "./school.ts";
-import { aucklandInstant } from "./time.ts";
+import { schoolZone, zoneInstant } from "./time.ts";
 
 /** The part of a descriptor this file reads: where the sun is computed for every campus on its map. */
-export type SunSchool = Pick<School, "sun">;
+export type SunSchool = Pick<School, "sun" | "timeZone">;
 
 const RAD = Math.PI / 180;
 
@@ -46,9 +46,9 @@ export function sunPosition(instant: Date, lat: number, lon: number): { azimuth:
   return { azimuth, elevation };
 }
 
-/** The sun over the school when Auckland clocks show this date and time. */
+/** The sun over the school when its clocks (Auckland's, unless it names its own zone) show this date and time. */
 export function sunAt(school: SunSchool, date: string, minutes: number): { azimuth: number; elevation: number } {
-  return sunPosition(aucklandInstant(date, minutes), school.sun.lat, school.sun.lon);
+  return sunPosition(zoneInstant(date, minutes, schoolZone(school)), school.sun.lat, school.sun.lon);
 }
 
 /**
