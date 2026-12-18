@@ -16,6 +16,17 @@ building. The default student wears a long-sleeved top and a backpack. Open **Go
 Behind it, the camera stops in front of a wall rather than inside it, and wherever a building or a
 tree hides the walker, its shape shows through in the colour of its ring.
 
+**Street Walk's own panels** (from 2026-12-18): Street Walk from the top bar opens behind a cover with
+a progress bar, which lifts once the sky, streets and buildings round the walker are drawn (or after
+15 s; Esc or Go now lifts it sooner); a walk an address or an agent starts has none. Beside a parked
+scooter, car, Exo-Suit or drone its first keys show over the F pill, and aboard a card lists them all
+(`src/ui/WalkKeys.tsx`, the keys `startWalkerKeys` handles): the drone and the Exo-Suit climb with Space
+or E and come down with Q or C, and on a touch screen with held ▲ ▼ buttons. A minimap in the
+bottom-left corner shows the buildings round the walker, north up, the rides parked about and the way
+it has come, which stays in the browser tab and is dropped when the walk ends. Esc opens the Street
+Walk menu across the top: Map, Settings and Controls, Q and E between them; Esc again resumes, and Back
+to 3D Map ends the walk.
+
 **With an agent:** Claude Code (or any agent that runs shell commands) steers it with
 `npm run walker -- <command>`. The first command opens the map in a browser window with the walker
 on it, so you can watch; `--headless` keeps it hidden.
