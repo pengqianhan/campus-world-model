@@ -79,7 +79,7 @@ function rideBar(id: string, kind: "board" | "exit", vehicle: Exclude<Ride, "wal
       {touch && kind === "board" && air && <span class="campus-ride-hint">{t("walkHud.touchAir")}</span>}
       <button type="button" id={id} class={`campus-ride-pill is-${kind}`} onClick={() => boardOrExitCampusRide()}>
         <Icon name={RIDE_ICON[vehicle]} size={16} />
-        <span>{t(`ride.${kind}Prompt`, { vehicle: label })}</span>
+        <span>{t(touch && kind === "board" ? "walkHud.boardTouch" : `ride.${kind}Prompt`, { vehicle: label })}</span>
         {!touch && <kbd>F</kbd>}
       </button>
     </div>

@@ -490,7 +490,8 @@
   display: flex;
   gap: 10px;
 }
-.campus-ride-climb-btn {
+.campus-ride-climb-btn,
+.hud .campus-ride-climb .campus-ride-climb-btn {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -512,7 +513,8 @@
   color: var(--soc-accent);
   font-size: 16px;
 }
-.campus-ride-climb-btn:active {
+.campus-ride-climb-btn:active,
+.hud .campus-ride-climb .campus-ride-climb-btn:active {
   background: rgba(255, 180, 84, 0.28);
 }
 
@@ -552,11 +554,20 @@
   font-weight: 800;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
 }
+/* On a phone the foot of the screen is the capsule's and the ride's: the minimap goes to the top left, under
+   the close button, as in a game, and the ride's pill stands above the capsule. */
 @media (max-width: 720px), (pointer: coarse) {
   .walk-minimap {
-    width: 116px;
-    height: 116px;
+    position: fixed;
+    top: calc(var(--hud-t, 18px) + 96px);
+    left: var(--hud-l, 18px);
+    width: 112px;
+    height: 112px;
+    margin: 0;
     border-radius: 14px;
+  }
+  .hud.touch .campus-ride-bar {
+    bottom: calc(var(--hud-b, 16px) + 62px);
   }
 }
 

@@ -1238,6 +1238,7 @@
   "walkHud": {
     "space": "Space",
     "preview": "{vehicle}: how to ride",
+    "boardTouch": "Tap to ride · {vehicle}",
     "touchAir": "Once aboard, hold ▲ ▼ to climb and come down",
     "climbGroup": "Climb and come down",
     "keys": {

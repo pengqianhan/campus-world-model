@@ -1202,6 +1202,7 @@
   "walkHud": {
     "space": "空格",
     "preview": "{vehicle}：操作方法",
+    "boardTouch": "点击乘坐 · {vehicle}",
     "touchAir": "上去后按住 ▲ ▼ 上升或下降",
     "climbGroup": "上升与下降",
     "keys": {
