@@ -802,7 +802,9 @@ export function createStylizedRig(look: Appearance): StylizedRig {
 
     const m = onScooter ? 0 : Math.max(0, Math.min(1, moving));
     const runK = Math.max(0, Math.min(1, (speed - 2.6) / 1.4));
-    const cadence = (4.2 + runK * 4.4) * (0.4 + 0.6 * m);
+    // Past a run (4 m/s) to a sprint (7.6 m/s) the legs go quicker still, so that the feet keep nearer to the ground's pace.
+    const sprintK = Math.max(0, Math.min(1, (speed - 4) / 3.6));
+    const cadence = (4.2 + runK * 4.4 + sprintK * 3.4) * (0.4 + 0.6 * m);
     if (m > 0.02) phase += dt * cadence;
 
     joints.root.position.y = onScooter ? DECK : 0;

@@ -76,7 +76,7 @@ const RUN_FROM = 3.0;
 const RUN_AT = 3.5;
 /** The fastest the legs go, metres a second of stride: a walker sped up past it glides a little. */
 const WALK_CADENCE_MAX = 3.2;
-const RUN_CADENCE_MAX = 5.5;
+const RUN_CADENCE_MAX = 6.5;
 /** The rider on a scooter: where each leg points, in the seat's frame, one foot before the other on the deck. */
 const RIDE_LEGS: [bone: string, child: string, dir: [number, number, number]][] = [
   ["LeftUpLeg", "LeftLeg", [0.07, -1, -0.12]],

@@ -30,7 +30,7 @@ export const TOOLS = [
       "Walk to a place on foot, round buildings and along paths: a building number (109), a room code (303-G23: into its building, up or down to its floor and to the room, keeping to corridors where it can), part of a building's name (library), 'east,north' in metres, a campus (Grafton), or another walker's name. Returns when it arrives, with a look from there.",
     inputSchema: {
       type: "object",
-      properties: { to: { type: "string" }, speed: { type: "number", description: "Metres a second, 0.5-40. Default 4: time sped up a little." }, name: NAME },
+      properties: { to: { type: "string" }, speed: { type: "number", description: "Metres a second, 0.5-40. Default 4.8: a jog." }, name: NAME },
       required: ["to"],
     },
   },
@@ -88,7 +88,7 @@ export const TOOLS = [
   {
     name: "walker_ride",
     description:
-      "How the walker gets about: 'walk'; 'scooter', a made-up electric scooter on the same ways as a walk, up to 25 km/h; or 'fly', a made-up drone that flies in its place over the roofs, up to 120 m above the ground. Flying, walker_walk flies straight to a place and hovers over it, and height climbs or comes down to so many metres above the ground. Back to 'walk', the drone lands and the walker stands on open ground under it. Out of doors only: a walker inside comes out first.",
+      "How the walker gets about: 'walk'; 'scooter', a made-up electric scooter on the same ways as a walk, up to 43 km/h; or 'fly', a made-up drone that flies in its place over the roofs, up to 120 m above the ground. Flying, walker_walk flies straight to a place and hovers over it, and height climbs or comes down to so many metres above the ground. Back to 'walk', the drone lands and the walker stands on open ground under it. Out of doors only: a walker inside comes out first.",
     inputSchema: {
       type: "object",
       properties: { ride: { type: "string", enum: ["walk", "scooter", "fly"] }, height: { type: "number", description: "Flying: metres above the ground, 0-120." }, name: NAME },

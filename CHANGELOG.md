@@ -7,6 +7,10 @@ requests.
 A change to what the site does or shows adds its line here, and the README's
 [What's new](README.md#whats-new) says it in a few words (see [docs/standards.md](docs/standards.md)).
 
+## 2026-12-19
+
+- **Street Walk is faster.** The keys jog the walker at 4.8 m/s and Shift sprints it at 7.6 m/s (1.4 and 3.5 before); a click on the ground walks it there at the jog. The scooter reaches 43 km/h (25 before), a car or bus 130 km/h (54), the Exo-Suit 79 km/h (47) and the drone 94 km/h (58), and each speeds up, brakes and climbs harder to match. A fast ride asks about the ground every 0.6 m, so that it does not step over a wall, and the view from behind keeps up with it. A walk an agent asks for without a speed goes at 4.8 m/s (4 before). Study Quest (`?game=1`) keeps its own paces on foot and on the scooter.
+
 ## 2026-12-18
 
 - **Street Walk shows you how to ride, where you have been, and a menu.** Walk up to a parked ride and its first keys show over the F pill; aboard, a card lists them all, with Ascend (Space or E) and Descend (Q or C) picked out for the drone and the Exo-Suit, and on a touch screen those two get held ▲ ▼ buttons. A minimap in the bottom-left corner shows the buildings round the walker, north up, the rides parked about, and the way it has come since the walk started, kept in the browser tab only. Esc opens a menu across the top, with Map (the walk's own world seen from the air, north up, with the walker in the middle and its route lying on the ground; drag to move, the wheel or + and − to zoom, a click sends the walker there; the camera glides up and back down, with nothing to load either way), Settings (view, panels, language, time, the source on GitHub; in Street Walk the top bar's gear gives way to it, and on a phone the gear opens it) and Controls (every ride's keys), Q and E from tab to tab; Esc again resumes, and Back to 3D Map leaves the walk, which Esc used to do at once. Clicking Street Walk covers the view with a progress bar until its sky, streets and buildings are drawn, so the walk opens on the finished picture; Esc or Go now lifts it sooner (#204).

@@ -6,7 +6,7 @@ import { localAppearance } from "../shared/appearance.ts";
 // (rides.ts). Nothing here is about a real person or where one is.
 import { CircleGeometry, Group, Mesh, MeshBasicMaterial, RingGeometry } from "three";
 import type { Pt } from "../shared/geo.ts";
-import { keepCircle, latchView, newLatch, newMotion, pressJump, stepJump, stepMotion, stickBearing, turnBetween, type Latch, type Motion } from "../shared/locomotion.ts";
+import { JUMP, keepCircle, latchView, newLatch, newMotion, pressJump, stepJump, stepMotion, stickBearing, turnBetween, type Latch, type Motion } from "../shared/locomotion.ts";
 import type { RoofMap } from "../shared/roofmap.ts";
 import { WalkMap, type WalkPlan } from "../shared/walkmap.ts";
 import type { WalkGrid } from "../shared/walkpath.ts";
@@ -18,8 +18,16 @@ import type { VehicleActor } from "./gameModels.ts";
 
 export type { Ride, SocialCarKind } from "./rides.ts";
 
-/** Metres a second: an easy walk. */
+/** Metres a second: an easy walk. A figure that strolls by itself keeps to it, and turns are measured against it. */
 export const WALK_SPEED = 1.4;
+/**
+ * Metres a second the visitor's own walker goes on foot in Street Walk: a jog with the keys, a
+ * sprint with Shift or the stick pushed all the way, and backwards. Faster than a person walks, so
+ * that a campus is crossed in a game's time.
+ */
+export const FOOT_JOG = 4.8;
+export const FOOT_SPRINT = 7.6;
+export const FOOT_BACK = 2.4;
 /** The fastest an agent may ask for, metres a second: time sped up, not a run. */
 export const MAX_SPEED = 40;
 /** Degrees a second a walker turns towards where it is going. */
@@ -41,24 +49,29 @@ export const HEAR_RANGE = 25;
 export const GROUND_PAINT = 0.25;
 /** Box of walkable ground kept round a walker steered by hand, metres; rebuilt near its edge. */
 const LOCAL_BOX = 160;
-/** Metres a second at most on the scooter: 25 km/h, the speed electric scooters are commonly held to. */
-export const SCOOTER_TOP = 25 / 3.6;
+/** Metres a second at most on the scooter: about 43 km/h, faster than a real electric scooter is let go. */
+export const SCOOTER_TOP = 12;
 /** Metres a second each second the scooter speeds up, slows when it brakes, and slows when let go. */
-const SCOOTER_ACCEL = 2.6;
-const SCOOTER_BRAKE = 5;
-const SCOOTER_COAST = 1.8;
-/** Metres a second at most in a campus car/bus, and how fast it speeds up, brakes, and coasts. */
-export const CAR_TOP = 15;
-const CAR_ACCEL = 8;
-const CAR_BRAKE = 16;
-const CAR_COAST = 3.5;
+const SCOOTER_ACCEL = 4.2;
+const SCOOTER_BRAKE = 8.5;
+const SCOOTER_COAST = 3;
+/** Metres a second at most in a campus car/bus (about 130 km/h), and how fast it speeds up, brakes, and coasts. */
+export const CAR_TOP = 36;
+const CAR_ACCEL = 13;
+const CAR_BRAKE = 28;
+const CAR_COAST = 7;
 /** Metres a second at most in the Exo-Suit mecha, and its ground/flight rates. */
-export const MECHA_TOP = 13;
-const MECHA_ACCEL = 11;
-const MECHA_BRAKE = 18;
-const MECHA_COAST = 7;
-export const MECHA_CLIMB = 6;
-const MECHA_CLIMB_ACCEL = 12;
+export const MECHA_TOP = 22;
+const MECHA_ACCEL = 17;
+const MECHA_BRAKE = 30;
+const MECHA_COAST = 11;
+export const MECHA_CLIMB = 10;
+const MECHA_CLIMB_ACCEL = 20;
+/**
+ * Metres at most that one step of steering by hand goes before the ground is asked about again:
+ * under the 1 m cells of the walking grid, so that a car flat out does not step over a wall.
+ */
+const DRIVE_STEP = 0.6;
 
 let gameModelsMod: typeof import("./gameModels.ts") | undefined;
 let gameModelsPromise: Promise<typeof import("./gameModels.ts")> | undefined;
@@ -78,11 +91,11 @@ function withGameModels(attach: (mod: typeof import("./gameModels.ts")) => void)
 export const DRONE_CEILING = 120;
 /** Metres above the ground a drone rises to when it takes off. */
 export const TAKE_OFF = 12;
-/** Metres a second the drone flies at most, flown by hand or flying itself: about 58 km/h. */
-export const DRONE_TOP = 16;
+/** Metres a second the drone flies at most, flown by hand or flying itself: about 94 km/h. */
+export const DRONE_TOP = 26;
 /** Metres a second the drone climbs or comes down at most, and how fast its speeds change. */
-export const DRONE_CLIMB = 5;
-const DRONE_ACCEL = 7;
+export const DRONE_CLIMB = 8;
+const DRONE_ACCEL = 11;
 /** Metres the drone's skids keep above whatever is under them. */
 const DRONE_CLEAR = 0.25;
 /** Metres a flight to a place keeps over the highest roof on its way. */
@@ -483,7 +496,7 @@ export class WalkerWorld {
    * The point, heading and height a camera follows: `eye`, where it sees from (the walker's eyes,
    * or the drone's camera), and `aim`, the height a camera behind it looks at.
    */
-  pose(name: string): { at: Pt; heading: number; height: number; indoor: boolean; ride: Ride; eye: number; aim: number; air: number } | undefined {
+  pose(name: string): { at: Pt; heading: number; height: number; indoor: boolean; ride: Ride; eye: number; aim: number; air: number; pace: number } | undefined {
     const w = this.walkers.get(name);
     if (!w) return undefined;
     const lift = w.ride === "scooter" || w.figure.isGameScooter ? DECK : 0;
@@ -495,6 +508,7 @@ export class WalkerWorld {
       height: w.height,
       indoor: !!w.indoor,
       ride: w.ride,
+      pace: w.pace,
       eye: flying
         ? w.alt + DRONE_MIDDLE - 0.1
         : w.ride === "car"
@@ -1032,14 +1046,21 @@ export class WalkerWorld {
 
   /**
    * Adds up the steering by hand from when it was last added up to `t` (ms), in steps of a tenth
-   * of a second at most, so that a slow frame cannot carry the walker through a wall or a tree.
+   * of a second at most and of DRIVE_STEP metres at most, so that neither a slow frame nor a fast
+   * ride can carry the walker through a wall or a tree.
    */
   private driveUntil(w: Walker, t: number): number {
     const span = w.driveFrom && this.driven(w) ? Math.min(2, Math.max(0, (t - w.driveFrom) / 1000)) : 0;
     w.driveFrom = Math.max(w.driveFrom, t);
     let travelled = 0;
     const rose = w.alt;
-    for (let left = span; left > 1e-6; left -= 0.1) travelled += this.drive(w, Math.min(0.1, left));
+    for (let left = span; left > 1e-6; ) {
+      // The pace it has, or is asked for: it gets no faster than these within one step.
+      const pace = Math.max(Math.abs(w.speed), Math.abs(w.drive.forward), w.stick ? w.stick.top * JUMP.boost : 0);
+      const dt = Math.min(0.1, left, pace > DRIVE_STEP * 10 ? DRIVE_STEP / pace : 0.1);
+      travelled += this.drive(w, dt);
+      left -= dt;
+    }
     if (travelled > 0 || w.alt !== rose) this.place(w);
     return travelled;
   }

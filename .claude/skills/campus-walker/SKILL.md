@@ -30,14 +30,14 @@ npm run walker -- say "Kia ora"           # walkers within 25 m hear it
 npm run walker -- listen                  # what other walkers said nearby
 npm run walker -- spawn Kea --near 201    # a second walker; steer it with --as Kea
 npm run walker -- wander                  # stroll on its own until stop-walker or another command
-npm run walker -- ride scooter            # on a made-up scooter, the same ways, up to 25 km/h
+npm run walker -- ride scooter            # on a made-up scooter, the same ways, up to 43 km/h
 npm run walker -- ride fly --height 40    # a made-up drone flies in its place; walk 109 flies over it
 npm run walker -- ride walk               # the drone lands; the walker stands on open ground under it
 npm run walker -- stop                    # close the map when done
 ```
 
 Add `--json` for the raw answer, `--headless` to `start` on a machine nobody is watching, and
-`--speed <metres a second>` to a walk (default 4, time a little sped up; at most 40).
+`--speed <metres a second>` to a walk (default 4.8, a jog; at most 40).
 
 To see, run `see` and open the file it prints with the Read tool. `look` is cheaper and says in
 words what is near; use it to choose where to go, and `see` when the person asks what it looks like.
