@@ -124,52 +124,42 @@ let trail: Pt[][] = [];
 let trailCampus: string | undefined;
 let trailPoints = 0;
 
-// ---- The menu's Map tab: the live 3D map under the menu bar, with the route on the ground ------------
-/** Whether the menu's Map tab has the scene showing the 3D map, and the walker view to go back to. */
-let menuMap: { back: WalkerView; points: number } | undefined;
+// ---- The menu's Map tab: the walk's own world seen from the air, with the route on the ground ---------
+/** While the menu's Map tab is up: how many route points the ribbon on the ground was laid with. */
+let menuMap: { points: number } | undefined;
 
 /**
- * Turns the scene to the 3D map for the menu's Map tab: the camera over the walker, its route lying on
- * the ground, and a click on the map sending it there as a click in the walk does.
+ * Lifts the walker view into a bird's-eye view for the menu's Map tab, its route lying on the ground; a
+ * click there sends the walker as a click in the walk does. The street look stays as it is, so going up
+ * and coming down again draw nothing afresh.
  */
 export function openMenuMap(): void {
   const s = scene;
-  if (!s || menuMap || !s.walkers.has(MY_WALKER)) return;
-  menuMap = { back: s.walkerView, points: trailPoints };
-  if (s.walkerView !== "map") s.setWalkerView("map");
-  else s.centreOnWalker(MY_WALKER);
-  walkerView.value = s.walkerView;
-  s.mapWalkClicks = true;
+  if (!s || menuMap || !s.walkers.has(MY_WALKER) || s.walkerView === "map") return;
+  menuMap = { points: trailPoints };
+  s.setAerial(true);
   s.setRoute(trail);
 }
 
-/** Lays the route down again on the menu's 3D map, if the walker has gone further since. */
+/** Lays the route down again, if the walker has gone further since. */
 export function refreshMenuMap(): void {
   if (!menuMap || !scene || menuMap.points === trailPoints) return;
   menuMap.points = trailPoints;
   scene.setRoute(trail);
 }
 
-/** Puts the walker back in the middle of the menu's 3D map. */
-export function centreMenuMap(): void {
-  if (menuMap) scene?.centreOnWalker(MY_WALKER);
+/** Zooms the menu's map in (a factor under 1) or out, or with `home` puts the walker back in its middle. */
+export function zoomMenuMap(factor: number, home = false): void {
+  if (menuMap) scene?.aerialZoom(factor, home);
 }
 
-/**
- * Takes the 3D map away again and goes back to the walker view it replaced; `cover` puts the loading
- * cover up while the street look is drawn again, for when the menu shuts on it.
- */
-export function closeMenuMap(cover: boolean): void {
+/** Brings the view back down to the walker and takes the route away. */
+export function closeMenuMap(): void {
   const s = scene;
-  const was = menuMap;
+  if (!s || !menuMap) return;
   menuMap = undefined;
-  if (!s || !was) return;
-  s.mapWalkClicks = false;
+  s.setAerial(false);
   s.setRoute(undefined);
-  if (was.back === "map" || !walkerOn.peek() || gameOn.peek() || !s.walkers.has(MY_WALKER)) return;
-  s.setWalkerView(was.back, MY_WALKER);
-  walkerView.value = s.walkerView;
-  if (cover) walkLoading.value = true;
 }
 
 /** The way the visitor's walker has come since Street Walk started, as runs of points. */
@@ -604,7 +594,6 @@ export function stopWalking(): void {
   parkedFleetKey = undefined;
   if (s) {
     menuMap = undefined;
-    s.mapWalkClicks = false;
     s.setRoute(undefined);
     s.setWalkerView("map");
     s.walkers.clear();
@@ -1047,7 +1036,7 @@ export function bindWalkerScene(s: CampusScene | undefined): void {
   if (!s) return;
   s.onWalkPick = (pick) => {
     if (!s.walkers.has(MY_WALKER) && !s.viewedWalker) return;
-    // Clicked on the menu's 3D map: the menu shuts, and the walk goes on from the walker's own view.
+    // Clicked on the menu's map: the menu shuts, and the view comes down to the walk.
     if (menuMap) walkMenu.value = undefined;
     const name = s.viewedWalker ?? MY_WALKER;
     const st = s.walkers.state(name);

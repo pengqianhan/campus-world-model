@@ -81,12 +81,15 @@ test("Esc opens the Street Walk menu: Map, Settings and Controls, Q and E betwee
   await expect(menu).toBeVisible();
   await expect(page.locator("#walk-menu-tab-map")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("#walk-menu-map")).toBeVisible();
-  // The Map tab is the live 3D map: the scene turns to it, and back to the walker's view on another tab.
-  await expect(page.locator(".app")).toHaveClass(/\bwalker-map\b/);
+  // The Map tab lifts the walker view into the air over the walker: the view stays the walk's own, so
+  // nothing is drawn afresh and no cover comes up, going up or coming down.
+  await expect(page.locator(".app")).toHaveClass(/\bwalker-follow\b/);
+  await expect(page.locator(".app")).toHaveClass(/\bwalk-menu-on-map\b/);
+  await expect(page.locator("#walk-menu-zoom-in")).toBeVisible();
 
   await page.keyboard.press("e");
   await expect(page.locator("#walk-menu-tab-settings")).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator(".app")).toHaveClass(/\bwalker-follow\b/);
+  await expect(page.locator(".app")).not.toHaveClass(/\bwalk-menu-on-map\b/);
   // Settings are here and only here in Street Walk: no gear in the top bar, and the source link is on this page.
   await expect(page.locator("#settings-button")).toHaveCount(0);
   await expect(page.locator("#walk-menu-repo")).toHaveAttribute("href", "https://github.com/pengqianhan/campus-world-model");
@@ -105,18 +108,22 @@ test("Esc opens the Street Walk menu: Map, Settings and Controls, Q and E betwee
   await expect(menu).toHaveCount(0);
   await expect(page.locator("#walker-panel")).toBeVisible();
 
-  // A click on the menu's 3D map sends the walker there, and the walk goes on from the walker's view.
-  await expect(page.locator("#walk-loader")).toHaveCount(0, { timeout: 45_000 });
+  // A click on the menu's map sends the walker there, and the view comes down to the walk, with no cover.
   await page.keyboard.press("Escape");
-  await expect(page.locator(".app")).toHaveClass(/\bwalker-map\b/);
+  await expect(page.locator(".app")).toHaveClass(/\bwalk-menu-on-map\b/);
+  // Once the camera has risen: a click while it glides up lands wherever it is looking on the way.
+  await page.waitForFunction(() => (window.__scene as unknown as { aerialSettled?: boolean } | undefined)?.aerialSettled, undefined, { timeout: 30_000 });
   const box = (await page.locator("#walk-menu-map").boundingBox())!;
   await page.mouse.click(box.x + box.width / 2 + 60, box.y + box.height / 2);
   await expect(menu).toHaveCount(0);
-  await expect.poll(async () => ((await walker(page, "list")) as { walkers: { walking?: boolean }[] }).walkers[0]!.walking).toBe(true);
+  // Ground sends it walking; a building asks, as a click on one in the walk does.
+  await expect
+    .poll(async () => ((await walker(page, "list")) as { walkers: { walking?: boolean }[] }).walkers[0]!.walking || (await page.locator("#walk-building-menu").count()) > 0)
+    .toBe(true);
   await expect(page.locator(".app")).toHaveClass(/\bwalker-eyes\b/);
+  await expect(page.locator("#walk-loader")).toHaveCount(0);
 
   // Back to 3D Map ends the walk.
-  await expect(page.locator("#walk-loader")).toHaveCount(0, { timeout: 45_000 });
   await page.keyboard.press("Escape");
   await page.locator("#walk-menu-exit").click();
   await expect(page.locator("#walker-panel")).toHaveCount(0);

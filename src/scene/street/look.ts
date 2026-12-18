@@ -86,6 +86,9 @@ export class StreetLook {
   private month = 0;
   private lighting?: StreetLighting;
   private fog = new FogExp2(0xffffff, 0);
+  /** The fog the light calls for, and the share of it drawn: less from high up (setFogScale). */
+  private fogBase = 0;
+  private fogScale = 1;
   /** What the map had, put back on leaving. */
   private saved = { pixelRatio: 1, shadowRadius: 1, exposure: 1, ambient: new Color() };
   private gaps: number[] = [];
@@ -127,6 +130,16 @@ export class StreetLook {
   /** Whether two frames have been drawn with the look in place since the walker view opened (loaded). */
   private drawn = false;
   /** Whether a walker view is open and drawn with its look (loaded), as a flag the page can poll. */
+  /**
+   * Thins the fog to a share of what the light calls for: the haze that gives depth along a street
+   * would hide the ground from the bird's-eye view over the walker (CampusScene.setAerial).
+   */
+  setFogScale(k: number): void {
+    if (k === this.fogScale) return;
+    this.fogScale = k;
+    this.fog.density = this.fogBase * k;
+  }
+
   get isDrawn(): boolean {
     return this.on && this.drawn;
   }
@@ -311,7 +324,8 @@ export class StreetLook {
       hemi.intensity = 1;
     }
     this.renderer.toneMappingExposure = l.exposure;
-    this.fog.density = l.fogDensity;
+    this.fogBase = l.fogDensity;
+    this.fog.density = l.fogDensity * this.fogScale;
     this.scene.fog = this.fog;
     this.kit?.sky.set(l.sky, l.skylight);
     this.kit?.night.set(l.stars, l.moon);

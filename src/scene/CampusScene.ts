@@ -28,6 +28,7 @@ import {
   PCFShadowMap,
   PerspectiveCamera,
   Plane,
+  Quaternion,
   PlaneGeometry,
   Raycaster,
   RepeatWrapping,
@@ -120,7 +121,12 @@ export interface SceneWeather {
   fog: number;
 }
 
-/** The route ribbon on the Street Walk menu's 3D map: metres across, and metres over the ground. */
+/**
+ * The bird's-eye view over the walker for the Street Walk menu's map: degrees it looks down, metres
+ * from the camera to the point it looks at (at first, nearest and furthest), and ms to glide up or down.
+ */
+const AERIAL = { elevation: 58, distance: 320, near: 70, far: 900, glide: 650, fog: 0.2 };
+/** The route ribbon on the Street Walk menu's map: metres across, and metres over the ground. */
 const ROUTE_WIDTH = 2.2;
 const ROUTE_LIFT = 0.45;
 /** The middle of the shadow map over the three central campuses, in scene coordinates. */
@@ -557,11 +563,7 @@ export class CampusScene {
   private venueLabelsVersion = 0;
   /** A click in a walker view: on a University building, or on the ground at a point. */
   onWalkPick?: (pick: { building?: string; at?: [number, number] }) => void;
-  /**
-   * While the Street Walk menu shows the 3D map (WalkMenu.tsx), a click on the map sends the walker,
-   * as a click in a walker view does, instead of selecting what it lands on.
-   */
-  mapWalkClicks = false;
+
   /** A click on a remote/demo social avatar or stationary organization booth. */
   onSocialPick?: (entityId: string) => void;
   /** Pointer hover over ground during interactive map placement. */
@@ -2350,6 +2352,9 @@ export class CampusScene {
    */
   setWalkerView(view: WalkerView, name?: string): void {
     if (view !== "map" && (!name || !this.walkers.has(name))) view = "map";
+    this.aerial = undefined;
+    this.camGlide = undefined;
+    this.street.setFogScale(1);
     const was = this.viewWalker;
     if (was) {
       this.walkers.figure(was)?.setHeadVisible(true);
@@ -2406,6 +2411,26 @@ export class CampusScene {
    */
   private placeWalkerCamera(dt: number, snap = false): void {
     if (this.view === "map") return;
+    if (this.aerial) {
+      const pose = this.viewWalker ? this.walkers.pose(this.viewWalker) : undefined;
+      if (!pose) {
+        this.aerial = undefined;
+        this.setWalkerView("map");
+        return;
+      }
+      // From the air the walker's mount is drawn, whichever view it came from.
+      const drone = this.walkers.droneOf(this.viewWalker!);
+      if (drone) drone.root.visible = true;
+      const veh = this.walkers.vehicleGroupOf(this.viewWalker!);
+      if (veh) veh.visible = true;
+      this.placeAerial(pose);
+    } else this.placeWalkerView(dt, snap);
+    const e = snap ? 1 : this.glideCamera();
+    // The street's haze thins as the camera goes up, and comes back as it comes down.
+    this.street.setFogScale(this.aerial ? 1 + (AERIAL.fog - 1) * e : AERIAL.fog + (1 - AERIAL.fog) * (this.camGlide ? e : 1));
+  }
+
+  private placeWalkerView(dt: number, snap: boolean): void {
     const pose = this.viewWalker ? this.walkers.pose(this.viewWalker) : undefined;
     if (!pose) {
       this.setWalkerView("map");
@@ -2857,6 +2882,10 @@ export class CampusScene {
 
   /** Turns the walker view by a drag of the pointer, in pixels. */
   private turnWalkerView(dx: number, dy: number): void {
+    if (this.aerial) {
+      this.panAerial(dx, dy);
+      return;
+    }
     this.fight.turnedAt = performance.now();
     if (this.view === "eyes") {
       this.eyes.yaw = (((this.eyes.yaw + dx * 0.25) % 360) + 360) % 360;
@@ -2881,6 +2910,11 @@ export class CampusScene {
   }
 
   private onWheel = (e: WheelEvent): void => {
+    if (this.aerial) {
+      e.preventDefault();
+      this.aerialZoom(Math.exp(e.deltaY * 0.0012));
+      return;
+    }
     if (this.view !== "follow") return;
     e.preventDefault();
     this.follow.distance = Math.max(2.5, Math.min(40, this.follow.distance * Math.exp(e.deltaY * 0.0012)));
@@ -2925,8 +2959,7 @@ export class CampusScene {
     this.setRayFromClient(clientX, clientY);
     const hits = this.raycaster.intersectObjects([...this.terrainMeshes, this.ground], false);
     const hit = hits[0];
-    // Past 2.5 km a walker view is looking at the horizon; the map's camera stands further off than that.
-    if (!hit || (this.view !== "map" && hit.distance > 2500)) return undefined;
+    if (!hit || hit.distance > 2500) return undefined;
     return [hit.point.x, -hit.point.z];
   }
 
@@ -3013,7 +3046,8 @@ export class CampusScene {
         return;
       }
       if (drag && !drag.moved && e.button === 0) {
-        if (this.clickTaken(e)) return;
+        // From the air a click goes where it lands, a label's building or the ground, as on a map.
+        if (!this.aerial && this.clickTaken(e)) return;
         const pick = this.walkPickAt(e.clientX, e.clientY);
         if (pick && (pick.building || pick.at)) this.onWalkPick?.(pick);
       }
@@ -3023,11 +3057,6 @@ export class CampusScene {
     this.pointerDown = undefined;
     if (!d || e.button !== 0) return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6 || performance.now() - d.t > 600) return;
-    if (this.mapWalkClicks) {
-      const pick = this.walkPickAt(e.clientX, e.clientY);
-      if (pick && (pick.building || pick.at)) this.onWalkPick?.(pick);
-      return;
-    }
     if (this.clickTaken(e)) return;
     const { pick, space } = this.probeAt(e.clientX, e.clientY);
     // A tapped space says what it is; it is not selected.
@@ -3634,6 +3663,103 @@ export class CampusScene {
   }
 
   private route?: Mesh;
+  /** The bird's-eye view, while it is up: the point it looks at, as metres east and north of the walker, and metres off. */
+  private aerial?: { dx: number; dy: number; distance: number };
+  /** Where the camera stood when the view last went up or down, for the glide from there. */
+  private camGlide?: { pos: Vector3; quat: Quaternion; start: number };
+  private _glideQuat = new Quaternion();
+
+  /**
+   * Lifts the walker view into a bird's-eye view over the walker, north up, for the Street Walk menu's
+   * map, or brings it back down. The street look stays as it is, so nothing is drawn afresh either way:
+   * the camera glides between the two.
+   */
+  setAerial(on: boolean): void {
+    if (this.view === "map" || on === !!this.aerial) return;
+    this.camGlide = { pos: this.persp.position.clone(), quat: this.persp.quaternion.clone(), start: performance.now() };
+    this.aerial = on ? { dx: 0, dy: 0, distance: AERIAL.distance } : undefined;
+    // Seen from the walker's eyes its head is not drawn; from the air it is, and its ring.
+    const fig = this.viewWalker && this.view === "eyes" ? this.walkers.figure(this.viewWalker) : undefined;
+    fig?.setHeadVisible(on);
+    fig?.setRingVisible(on);
+    if (!on && this.persp.fov !== (this.view === "eyes" ? EYES_FOV : FOLLOW_FOV)) {
+      this.persp.fov = this.view === "eyes" ? EYES_FOV : FOLLOW_FOV;
+      this.persp.updateProjectionMatrix();
+    }
+    this.needsRender = true;
+    this.needsLabels = true;
+  }
+
+  /** Whether the bird's-eye view is up. */
+  get aerialOn(): boolean {
+    return !!this.aerial;
+  }
+
+  /** Whether the bird's-eye view is up and the camera has finished gliding there: for tests. */
+  get aerialSettled(): boolean {
+    return !!this.aerial && !this.camGlide;
+  }
+
+  /** Brings the bird's-eye view nearer (a factor under 1) or further off, and, with `home`, back over the walker. */
+  aerialZoom(factor: number, home = false): void {
+    const a = this.aerial;
+    if (!a) return;
+    a.distance = Math.max(AERIAL.near, Math.min(AERIAL.far, a.distance * factor));
+    if (home) {
+      a.dx = 0;
+      a.dy = 0;
+    }
+    this.needsRender = true;
+    this.needsLabels = true;
+  }
+
+  /** Moves the bird's-eye view by a drag of the pointer, in pixels: the ground follows the pointer. */
+  private panAerial(dx: number, dy: number): void {
+    const a = this.aerial!;
+    const h = this.renderer.domElement.clientHeight || 1;
+    const perPx = (2 * a.distance * Math.tan((this.persp.fov * Math.PI) / 360)) / h;
+    a.dx -= dx * perPx;
+    a.dy += (dy * perPx) / Math.sin((AERIAL.elevation * Math.PI) / 180);
+    this.needsRender = true;
+    this.needsLabels = true;
+  }
+
+  /** The bird's-eye camera over a walker standing at `pose`. */
+  private placeAerial(pose: { at: [number, number]; height: number }): void {
+    const a = this.aerial!;
+    const x = pose.at[0] + a.dx;
+    const y = pose.at[1] + a.dy;
+    const up = (AERIAL.elevation * Math.PI) / 180;
+    const reach = Math.cos(up) * a.distance;
+    const ground = this.groundAt(x, y);
+    this.persp.position.set(x, ground + Math.sin(up) * a.distance, -(y - reach));
+    this.persp.lookAt(x, ground, -y);
+    if (this.persp.fov !== FOLLOW_FOV) {
+      this.persp.fov = FOLLOW_FOV;
+      this.persp.updateProjectionMatrix();
+    }
+    this.needsRender = true;
+    this.needsLabels = true;
+  }
+
+  /** Eases the camera from where it stood when the bird's-eye view went up or down to where it is placed now. */
+  /** How far through the glide it is, eased, from 0 to 1. */
+  private glideCamera(): number {
+    const g = this.camGlide;
+    if (!g) return 1;
+    const t = Math.min(1, (performance.now() - g.start) / AERIAL.glide);
+    if (t >= 1) {
+      this.camGlide = undefined;
+      return 1;
+    }
+    const e = t * t * (3 - 2 * t);
+    this.persp.position.lerpVectors(g.pos, this.persp.position, e);
+    this._glideQuat.copy(this.persp.quaternion);
+    this.persp.quaternion.slerpQuaternions(g.quat, this._glideQuat, e);
+    this.needsRender = true;
+    this.needsLabels = true;
+    return e;
+  }
 
   /** Puts a walker in the middle of the 3D map, close enough to see where it stands. */
   centreOnWalker(name: string): void {

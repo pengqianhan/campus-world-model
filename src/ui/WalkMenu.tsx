@@ -5,7 +5,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { chooseLang, formatDate, lang, languages, t } from "../app/i18n.ts";
 import { REPO } from "../app/links.ts";
 import { panel, shown, timeMode } from "../app/state.ts";
-import { MY_WALKER, centreMenuMap, closeMenuMap, hudHidden, minimapState, openMenuMap, refreshMenuMap, setView, stopWalking, walkMenu, walkerOn, walkerStatus, walkerView, type WalkMenuTab } from "../app/walker.ts";
+import { MY_WALKER, closeMenuMap, hudHidden, minimapState, openMenuMap, refreshMenuMap, setView, stopWalking, walkMenu, walkerOn, walkerStatus, walkerView, zoomMenuMap, type WalkMenuTab } from "../app/walker.ts";
 import { formatMinutes } from "../shared/time.ts";
 import { Icon } from "./common.tsx";
 import { isLite } from "./SceneHost.tsx";
@@ -23,9 +23,9 @@ function stepTab(by: 1 | -1): void {
 }
 
 /**
- * The Map tab: the live 3D map itself, under the menu bar, with the walker on it and its route on the
- * ground (walker.ts, openMenuMap). Drag and the wheel move it as on the 3D map; a click sends the walker
- * there and shuts the menu. Leaving the tab goes back to the walker's view.
+ * The Map tab: the walk's own world seen from the air, the walker in the middle and its route on the
+ * ground (walker.ts, openMenuMap). A drag moves it, the wheel or the buttons zoom, and a click sends the
+ * walker there and shuts the menu. Leaving the tab brings the view down to the walk again.
  */
 function MenuMap() {
   useEffect(() => {
@@ -33,8 +33,7 @@ function MenuMap() {
     const timer = window.setInterval(refreshMenuMap, 500);
     return () => {
       window.clearInterval(timer);
-      // Shut with the menu: the cover stays up while the street look is drawn again.
-      closeMenuMap(!walkMenu.peek());
+      closeMenuMap();
     };
   }, []);
   return (
@@ -50,9 +49,19 @@ function MenuMap() {
           {t("walkHud.menu.route")}
         </span>
       </div>
-      <button type="button" class="walk-menu-recentre" aria-label={t("walkHud.menu.recentre")} title={t("walkHud.menu.recentre")} onClick={() => centreMenuMap()}>
-        <Icon name="pin" size={16} />
-      </button>
+      <div class="walk-menu-map-tools">
+        <div class="walk-menu-zoom" role="group" aria-label={t("walkHud.menu.zoom")}>
+          <button type="button" id="walk-menu-zoom-in" aria-label={t("walkHud.menu.zoomIn")} title={t("walkHud.menu.zoomIn")} onClick={() => zoomMenuMap(0.7)}>
+            <Icon name="plus" size={16} />
+          </button>
+          <button type="button" id="walk-menu-zoom-out" aria-label={t("walkHud.menu.zoomOut")} title={t("walkHud.menu.zoomOut")} onClick={() => zoomMenuMap(1 / 0.7)}>
+            <Icon name="minus" size={16} />
+          </button>
+        </div>
+        <button type="button" class="walk-menu-recentre" aria-label={t("walkHud.menu.recentre")} title={t("walkHud.menu.recentre")} onClick={() => zoomMenuMap(1, true)}>
+          <Icon name="pin" size={16} />
+        </button>
+      </div>
     </div>
   );
 }
