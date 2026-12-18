@@ -128,3 +128,25 @@ test("Esc opens the Street Walk menu: Map, Settings and Controls, Q and E betwee
   await page.locator("#walk-menu-exit").click();
   await expect(page.locator("#walker-panel")).toHaveCount(0);
 });
+
+test("the menu's map draws nothing while nothing moves, and asked for less motion the view cuts there", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, `?walk=1&${QUERY}`);
+  await page.waitForFunction(() => window.__walker?.ready(), undefined, { timeout: 30_000 });
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => (window.__scene as unknown as { aerialOn?: boolean } | undefined)?.aerialOn, undefined, { timeout: 30_000 });
+  // No glide: the camera is over the walker as soon as the map is up.
+  expect(await page.evaluate(() => (window.__scene as unknown as { aerialSettled: boolean }).aerialSettled)).toBe(true);
+  // Still, as on the walk: a frame is drawn only when the view or something in it changes.
+  await page.waitForTimeout(1000);
+  const drawn = await page.evaluate(async () => {
+    const before = window.__scene!.frames;
+    await new Promise((r) => setTimeout(r, 1500));
+    return window.__scene!.frames - before;
+  });
+  expect(drawn).toBe(0);
+  // A zoom draws again.
+  const was = await page.evaluate(() => window.__scene!.frames);
+  await page.locator("#walk-menu-zoom-in").click();
+  await expect.poll(() => page.evaluate(() => window.__scene!.frames)).toBeGreaterThan(was);
+});

@@ -123,6 +123,8 @@ const TRAIL_MAX = 4000;
 let trail: Pt[][] = [];
 let trailCampus: string | undefined;
 let trailPoints = 0;
+/** How many times the route has been dropped, for walkerTrailVersion. */
+let trailDrops = 0;
 
 // ---- The menu's Map tab: the walk's own world seen from the air, with the route on the ground ---------
 /** While the menu's Map tab is up: how many route points the ribbon on the ground was laid with. */
@@ -167,11 +169,17 @@ export function walkerTrail(): readonly (readonly Pt[])[] {
   return trail;
 }
 
+/** Counts up as the route gains points or is dropped, so a picture of it can tell when to draw again. */
+export function walkerTrailVersion(): number {
+  return trailPoints + trailDrops;
+}
+
 function noteTrail(at: Pt | undefined): void {
   const campus = selCampus.peek();
   if (campus !== trailCampus) {
     trail = [];
     trailPoints = 0;
+    trailDrops++;
     trailCampus = campus;
   }
   if (!at) {
@@ -615,6 +623,7 @@ export function stopWalking(): void {
   });
   trail = [];
   trailPoints = 0;
+  trailDrops++;
 }
 
 /** Teleports the visitor's walker directly to `at` [east, north] metres and clears any pending far-jump prompt. */

@@ -6,7 +6,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { loadContext } from "../app/data.ts";
 import { t } from "../app/i18n.ts";
 import { data, selCampus } from "../app/state.ts";
-import { minimapState, walkMenu, walkerTrail } from "../app/walker.ts";
+import { minimapState, walkMenu, walkerTrail, walkerTrailVersion } from "../app/walker.ts";
 import type { Pt } from "../shared/geo.ts";
 import type { ContextData } from "../shared/types.ts";
 
@@ -231,10 +231,16 @@ const MINI_EVERY = 200;
 export function WalkMinimap() {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
+    // Drawn again only when something on it changed: where the walker is and faces, its route, the
+    // rides about, or the canvas's size. Under the menu, which hides it, not at all.
+    let last = "";
     const draw = () => {
       const c = canvas.current;
       const me = minimapState();
-      if (!c || !me || document.hidden) return;
+      if (!c || !me || document.hidden || walkMenu.peek()) return;
+      const key = `${me.at[0].toFixed(1)},${me.at[1].toFixed(1)},${Math.round(me.heading)},${walkerTrailVersion()},${me.rides.map((r) => `${r.at[0].toFixed(0)}:${r.at[1].toFixed(0)}`).join(";")},${c.clientWidth}x${c.clientHeight},${layersNow() ? 1 : 0}`;
+      if (key === last) return;
+      last = key;
       const fit = fitCanvas(c);
       if (fit) drawWalkMap(fit.ctx, fit.w, fit.h, { centre: me.at, scale: MINI_SCALE });
     };

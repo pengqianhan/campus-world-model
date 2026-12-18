@@ -3676,8 +3676,11 @@ export class CampusScene {
    */
   setAerial(on: boolean): void {
     if (this.view === "map" || on === !!this.aerial) return;
-    this.camGlide = { pos: this.persp.position.clone(), quat: this.persp.quaternion.clone(), start: performance.now() };
+    // Asked for less motion, the view cuts there instead of gliding.
+    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.camGlide = still ? undefined : { pos: this.persp.position.clone(), quat: this.persp.quaternion.clone(), start: performance.now() };
     this.aerial = on ? { dx: 0, dy: 0, distance: AERIAL.distance } : undefined;
+    this.aerialAt.x = Number.NaN;
     // Seen from the walker's eyes its head is not drawn; from the air it is, and its ring.
     const fig = this.viewWalker && this.view === "eyes" ? this.walkers.figure(this.viewWalker) : undefined;
     fig?.setHeadVisible(on);
@@ -3724,6 +3727,9 @@ export class CampusScene {
     this.needsLabels = true;
   }
 
+  /** Where the bird's-eye camera last stood: it draws a frame only when that changes, or something else moves. */
+  private aerialAt = new Vector3(Number.NaN, 0, 0);
+
   /** The bird's-eye camera over a walker standing at `pose`. */
   private placeAerial(pose: { at: [number, number]; height: number }): void {
     const a = this.aerial!;
@@ -3734,10 +3740,14 @@ export class CampusScene {
     const ground = this.groundAt(x, y);
     this.persp.position.set(x, ground + Math.sin(up) * a.distance, -(y - reach));
     this.persp.lookAt(x, ground, -y);
+    let moved = this.persp.position.distanceToSquared(this.aerialAt) > 1e-6 || Number.isNaN(this.aerialAt.x);
     if (this.persp.fov !== FOLLOW_FOV) {
       this.persp.fov = FOLLOW_FOV;
       this.persp.updateProjectionMatrix();
+      moved = true;
     }
+    if (!moved) return;
+    this.aerialAt.copy(this.persp.position);
     this.needsRender = true;
     this.needsLabels = true;
   }
