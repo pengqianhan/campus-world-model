@@ -3106,3 +3106,84 @@
     margin-left: auto;
   }
 }
+
+/* ---- The cover over a Street Walk started from the map (WalkLoader.tsx) ---------------------------- */
+.walk-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 50% 120%, rgba(255, 180, 84, 0.16), transparent 60%),
+    radial-gradient(ellipse at 50% 40%, #142230, #0a1118 70%);
+  color: var(--soc-ink);
+  transition: opacity 320ms ease-out;
+}
+.walk-loader.is-fading {
+  opacity: 0;
+  pointer-events: none;
+}
+.walk-loader-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: min(360px, calc(100vw - 48px));
+  text-align: center;
+}
+.walk-loader-title {
+  font-size: clamp(30px, 6vw, 46px);
+  font-weight: 850;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fff4e2;
+  text-shadow: 0 0 22px rgba(255, 180, 84, 0.45);
+}
+.walk-loader-bar {
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.walk-loader-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #ffb454, #ffd08a);
+  box-shadow: 0 0 10px rgba(255, 180, 84, 0.6);
+  transition: width 500ms ease-out;
+}
+.walk-loader-step {
+  min-height: 1.4em;
+  font-size: 13px;
+  color: rgba(238, 243, 246, 0.72);
+}
+.walk-loader-skip {
+  padding: 6px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(238, 243, 246, 0.72);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.walk-loader-skip:hover {
+  border-color: rgba(255, 180, 84, 0.6);
+  color: var(--soc-ink);
+}
+.walk-loader-note {
+  font-size: 11px;
+  color: rgba(238, 243, 246, 0.45);
+}
+@media (prefers-reduced-motion: reduce) {
+  .walk-loader,
+  .walk-loader-bar span,
+  .walk-menu,
+  .campus-ride-keys {
+    transition: none;
+    animation: none;
+  }
+}

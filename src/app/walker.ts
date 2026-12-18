@@ -168,6 +168,19 @@ export function minimapState(): { at: Pt; heading: number; indoor: boolean; ride
   return { at: st.at, heading: st.heading, indoor: !!st.indoor, rides: scene!.walkers.parkedRides() };
 }
 
+/**
+ * How far a Street Walk just started is from looking as it should (WalkLoader.tsx): 0 no walker yet,
+ * 1 the walker placed and the view on its way, 2 the street look drawn, the buildings near it still being
+ * made, 3 nothing left loading or moving.
+ */
+export function walkViewStage(): 0 | 1 | 2 | 3 {
+  const s = scene;
+  if (!s || !s.walkers.has(MY_WALKER)) return 0;
+  if (!s.walkViewDrawn) return 1;
+  if (s.loading > 0 || s.preparing > 0) return 2;
+  return s.animating ? 2 : 3;
+}
+
 /** Sends the visitor's walker to a point on the ground, as a click on the ground does; far off, it offers to jump there. */
 export function goToPoint(at: Pt): void {
   const s = scene;

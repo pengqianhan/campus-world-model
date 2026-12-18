@@ -126,6 +126,10 @@ export class StreetLook {
   }
   /** Whether two frames have been drawn with the look in place since the walker view opened (loaded). */
   private drawn = false;
+  /** Whether a walker view is open and drawn with its look (loaded), as a flag the page can poll. */
+  get isDrawn(): boolean {
+    return this.on && this.drawn;
+  }
   /** The frames drawn with the look in place since the walker view opened, until it is drawn. */
   private looks = 0;
   private lookTimer?: ReturnType<typeof setTimeout>;

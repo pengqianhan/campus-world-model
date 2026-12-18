@@ -3610,6 +3610,14 @@ export class CampusScene {
       .map((o) => ({ kind: o.userData.kind as SpaceKind, colour: ((o as Mesh).material as MeshLambertMaterial).color.getHex() }));
   }
 
+  /**
+   * Whether a walker view is open and drawn as it will be: with its street look in place where the tier has
+   * one. For the cover over a starting Street Walk (WalkLoader.tsx).
+   */
+  get walkViewDrawn(): boolean {
+    return this.view !== "map" && (!this.street.active || this.street.isDrawn);
+  }
+
   /** True while a camera or focus animation is running. */
   get animating(): boolean {
     return this.tweens.length > 0;

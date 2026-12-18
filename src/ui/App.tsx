@@ -20,6 +20,7 @@ import { TopBar, WalkFab } from "./TopBar.tsx";
 import { WalkHint } from "./WalkHint.tsx";
 import { WalkerPanel } from "./WalkerPanel.tsx";
 import { WalkMenu } from "./WalkMenu.tsx";
+import { WalkLoader } from "./WalkLoader.tsx";
 import { hudHidden, startWalkerKeys, walkLoading, walkMenu, walkerMenuOpen, walkerOn, walkerView } from "../app/walker.ts";
 import { gameMenu, gameOn, gamePlaying, setMenu, togglePause } from "../app/gameState.ts";
 
@@ -133,6 +134,7 @@ export function App() {
       {panel.value === "time" && !gaming && <TimePanel />}
       <WalkerPanel />
       {!gaming && <WalkMenu />}
+      {!gaming && <WalkLoader />}
       {!gaming && <SocialSidebar />}
       {!gaming && <IdentityWizard />}
       {!gaming && <AgentConnectModal />}
