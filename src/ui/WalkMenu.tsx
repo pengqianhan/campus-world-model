@@ -13,6 +13,8 @@ import { KeyList } from "./WalkKeys.tsx";
 import { drawWalkMap, fitCanvas } from "./WalkMinimap.tsx";
 
 const TABS: readonly WalkMenuTab[] = ["map", "settings", "controls"];
+/** The key that shuts the menu, as a keyboard has it. */
+const ESC = "Esc";
 
 /** Moves to the next tab (1) or the one before (-1), round the end. */
 function stepTab(by: 1 | -1): void {
@@ -286,7 +288,7 @@ export function WalkMenu() {
           </button>
           <button type="button" id="walk-menu-resume" class="walk-menu-btn" onClick={() => (walkMenu.value = undefined)}>
             {t("walkHud.menu.resume")}
-            <kbd>Esc</kbd>
+            <kbd>{ESC}</kbd>
           </button>
         </div>
       </div>

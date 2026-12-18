@@ -108,7 +108,8 @@ export function drawWalkMap(ctx: CanvasRenderingContext2D, w: number, h: number,
   const py = (y: number) => h / 2 - (y - centre[1]) / scale;
   const halfW = (w / 2) * scale;
   const halfH = (h / 2) * scale;
-  const off = (s: Shape) => s.maxX < centre[0] - halfW || s.minX > centre[0] + halfW || s.maxY < centre[1] - halfH || s.minY > centre[1] + halfH;
+  const apart = (min: number, max: number, from: number, to: number) => from > max || min > to;
+  const off = (s: Shape) => apart(s.minX, s.maxX, centre[0] - halfW, centre[0] + halfW) || apart(s.minY, s.maxY, centre[1] - halfH, centre[1] + halfH);
   const trace = (s: Shape, close: boolean) => {
     for (let i = 0; i + 1 < s.pts.length; i += 2) {
       const x = px(s.pts[i]!);
