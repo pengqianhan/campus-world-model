@@ -41,10 +41,11 @@ describe("social places", () => {
   for (const id of SOCIAL_SCHOOLS) {
     describe(id, () => {
       const social = socialOf(id)!;
-      const campus = readJson<CampusData>(`public/data/${id}/campus.json`);
+      // Read in each test, so a school whose data is not built yet fails its own tests and no other school's.
+      const campus = () => readJson<CampusData>(`public/data/${id}/campus.json`);
 
       it("start a figure at a place of its own, on the campus its map opens on, beside its library where the source names one", () => {
-        const opens = campus.campuses.find((c) => c.id === social.campus);
+        const opens = campus().campuses.find((c) => c.id === social.campus);
         expect(opens?.onMap).toBe(true);
         const names = social.places.map((p) => p.name);
         expect(new Set(names).size).toBe(names.length);
@@ -63,11 +64,11 @@ describe("social places", () => {
       // The University of Auckland's places are kept as they were, most at a building's middle (src/schools/uoa/social.ts).
       it.skipIf(id === "uoa")("stand on open ground beside the element their name comes from", () => {
         const context = readJson<{ buildings: { p: number[] }[] }>(`public/data/${id}/context.json`);
-        const walls: Ring[] = [...campus.buildings.flatMap((b) => b.outline.map(tenths)), ...context.buildings.map((b) => tenths(b.p))];
+        const walls: Ring[] = [...campus().buildings.flatMap((b) => b.outline.map(tenths)), ...context.buildings.map((b) => tenths(b.p))];
         const raw = readJson<{ elements: { type: string; id: number; tags?: Record<string, string>; geometry?: { lat: number; lon: number }[]; members?: { role: string; geometry?: { lat: number; lon: number }[] }[] }[] }>(
           `data/raw/${descriptor(id).areas.central.osm}`,
         );
-        const project = makeProjector(campus.origin);
+        const project = makeProjector(campus().origin);
         for (const place of social.places) {
           for (const wall of walls) {
             expect(pointInRing(place.at, wall), `${place.name} inside a building`).toBe(false);
