@@ -2815,3 +2815,294 @@
   background: #ffb25a;
   transform: rotate(45deg);
 }
+
+/* ---- The Street Walk menu Esc opens (WalkMenu.tsx): a bar across the top, the tab's page under it ------ */
+.walk-menu {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: rgba(8, 14, 20, 0.62);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: var(--soc-ink);
+  animation: walk-menu-in 160ms ease-out;
+}
+@keyframes walk-menu-in {
+  from {
+    opacity: 0;
+  }
+}
+.walk-menu-bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 64px;
+  padding: 0 max(18px, env(safe-area-inset-right, 0px)) 0 max(18px, env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(10, 17, 24, 0.94);
+}
+.walk-menu-brand {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--soc-accent);
+  white-space: nowrap;
+}
+.walk-menu-tabs {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.walk-menu-tabs button {
+  position: relative;
+  padding: 10px 14px;
+  border: 0;
+  background: none;
+  color: rgba(238, 243, 246, 0.6);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.walk-menu-tabs button:hover {
+  color: var(--soc-ink);
+}
+.walk-menu-tabs button.is-on {
+  color: var(--soc-accent);
+}
+.walk-menu-tabs button.is-on::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 2px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--soc-accent);
+}
+.walk-menu kbd {
+  display: inline-block;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: rgba(255, 180, 84, 0.9);
+  color: #1a1206;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 22px;
+  text-align: center;
+}
+.walk-menu .walk-keys kbd {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--soc-ink);
+}
+.walk-menu .walk-keys li.is-air kbd {
+  background: rgba(255, 180, 84, 0.18);
+  color: var(--soc-accent);
+}
+.walk-menu-end {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.walk-menu-place {
+  max-width: 220px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 650;
+  color: rgba(238, 243, 246, 0.72);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.walk-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 180, 84, 0.6);
+  border-radius: 10px;
+  background: rgba(255, 180, 84, 0.16);
+  color: var(--soc-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.walk-menu-btn.is-ghost {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: transparent;
+}
+.walk-menu-btn:hover {
+  background: rgba(255, 180, 84, 0.28);
+}
+.walk-menu-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px max(18px, env(safe-area-inset-left, 0px)) max(20px, env(safe-area-inset-bottom, 0px));
+}
+.walk-menu-map {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.walk-menu-map canvas {
+  flex: 1;
+  min-height: 240px;
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  cursor: crosshair;
+  touch-action: none;
+}
+.walk-menu-map-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  font-size: 12px;
+  color: rgba(238, 243, 246, 0.75);
+}
+.walk-menu-map-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.walk-menu-map-key i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+}
+.walk-menu-map-key i.is-you {
+  background: #fff;
+  clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%);
+}
+.walk-menu-map-key i.is-route {
+  height: 3px;
+  border-radius: 2px;
+  background: #ffb454;
+}
+.walk-menu-map-key i.is-ride {
+  border: 2px solid #7fd6a4;
+  border-radius: 50%;
+  background: rgba(127, 214, 164, 0.3);
+}
+.walk-menu-small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--soc-ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.walk-menu-note {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(238, 243, 246, 0.62);
+}
+.walk-menu-settings,
+.walk-menu-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+.walk-menu-settings section,
+.walk-menu-controls section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  background: rgba(14, 22, 30, 0.86);
+}
+.walk-menu-controls .walk-menu-note {
+  grid-column: 1 / -1;
+}
+.walk-menu h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--soc-accent);
+}
+.walk-menu-controls .walk-keys {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.walk-menu-controls .walk-keys li {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  width: 100%;
+}
+.walk-menu-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.walk-menu-choice button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--soc-ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.walk-menu-choice button[aria-pressed="true"] {
+  border-color: rgba(255, 180, 84, 0.7);
+  background: rgba(255, 180, 84, 0.18);
+  color: var(--soc-accent);
+}
+@media (max-width: 720px) {
+  .walk-menu-bar {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .walk-menu-brand,
+  .walk-menu-qe,
+  .walk-menu-place {
+    display: none;
+  }
+  .walk-menu-tabs {
+    order: 2;
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
+  .walk-menu-tabs button {
+    font-size: 15px;
+    padding: 8px 6px;
+  }
+  .walk-menu-end {
+    margin-left: auto;
+  }
+}

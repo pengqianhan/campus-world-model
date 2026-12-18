@@ -109,8 +109,7 @@ export function drawWalkMap(ctx: CanvasRenderingContext2D, w: number, h: number,
   const halfW = (w / 2) * scale;
   const halfH = (h / 2) * scale;
   const off = (s: Shape) => s.maxX < centre[0] - halfW || s.minX > centre[0] + halfW || s.maxY < centre[1] - halfH || s.minY > centre[1] + halfH;
-  const path = (s: Shape, close: boolean) => {
-    ctx.beginPath();
+  const trace = (s: Shape, close: boolean) => {
     for (let i = 0; i + 1 < s.pts.length; i += 2) {
       const x = px(s.pts[i]!);
       const y = py(s.pts[i + 1]!);
@@ -119,6 +118,10 @@ export function drawWalkMap(ctx: CanvasRenderingContext2D, w: number, h: number,
     }
     if (close) ctx.closePath();
   };
+  const path = (s: Shape, close: boolean) => {
+    ctx.beginPath();
+    trace(s, close);
+  };
 
   ctx.fillStyle = INK.ground;
   ctx.fillRect(0, 0, w, h);
@@ -126,11 +129,15 @@ export function drawWalkMap(ctx: CanvasRenderingContext2D, w: number, h: number,
   if (l) {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    for (const r of l.roads) {
-      if (off(r.shape)) continue;
-      ctx.strokeStyle = r.major ? INK.major : INK.road;
-      ctx.lineWidth = Math.max(1.5, (r.major ? 12 : 7) / scale);
-      path(r.shape, false);
+    // Each kind of road as one path, so that where they meet they do not darken twice.
+    for (const major of [false, true]) {
+      ctx.beginPath();
+      for (const r of l.roads) {
+        if (r.major !== major || off(r.shape)) continue;
+        trace(r.shape, false);
+      }
+      ctx.strokeStyle = major ? INK.major : INK.road;
+      ctx.lineWidth = Math.max(1.5, (major ? 12 : 7) / scale);
       ctx.stroke();
     }
     ctx.fillStyle = INK.other;

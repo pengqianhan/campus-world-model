@@ -19,7 +19,8 @@ import { TimePanel } from "./TimePanel.tsx";
 import { TopBar, WalkFab } from "./TopBar.tsx";
 import { WalkHint } from "./WalkHint.tsx";
 import { WalkerPanel } from "./WalkerPanel.tsx";
-import { hudHidden, startWalkerKeys, stopWalking, walkerMenuOpen, walkerOn, walkerView } from "../app/walker.ts";
+import { WalkMenu } from "./WalkMenu.tsx";
+import { hudHidden, startWalkerKeys, walkLoading, walkMenu, walkerMenuOpen, walkerOn, walkerView } from "../app/walker.ts";
 import { gameMenu, gameOn, gamePlaying, setMenu, togglePause } from "../app/gameState.ts";
 
 /** Bottom left: the visitor's own capsule (the campus moved up beside the site name). */
@@ -57,6 +58,15 @@ export function App() {
             }
             return;
           }
+          // Esc opens the Street Walk menu and shuts it again (WalkMenu.tsx); the way back to the map is on it.
+          if (walkMenu.value) {
+            walkMenu.value = undefined;
+            return;
+          }
+          if (walkLoading.value) {
+            walkLoading.value = false;
+            return;
+          }
           if (walkerMenuOpen.value) {
             walkerMenuOpen.value = false;
             return;
@@ -65,7 +75,11 @@ export function App() {
             stripOpen.value = false;
             return;
           }
-          stopWalking();
+          if (panel.value !== "none") {
+            panel.value = "none";
+            return;
+          }
+          walkMenu.value = "map";
         } else if (panel.value !== "none") panel.value = "none";
         else if (stripOpen.value) stripOpen.value = false;
         else if (selRoom.value) {
@@ -118,6 +132,7 @@ export function App() {
       {panel.value === "search" && !gaming && <SearchPanel />}
       {panel.value === "time" && !gaming && <TimePanel />}
       <WalkerPanel />
+      {!gaming && <WalkMenu />}
       {!gaming && <SocialSidebar />}
       {!gaming && <IdentityWizard />}
       {!gaming && <AgentConnectModal />}
