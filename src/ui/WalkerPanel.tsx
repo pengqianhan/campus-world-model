@@ -35,6 +35,7 @@ import {
   wanderingNow,
 } from "../app/walker.ts";
 import type { Ride, SocialCarKind } from "../scene/rides.ts";
+import { stripOpen } from "./CampusStatus.tsx";
 import { Icon } from "./common.tsx";
 import { KeyList } from "./WalkKeys.tsx";
 import { WalkMinimap } from "./WalkMinimap.tsx";
@@ -607,7 +608,8 @@ export function WalkerPanel() {
           </p>
         )}
         {touch && playing && !gameMenuUp && <Stick onSteer={() => setMessage(undefined)} />}
-        {!playing && !hidden && !indoor && <WalkMinimap />}
+        {/* The campus panel, opened over the walk, has the top left on a phone: the minimap gives way. */}
+        {!playing && !hidden && !indoor && !stripOpen.value && <WalkMinimap />}
       </div>
 
       {!playing && !hidden && !indoor && ride === "walk" && nearbyCampusRide.value &&

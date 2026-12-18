@@ -62,13 +62,12 @@ test("beside the drone its keys show, with ascend and descend, and aboard all of
   // F is on the pill beside the card, not twice.
   await expect(aboard.locator('[data-does="land"]')).toHaveCount(0);
 
-  // Space climbs.
-  const before = ((await walker(page, "list")) as { walkers: { altitude?: number }[] }).walkers[0]!.altitude ?? 0;
+  // Space climbs: held until the drone is higher, however long a frame takes (software rendering on CI).
+  const altitude = async () => ((await walker(page, "list")) as { walkers: { altitude?: number }[] }).walkers[0]!.altitude ?? 0;
+  const before = await altitude();
   await page.keyboard.down(" ");
-  await page.waitForTimeout(800);
+  await expect.poll(altitude, { timeout: 30_000 }).toBeGreaterThan(before + 0.5);
   await page.keyboard.up(" ");
-  const after = ((await walker(page, "list")) as { walkers: { altitude?: number }[] }).walkers[0]!.altitude ?? 0;
-  expect(after).toBeGreaterThan(before);
 
   await page.keyboard.press("f");
   await expect(aboard).toHaveCount(0);
