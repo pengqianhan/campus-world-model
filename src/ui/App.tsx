@@ -5,7 +5,7 @@ import { useEffect } from "preact/hooks";
 import { t } from "../app/i18n.ts";
 import { ABOUT_HREF } from "./common.tsx";
 import { data, goHome, loadError, marker, night, panel, selBuilding, selRoom, webglFailed } from "../app/state.ts";
-import { sidebarOpen } from "../app/social.ts";
+import { cancelPlacement, connectModalOpen, placementMode, sidebarOpen, studioOpen } from "../app/social.ts";
 import { AgentConnectModal } from "./AgentConnectModal.tsx";
 import { StatusPanel, stripOpen } from "./CampusStatus.tsx";
 import { BuildingView } from "./BuildingView.tsx";
@@ -19,7 +19,9 @@ import { TimePanel } from "./TimePanel.tsx";
 import { TopBar, WalkFab } from "./TopBar.tsx";
 import { WalkHint } from "./WalkHint.tsx";
 import { WalkerPanel } from "./WalkerPanel.tsx";
-import { hudHidden, startWalkerKeys, stopWalking, walkerMenuOpen, walkerOn, walkerView } from "../app/walker.ts";
+import { WalkMenu } from "./WalkMenu.tsx";
+import { WalkLoader } from "./WalkLoader.tsx";
+import { hudHidden, startWalkerKeys, walkLoading, walkMenu, walkerMenuOpen, walkerOn, walkerView } from "../app/walker.ts";
 import { gameMenu, gameOn, gamePlaying, setMenu, togglePause } from "../app/gameState.ts";
 
 /** Bottom left: the visitor's own capsule (the campus moved up beside the site name). */
@@ -57,6 +59,28 @@ export function App() {
             }
             return;
           }
+          // Esc shuts what is open over the walk first: a dialog, the cover, a menu, a panel.
+          if (connectModalOpen.value) {
+            connectModalOpen.value = false;
+            return;
+          }
+          if (studioOpen.value) {
+            studioOpen.value = false;
+            return;
+          }
+          if (placementMode.value.active) {
+            cancelPlacement();
+            return;
+          }
+          // Then it opens the Street Walk menu and shuts it again (WalkMenu.tsx); the way back to the map is on it.
+          if (walkMenu.value) {
+            walkMenu.value = undefined;
+            return;
+          }
+          if (walkLoading.value) {
+            walkLoading.value = false;
+            return;
+          }
           if (walkerMenuOpen.value) {
             walkerMenuOpen.value = false;
             return;
@@ -65,7 +89,11 @@ export function App() {
             stripOpen.value = false;
             return;
           }
-          stopWalking();
+          if (panel.value !== "none") {
+            panel.value = "none";
+            return;
+          }
+          walkMenu.value = "map";
         } else if (panel.value !== "none") panel.value = "none";
         else if (stripOpen.value) stripOpen.value = false;
         else if (selRoom.value) {
@@ -95,7 +123,7 @@ export function App() {
   const gaming = gameOn.value;
   return (
     <div
-      class={`app ${selBuilding.value ? "in-building" : "in-campus"} ${dark ? "is-night" : "is-day"} panel-${panel.value} ${walkerOn.value ? `walking walker-${walkerView.value}` : ""} ${gaming ? "gaming" : ""} ${sidebarOpen.value && !gaming ? "has-social-sidebar" : ""} ${stripOpen.value ? "has-status-open" : ""} ${walkerOn.value && hudHidden.value ? "hud-is-hidden" : ""}`}
+      class={`app ${selBuilding.value ? "in-building" : "in-campus"} ${dark ? "is-night" : "is-day"} panel-${panel.value} ${walkerOn.value ? `walking walker-${walkerView.value}` : ""} ${gaming ? "gaming" : ""} ${sidebarOpen.value && !gaming ? "has-social-sidebar" : ""} ${stripOpen.value ? "has-status-open" : ""} ${walkerOn.value && hudHidden.value ? "hud-is-hidden" : ""} ${walkerOn.value && walkMenu.value && !gaming ? `walk-menu-on-${walkMenu.value}` : ""}`}
       data-social-theme={dark ? "dark" : "light"}
     >
       <SceneHost />
@@ -118,6 +146,8 @@ export function App() {
       {panel.value === "search" && !gaming && <SearchPanel />}
       {panel.value === "time" && !gaming && <TimePanel />}
       <WalkerPanel />
+      {!gaming && <WalkMenu />}
+      {!gaming && <WalkLoader />}
       {!gaming && <SocialSidebar />}
       {!gaming && <IdentityWizard />}
       {!gaming && <AgentConnectModal />}

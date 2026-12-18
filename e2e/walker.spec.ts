@@ -125,17 +125,21 @@ test("walkers meet and hear each other; the keyboard walks the visitor's walker"
   const to = ((await walker(page, "list")) as { walkers: { name: string; at: [number, number] }[] }).walkers.find((w) => w.name === "Walker")!.at;
   expect(Math.hypot(to[0] - from[0], to[1] - from[1])).toBeGreaterThan(0.3);
 
-  // The time, Hide HUD, and GitHub link live inside Settings (#settings-menu); there is no #topbar-more, #walker-more, or #walker-wander button.
+  // In Street Walk the time, the panels switch and the GitHub link live on the Esc menu's Settings page; the
+  // top bar has no gear, and there is no #topbar-more, #walker-more, or #walker-wander button.
   await expect(page.locator(".topbar .chip")).toHaveCount(0);
   await expect(page.locator("#topbar-more")).toHaveCount(0);
   await expect(page.locator("#walker-more")).toHaveCount(0);
   await expect(page.locator("#walker-wander")).toHaveCount(0);
-  await page.locator("#settings-button").click();
-  await expect(page.locator("#settings-menu .chip")).toContainText("15:00");
-  await expect(page.locator("#settings-menu .chip")).toHaveClass(/preview/);
-  await expect(page.locator("#settings-menu #settings-hud-btn")).toBeVisible();
-  await expect(page.locator("#settings-menu #repo-link")).toBeVisible();
-  await page.locator("#settings-close").click();
+  await expect(page.locator("#settings-button")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.locator("#walk-menu-tab-settings").click();
+  await expect(page.locator("#walk-menu-time")).toContainText("15:00");
+  await expect(page.locator("#walk-menu-time")).toContainText("Preview");
+  await expect(page.locator("#walk-menu-hud")).toBeVisible();
+  await expect(page.locator("#walk-menu-repo")).toBeVisible();
+  await page.locator("#walk-menu-resume").click();
+  await expect(page.locator("#walk-menu")).toHaveCount(0);
 
   await expect(page.locator("#walker-panel button[data-view]")).toHaveCount(0);
   await expect(page.locator("#walker-panel button[data-ride]")).toHaveCount(0);
