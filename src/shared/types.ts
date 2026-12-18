@@ -398,7 +398,7 @@ export interface TermDates {
   code: string;
   kind: "summer" | "semester" | "quarter" | "lateYear";
   name: LocalizedText;
-  /** Inclusive ISO dates, Pacific/Auckland. */
+  /** Inclusive ISO dates, on the school's clocks (Pacific/Auckland in New Zealand). */
   start: string;
   lecturesEnd: string;
   end: string;
@@ -413,8 +413,13 @@ export interface AcademicCalendar {
    * `holidays: []` and `terms: []`, because src/shared/calendar.ts reads both.
    */
   available?: false;
-  timezone: "Pacific/Auckland";
-  source: { name: string; url: string; checked: string };
+  /** The school's time zone (schoolZone in src/shared/time.ts). */
+  timezone: string;
+  /**
+   * Where the dates come from. A school in the Buildings form whose dates are usable gives the
+   * source's notice too (`licence`), for its line in About.
+   */
+  source: { name: string; url: string; checked: string; licence?: string };
   notes: string[];
   holidays: { date: string; name: LocalizedText }[];
   terms: TermDates[];

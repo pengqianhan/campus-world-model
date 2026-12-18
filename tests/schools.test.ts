@@ -70,6 +70,13 @@ describe("the schools", () => {
     }
   });
 
+  it("give their calendar's dates on their own clocks", () => {
+    for (const { school } of schools) {
+      const calendar = JSON.parse(fs.readFileSync(path.join("data", school.id, "academic-calendar.json"), "utf8")) as { timezone: string };
+      expect(calendar.timezone, school.id).toBe(schoolZone(school));
+    }
+  });
+
   it("keep the University of Auckland's origin, the one its published data is drawn in", () => {
     const uoa = descriptors["../src/schools/uoa/school.ts"]!;
     const campus = JSON.parse(fs.readFileSync("public/data/uoa/campus.json", "utf8")) as CampusData & { origin: unknown };

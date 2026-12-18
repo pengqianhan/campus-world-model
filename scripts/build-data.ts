@@ -71,7 +71,8 @@ const terrains = frame.boxes.map((box) => ({ area: box.area, ...buildTerrain(box
 Object.assign(contextStats, ...terrains.map((t) => t.stats));
 // 4. Subjects, the calendar and the timetable. A school in the Buildings form has none of its own
 // yet: its subjects and timetable are written empty, and its hand-made calendar file says
-// `available: false` with no dates.
+// `available: false` with no dates, unless it holds dates transcribed by hand from a snapshot of
+// the school's own calendar (Nanjing University's).
 const subjects = osmForm ? [] : buildSubjects();
 const calendar = JSON.parse(fs.readFileSync(path.join(ROOT, "data", SCHOOL, "academic-calendar.json"), "utf8")) as AcademicCalendar;
 
@@ -154,6 +155,19 @@ if (terrains.some((t) => t.data)) {
       "New Zealand terrain data © Land Information New Zealand and the New Zealand Government, CC BY 3.0 NZ; tiles by Mapzen/Tilezen, with SRTM, GMTED2010 (U.S. Geological Survey) and ETOPO1 (U.S. NOAA) data at the coast.",
     snapshotDate: snapshotDate("terrain"),
     provides: "The height of the ground under the map",
+  });
+}
+// A school in the Buildings form whose calendar file holds its dates: the file's source, transcribed
+// by hand from the snapshot `<school>-calendar` (data/sources.json), as About's line for it.
+if (osmForm && calendar.available !== false) {
+  if (!calendar.source.licence) throw new Error(`data/${SCHOOL}/academic-calendar.json gives its dates but not its source's notice (source.licence)`);
+  sources.push({
+    id: `${SCHOOL}-calendar`,
+    name: calendar.source.name,
+    url: calendar.source.url,
+    licence: calendar.source.licence,
+    snapshotDate: snapshotDate(`${SCHOOL}-calendar`) || calendar.source.checked,
+    provides: "Semester dates and examination periods, transcribed by hand",
   });
 }
 if (schedule.available) {
