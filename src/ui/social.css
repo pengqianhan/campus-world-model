@@ -3004,35 +3004,41 @@
   color: var(--soc-muted);
 }
 
-/* The map: edge to edge, its key and the way back to the walker on glass over it. */
+/* The Map tab: the live 3D map shows through (walker.ts, openMenuMap). The menu lets the scene have the
+   pointer, except on its bar and its glass; the walk's own panels and the top bar step aside. */
+.walk-menu.is-map {
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  pointer-events: none;
+}
+.walk-menu.is-map .walk-menu-bar,
+.walk-menu.is-map .walk-menu-map-key,
+.walk-menu.is-map .walk-menu-recentre {
+  pointer-events: auto;
+}
+.walk-menu.is-map .walk-menu-body {
+  overflow: visible;
+}
+.app.walk-menu-on-map > :not(.scene):not(.walk-menu):not(.walk-loader):not(.attribution) {
+  visibility: hidden;
+}
 .walk-menu-map {
   position: relative;
   height: 100%;
-  min-height: 260px;
-  overflow: hidden;
-  border: 1px solid var(--glass-line);
-  border-radius: 20px;
-  box-shadow: var(--glass-shadow);
-}
-.walk-menu-map canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  cursor: crosshair;
-  touch-action: none;
 }
 .walk-menu-map-key,
 .walk-menu-map-note {
   position: absolute;
-  left: 12px;
+  left: 0;
   border: 1px solid var(--glass-line);
   background: var(--glass-bg);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
-  pointer-events: none;
+  box-shadow: var(--glass-shadow);
 }
 .walk-menu-map-key {
-  bottom: 12px;
+  bottom: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -3053,22 +3059,18 @@
   height: 10px;
 }
 .walk-menu-map-key i.is-you {
-  background: #fff;
-  clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%);
+  border: 2px solid var(--accent);
+  border-radius: 50%;
 }
 .walk-menu-map-key i.is-route {
   width: 14px;
-  height: 3px;
+  height: 4px;
   border-radius: 2px;
   background: var(--accent);
 }
-.walk-menu-map-key i.is-ride {
-  border: 2px solid var(--teal);
-  border-radius: 50%;
-}
 .walk-menu-map-note {
-  top: 12px;
-  max-width: min(460px, calc(100% - 24px));
+  top: 0;
+  max-width: min(420px, 100%);
   margin: 0;
   padding: 8px 14px;
   border-radius: 14px;
@@ -3077,8 +3079,8 @@
 }
 .walk-menu-recentre {
   position: absolute;
-  right: 12px;
-  bottom: 12px;
+  right: 0;
+  bottom: 0;
   display: grid;
   place-items: center;
   width: 40px;

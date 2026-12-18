@@ -25,7 +25,9 @@ or E and come down with Q or C, and on a touch screen with held ▲ ▼ buttons.
 bottom-left corner shows the buildings round the walker, north up, the rides parked about and the way
 it has come, which stays in the browser tab and is dropped when the walk ends. Esc opens the Street
 Walk menu across the top: Map, Settings and Controls, Q and E between them; Esc again resumes, and Back
-to 3D Map ends the walk. Its Settings page (view, panels, language, time, the source on GitHub) is the
+to 3D Map ends the walk. Its Map tab turns the scene to the 3D map, with the walker on it and its
+route as a ribbon on the ground (`openMenuMap` in `src/app/walker.ts`); a click there sends the walker
+as a click in the walk does, and leaving the tab goes back to the walker's view. Its Settings page (view, panels, language, time, the source on GitHub) is the
 only one in Street Walk: the top bar's gear is gone there, and on a phone, which has no Esc, the gear
 opens that page instead.
 

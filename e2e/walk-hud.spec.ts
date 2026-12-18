@@ -81,9 +81,12 @@ test("Esc opens the Street Walk menu: Map, Settings and Controls, Q and E betwee
   await expect(menu).toBeVisible();
   await expect(page.locator("#walk-menu-tab-map")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("#walk-menu-map")).toBeVisible();
+  // The Map tab is the live 3D map: the scene turns to it, and back to the walker's view on another tab.
+  await expect(page.locator(".app")).toHaveClass(/\bwalker-map\b/);
 
   await page.keyboard.press("e");
   await expect(page.locator("#walk-menu-tab-settings")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".app")).toHaveClass(/\bwalker-follow\b/);
   // Settings are here and only here in Street Walk: no gear in the top bar, and the source link is on this page.
   await expect(page.locator("#settings-button")).toHaveCount(0);
   await expect(page.locator("#walk-menu-repo")).toHaveAttribute("href", "https://github.com/pengqianhan/campus-world-model");
@@ -102,14 +105,18 @@ test("Esc opens the Street Walk menu: Map, Settings and Controls, Q and E betwee
   await expect(menu).toHaveCount(0);
   await expect(page.locator("#walker-panel")).toBeVisible();
 
-  // A click on the menu's map sends the walker there.
+  // A click on the menu's 3D map sends the walker there, and the walk goes on from the walker's view.
+  await expect(page.locator("#walk-loader")).toHaveCount(0, { timeout: 45_000 });
   await page.keyboard.press("Escape");
+  await expect(page.locator(".app")).toHaveClass(/\bwalker-map\b/);
   const box = (await page.locator("#walk-menu-map").boundingBox())!;
   await page.mouse.click(box.x + box.width / 2 + 60, box.y + box.height / 2);
   await expect(menu).toHaveCount(0);
   await expect.poll(async () => ((await walker(page, "list")) as { walkers: { walking?: boolean }[] }).walkers[0]!.walking).toBe(true);
+  await expect(page.locator(".app")).toHaveClass(/\bwalker-eyes\b/);
 
   // Back to 3D Map ends the walk.
+  await expect(page.locator("#walk-loader")).toHaveCount(0, { timeout: 45_000 });
   await page.keyboard.press("Escape");
   await page.locator("#walk-menu-exit").click();
   await expect(page.locator("#walker-panel")).toHaveCount(0);

@@ -123,7 +123,7 @@ export function App() {
   const gaming = gameOn.value;
   return (
     <div
-      class={`app ${selBuilding.value ? "in-building" : "in-campus"} ${dark ? "is-night" : "is-day"} panel-${panel.value} ${walkerOn.value ? `walking walker-${walkerView.value}` : ""} ${gaming ? "gaming" : ""} ${sidebarOpen.value && !gaming ? "has-social-sidebar" : ""} ${stripOpen.value ? "has-status-open" : ""} ${walkerOn.value && hudHidden.value ? "hud-is-hidden" : ""}`}
+      class={`app ${selBuilding.value ? "in-building" : "in-campus"} ${dark ? "is-night" : "is-day"} panel-${panel.value} ${walkerOn.value ? `walking walker-${walkerView.value}` : ""} ${gaming ? "gaming" : ""} ${sidebarOpen.value && !gaming ? "has-social-sidebar" : ""} ${stripOpen.value ? "has-status-open" : ""} ${walkerOn.value && hudHidden.value ? "hud-is-hidden" : ""} ${walkerOn.value && walkMenu.value && !gaming ? `walk-menu-on-${walkMenu.value}` : ""}`}
       data-social-theme={dark ? "dark" : "light"}
     >
       <SceneHost />

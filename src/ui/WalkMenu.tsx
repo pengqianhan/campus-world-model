@@ -5,13 +5,11 @@ import { useEffect, useRef } from "preact/hooks";
 import { chooseLang, formatDate, lang, languages, t } from "../app/i18n.ts";
 import { REPO } from "../app/links.ts";
 import { panel, shown, timeMode } from "../app/state.ts";
-import { MY_WALKER, goToPoint, hudHidden, minimapState, setView, stopWalking, walkMenu, walkerOn, walkerStatus, walkerView, type WalkMenuTab } from "../app/walker.ts";
+import { MY_WALKER, centreMenuMap, closeMenuMap, hudHidden, minimapState, openMenuMap, refreshMenuMap, setView, stopWalking, walkMenu, walkerOn, walkerStatus, walkerView, type WalkMenuTab } from "../app/walker.ts";
 import { formatMinutes } from "../shared/time.ts";
-import type { Pt } from "../shared/geo.ts";
 import { Icon } from "./common.tsx";
 import { isLite } from "./SceneHost.tsx";
 import { KeyList } from "./WalkKeys.tsx";
-import { drawWalkMap, fitCanvas } from "./WalkMinimap.tsx";
 
 const TABS: readonly WalkMenuTab[] = ["map", "settings", "controls"];
 /** The key that shuts the menu, as a keyboard has it. */
@@ -24,88 +22,24 @@ function stepTab(by: 1 | -1): void {
   walkMenu.value = TABS[(TABS.indexOf(now) + by + TABS.length) % TABS.length];
 }
 
-/** Metres a pixel the menu's map opens at, and its nearest and furthest. */
-const MAP_SCALE = { start: 0.7, min: 0.25, max: 4 };
-
-/** The big map: the walker in the middle at first; the wheel zooms, a drag moves it, and a click sends the walker there. */
+/**
+ * The Map tab: the live 3D map itself, under the menu bar, with the walker on it and its route on the
+ * ground (walker.ts, openMenuMap). Drag and the wheel move it as on the 3D map; a click sends the walker
+ * there and shuts the menu. Leaving the tab goes back to the walker's view.
+ */
 function MenuMap() {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const view = useRef<{ centre: Pt | undefined; scale: number }>({ centre: undefined, scale: MAP_SCALE.start });
-  const drag = useRef<{ x: number; y: number; moved: boolean } | undefined>(undefined);
-  const redrawSoon = useRef<() => void>(() => undefined);
   useEffect(() => {
-    let frame = 0;
-    const draw = () => {
-      frame = 0;
-      const c = canvas.current;
-      const me = minimapState();
-      if (!c || !me) return;
-      const fit = fitCanvas(c);
-      view.current.centre ??= [me.at[0], me.at[1]];
-      if (fit) drawWalkMap(fit.ctx, fit.w, fit.h, { centre: view.current.centre, scale: view.current.scale });
-    };
-    const again = () => {
-      frame ||= requestAnimationFrame(draw);
-    };
-    draw();
-    const timer = window.setInterval(again, 250);
-    window.addEventListener("resize", again);
-    redrawSoon.current = again;
+    openMenuMap();
+    const timer = window.setInterval(refreshMenuMap, 500);
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener("resize", again);
-      cancelAnimationFrame(frame);
+      // Shut with the menu: the cover stays up while the street look is drawn again.
+      closeMenuMap(!walkMenu.peek());
     };
   }, []);
-  const redraw = () => redrawSoon.current();
-  /** The point on the ground under a place on the canvas. */
-  const groundAt = (e: { clientX: number; clientY: number }): Pt | undefined => {
-    const c = canvas.current;
-    const v = view.current;
-    if (!c || !v.centre) return undefined;
-    const r = c.getBoundingClientRect();
-    return [v.centre[0] + (e.clientX - r.left - r.width / 2) * v.scale, v.centre[1] - (e.clientY - r.top - r.height / 2) * v.scale];
-  };
   return (
-    <div class="walk-menu-map">
-      <canvas
-        ref={canvas}
-        id="walk-menu-map"
-        aria-label={t("walkHud.menu.mapNote")}
-        onWheel={(e) => {
-          e.preventDefault();
-          const v = view.current;
-          v.scale = Math.min(MAP_SCALE.max, Math.max(MAP_SCALE.min, v.scale * Math.exp(e.deltaY * 0.0015)));
-          redraw();
-        }}
-        onPointerDown={(e) => {
-          drag.current = { x: e.clientX, y: e.clientY, moved: false };
-          (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-        }}
-        onPointerMove={(e) => {
-          const d = drag.current;
-          const v = view.current;
-          if (!d || !v.centre) return;
-          const dx = e.clientX - d.x;
-          const dy = e.clientY - d.y;
-          if (!d.moved && Math.hypot(dx, dy) < 5) return;
-          d.moved = true;
-          v.centre = [v.centre[0] - dx * v.scale, v.centre[1] + dy * v.scale];
-          d.x = e.clientX;
-          d.y = e.clientY;
-          redraw();
-        }}
-        onPointerUp={(e) => {
-          const d = drag.current;
-          drag.current = undefined;
-          if (!d || d.moved) return;
-          const at = groundAt(e);
-          if (!at) return;
-          walkMenu.value = undefined;
-          goToPoint(at);
-        }}
-        onPointerCancel={() => (drag.current = undefined)}
-      />
+    <div class="walk-menu-map" id="walk-menu-map">
+      <p class="walk-menu-map-note">{t("walkHud.menu.mapNote")}</p>
       <div class="walk-menu-map-key">
         <span>
           <i class="is-you" />
@@ -115,25 +49,10 @@ function MenuMap() {
           <i class="is-route" />
           {t("walkHud.menu.route")}
         </span>
-        <span>
-          <i class="is-ride" />
-          {t("walkHud.menu.rides")}
-        </span>
       </div>
-      <button
-        type="button"
-        class="walk-menu-recentre"
-        aria-label={t("walkHud.menu.recentre")}
-        title={t("walkHud.menu.recentre")}
-        onClick={() => {
-          view.current.centre = undefined;
-          view.current.scale = MAP_SCALE.start;
-          redraw();
-        }}
-      >
+      <button type="button" class="walk-menu-recentre" aria-label={t("walkHud.menu.recentre")} title={t("walkHud.menu.recentre")} onClick={() => centreMenuMap()}>
         <Icon name="pin" size={16} />
       </button>
-      <p class="walk-menu-map-note">{t("walkHud.menu.mapNote")}</p>
     </div>
   );
 }
@@ -293,7 +212,7 @@ export function WalkMenu() {
   if (!tab || !walkerOn.value) return null;
   const place = minimapState()?.indoor ? walkerStatus.value?.indoor : walkerStatus.value?.near;
   return (
-    <div class="walk-menu" id="walk-menu" role="dialog" aria-modal="true" aria-label={t("walkHud.menu.title")}>
+    <div class={`walk-menu is-${tab}`} id="walk-menu" role="dialog" aria-modal="true" aria-label={t("walkHud.menu.title")}>
       <div class="walk-menu-bar" ref={bar}>
         <div class="walk-menu-where">
           <Icon name="walkLine" size={16} />

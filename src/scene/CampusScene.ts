@@ -3,6 +3,7 @@
 import {
   AmbientLight,
   BufferGeometry,
+  DoubleSide,
   CanvasTexture,
   Color,
   DirectionalLight,
@@ -119,6 +120,9 @@ export interface SceneWeather {
   fog: number;
 }
 
+/** The route ribbon on the Street Walk menu's 3D map: metres across, and metres over the ground. */
+const ROUTE_WIDTH = 2.2;
+const ROUTE_LIFT = 0.45;
 /** The middle of the shadow map over the three central campuses, in scene coordinates. */
 const CENTRAL_SHADOW = new Vector3(130, 0, 500);
 /** A camera move longer than this, in metres, goes to another area of the map and jumps. */
@@ -553,6 +557,11 @@ export class CampusScene {
   private venueLabelsVersion = 0;
   /** A click in a walker view: on a University building, or on the ground at a point. */
   onWalkPick?: (pick: { building?: string; at?: [number, number] }) => void;
+  /**
+   * While the Street Walk menu shows the 3D map (WalkMenu.tsx), a click on the map sends the walker,
+   * as a click in a walker view does, instead of selecting what it lands on.
+   */
+  mapWalkClicks = false;
   /** A click on a remote/demo social avatar or stationary organization booth. */
   onSocialPick?: (entityId: string) => void;
   /** Pointer hover over ground during interactive map placement. */
@@ -2916,7 +2925,8 @@ export class CampusScene {
     this.setRayFromClient(clientX, clientY);
     const hits = this.raycaster.intersectObjects([...this.terrainMeshes, this.ground], false);
     const hit = hits[0];
-    if (!hit || hit.distance > 2500) return undefined;
+    // Past 2.5 km a walker view is looking at the horizon; the map's camera stands further off than that.
+    if (!hit || (this.view !== "map" && hit.distance > 2500)) return undefined;
     return [hit.point.x, -hit.point.z];
   }
 
@@ -3013,6 +3023,11 @@ export class CampusScene {
     this.pointerDown = undefined;
     if (!d || e.button !== 0) return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6 || performance.now() - d.t > 600) return;
+    if (this.mapWalkClicks) {
+      const pick = this.walkPickAt(e.clientX, e.clientY);
+      if (pick && (pick.building || pick.at)) this.onWalkPick?.(pick);
+      return;
+    }
     if (this.clickTaken(e)) return;
     const { pick, space } = this.probeAt(e.clientX, e.clientY);
     // A tapped space says what it is; it is not selected.
@@ -3616,6 +3631,59 @@ export class CampusScene {
    */
   get walkViewDrawn(): boolean {
     return this.view !== "map" && (!this.street.active || this.street.isDrawn);
+  }
+
+  private route?: Mesh;
+
+  /** Puts a walker in the middle of the 3D map, close enough to see where it stands. */
+  centreOnWalker(name: string): void {
+    const pose = this.walkers.pose(name);
+    if (pose) this.flyTo(new Vector3(pose.at[0], pose.height, -pose.at[1]), Math.max(this.camera.zoom, 4));
+  }
+
+  /**
+   * The way a walker has come, as a ribbon in the accent lying on the ground, for the Street Walk
+   * menu's 3D map; `undefined` takes it away. Each run is a list of points in metres, east and north.
+   */
+  setRoute(runs: readonly (readonly [number, number])[][] | undefined): void {
+    if (this.route) {
+      this.scene.remove(this.route);
+      this.route.geometry.dispose();
+      (this.route.material as MeshBasicMaterial).dispose();
+      this.route = undefined;
+    }
+    this.needsRender = true;
+    if (!runs?.some((r) => r.length > 1)) return;
+    const half = ROUTE_WIDTH / 2;
+    const pos: number[] = [];
+    const index: number[] = [];
+    for (const run of runs) {
+      if (run.length < 2) continue;
+      const first = pos.length / 3;
+      run.forEach((p, i) => {
+        // Across the way at this point: square to the line through its neighbours.
+        const a = run[Math.max(0, i - 1)]!;
+        const b = run[Math.min(run.length - 1, i + 1)]!;
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const nx = (-(b[1] - a[1]) / len) * half;
+        const ny = ((b[0] - a[0]) / len) * half;
+        const y = this.groundAt(p[0], p[1]) + ROUTE_LIFT;
+        pos.push(p[0] + nx, y, -(p[1] + ny), p[0] - nx, y, -(p[1] - ny));
+        if (i) {
+          const k = first + (i - 1) * 2;
+          index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+        }
+      });
+    }
+    const g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+    g.setIndex(index);
+    const mat = new MeshBasicMaterial({ color: this.palette.accent, side: DoubleSide, transparent: true, opacity: 0.95, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+    const mesh = new Mesh(g, mat);
+    mesh.renderOrder = 5;
+    mesh.userData.noPick = true;
+    this.route = mesh;
+    this.scene.add(mesh);
   }
 
   /** True while a camera or focus animation is running. */
