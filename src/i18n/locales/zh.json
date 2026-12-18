@@ -1187,7 +1187,6 @@
     "dronePad": "无人机起降台",
     "boardPrompt": "按 F 乘坐 · {vehicle}",
     "exitPrompt": "下来 / 停靠{vehicle}",
-    "flyControlsHint": "按住 Space / E 升空 · Q / C 下降",
     "car_sports": "轿跑",
     "car_sedan": "轿车",
     "car_suv": "越野 SUV",

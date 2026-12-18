@@ -1223,7 +1223,6 @@
     "dronePad": "Drone Pad",
     "boardPrompt": "Press F · {vehicle}",
     "exitPrompt": "Exit {vehicle}",
-    "flyControlsHint": "Hold Space / E ascend · Q / C descend",
     "car_sports": "GT Coupe",
     "car_sedan": "Sedan",
     "car_suv": "SUV",
