@@ -47,9 +47,13 @@ export interface OsmBuildingRule {
   /**
    * The school's campuses, one for each area of its map that holds one (`area`, an id in its
    * `areas`), with the name the school's own page gives it. A building belongs to the campus of
-   * the area it stands in.
+   * the area it stands in. `grounds` is the element OpenStreetMap maps as the campus's grounds
+   * (amenity=university), as `${type}/${id}`, for a school whose buildings carry no tag that says
+   * whose they are (Nanjing University's). Where every campus gives its grounds, an element is
+   * considered only when the middle of its outline lies inside the grounds of the campus of its area;
+   * every other building is surroundings.
    */
-  campuses: readonly { id: string; name: string; area: string }[];
+  campuses: readonly { id: string; name: string; area: string; grounds?: string }[];
   /**
    * An element is considered when it is a building or a building part and one of these holds for
    * its tags. Every other element is surroundings, which buildContext draws.
