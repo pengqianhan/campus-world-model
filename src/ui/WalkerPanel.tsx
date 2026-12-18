@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import { Component, type ComponentChildren } from "preact";
+import { Component } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { gameMenu, gameOn, gameOver, gameView, loadGame } from "../app/gameState.ts";
 import { formatDate, t } from "../app/i18n.ts";
@@ -36,6 +36,7 @@ import {
 } from "../app/walker.ts";
 import type { Ride, SocialCarKind } from "../scene/rides.ts";
 import { Icon } from "./common.tsx";
+import { KeyList } from "./WalkKeys.tsx";
 import { isLite } from "./SceneHost.tsx";
 import { useCompactSocialBar } from "./SocialSidebar.tsx";
 
@@ -58,22 +59,60 @@ function vehicleLabel(ride: Exclude<Ride, "walk">, carKind: SocialCarKind | unde
   return t("ride.scooter");
 }
 
-/** The F-key pill to board a parked ride nearby, or to step off the current one. */
-function rideBar(
-  id: string,
-  kind: "board" | "exit",
-  vehicle: Exclude<Ride, "walk">,
-  label: string,
-  hint?: ComponentChildren,
-) {
+/**
+ * The F-key pill to board a parked ride nearby, or to step off the current one, with the ride's keys under it:
+ * a few of them beside a parked ride, as a preview, and all of them while riding. On a touch screen, where
+ * there are no keys, the drone and the Exo-Suit get buttons to climb and come down instead.
+ */
+function rideBar(id: string, kind: "board" | "exit", vehicle: Exclude<Ride, "walk">, label: string, touch: boolean) {
+  const air = vehicle === "fly" || vehicle === "mecha";
   return (
-    <div class="campus-ride-bar">
+    <div class={`campus-ride-bar is-${kind}`}>
+      {!touch && (
+        <div class={`hud-card campus-ride-keys ${kind === "board" ? "is-preview" : ""}`} id={`${id}-keys`}>
+          {kind === "board" && <span class="campus-ride-keys-head">{t("walkHud.preview", { vehicle: label })}</span>}
+          <KeyList ride={vehicle} only={kind === "board" ? 3 : undefined} skipF />
+        </div>
+      )}
+      {touch && kind === "exit" && air && <ClimbButtons />}
+      {touch && kind === "board" && air && <span class="campus-ride-hint">{t("walkHud.touchAir")}</span>}
       <button type="button" id={id} class={`campus-ride-pill is-${kind}`} onClick={() => boardOrExitCampusRide()}>
         <Icon name={RIDE_ICON[vehicle]} size={16} />
         <span>{t(`ride.${kind}Prompt`, { vehicle: label })}</span>
-        <kbd>F</kbd>
+        {!touch && <kbd>F</kbd>}
       </button>
-      {hint}
+    </div>
+  );
+}
+
+/** Held, they climb or come down, as Space and Q do on a keyboard. */
+function ClimbButtons() {
+  const hold = (dir: 1 | -1) => ({
+    onPointerDown: (e: PointerEvent) => {
+      e.preventDefault();
+      try {
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      } catch {
+        // Held all the same while the finger stays on it.
+      }
+      const pace = PACE[walkerRide.peek()];
+      steerHand({ climb: "climb" in pace ? dir * pace.climb : 0 });
+    },
+    onPointerUp: () => steerHand({ climb: 0 }),
+    onPointerCancel: () => steerHand({ climb: 0 }),
+    onLostPointerCapture: () => steerHand({ climb: 0 }),
+  });
+  useEffect(() => () => steerHand({ climb: 0 }), []);
+  return (
+    <div class="campus-ride-climb" role="group" aria-label={t("walkHud.climbGroup")}>
+      <button type="button" id="walk-climb-up" class="campus-ride-climb-btn" aria-label={t("walkHud.keys.ascend")} {...hold(1)}>
+        <span aria-hidden="true">▲</span>
+        <span>{t("walkHud.keys.ascend")}</span>
+      </button>
+      <button type="button" id="walk-climb-down" class="campus-ride-climb-btn" aria-label={t("walkHud.keys.descend")} {...hold(-1)}>
+        <span aria-hidden="true">▼</span>
+        <span>{t("walkHud.keys.descend")}</span>
+      </button>
     </div>
   );
 }
@@ -575,16 +614,11 @@ export function WalkerPanel() {
           "board",
           nearbyCampusRide.value.ride,
           vehicleLabel(nearbyCampusRide.value.ride, nearbyCampusRide.value.carKind, nearbyCampusRide.value.styleIdx),
+          touch,
         )}
 
       {!playing && !hidden && !indoor && ride !== "walk" &&
-        rideBar(
-          "campus-ride-exit",
-          "exit",
-          ride,
-          vehicleLabel(ride, walkerCarKind.value, walkerMechaStyle.value),
-          (ride === "mecha" || ride === "fly") && <span class="campus-ride-hint">{t("ride.flyControlsHint")}</span>,
-        )}
+        rideBar("campus-ride-exit", "exit", ride, vehicleLabel(ride, walkerCarKind.value, walkerMechaStyle.value), touch)}
 
       {moves && !gameMenuUp && (
         <div class="hud-corner hud-moves">

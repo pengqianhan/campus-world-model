@@ -402,6 +402,120 @@
   backdrop-filter: blur(10px);
 }
 
+/* ---- The ride's keys over the F pill (WalkKeys.tsx): a preview beside a parked ride, all of them aboard ---- */
+.campus-ride-keys {
+  max-width: min(520px, calc(100vw - 32px));
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
+  background: rgba(15, 24, 34, 0.8);
+  color: var(--soc-ink);
+  backdrop-filter: blur(10px);
+  animation: walk-hint-in 220ms ease-out;
+}
+.campus-ride-keys-head {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--soc-accent);
+}
+@keyframes walk-hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.walk-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.walk-keys li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.walk-keys-caps {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.walk-keys kbd,
+.walking:not(.gaming) .hud .walk-keys kbd {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  font: inherit;
+  font-size: 11px;
+  color: var(--soc-ink);
+  font-weight: 750;
+  line-height: 19px;
+  text-align: center;
+}
+.walk-keys-or {
+  color: var(--soc-muted);
+  font-size: 10px;
+}
+.walk-keys-does {
+  color: var(--soc-muted);
+}
+.walk-keys li.is-air kbd,
+.walking:not(.gaming) .hud .walk-keys li.is-air kbd {
+  border-color: rgba(255, 180, 84, 0.6);
+  background: rgba(255, 180, 84, 0.18);
+  color: var(--soc-accent);
+}
+.walk-keys li.is-air .walk-keys-does {
+  color: var(--soc-ink);
+  font-weight: 650;
+}
+.campus-ride-climb {
+  pointer-events: auto;
+  display: flex;
+  gap: 10px;
+}
+.campus-ride-climb-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 56px;
+  border: 1px solid rgba(255, 180, 84, 0.56);
+  border-radius: 14px;
+  background: rgba(15, 24, 34, 0.86);
+  color: var(--soc-ink);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.campus-ride-climb-btn span:first-child {
+  color: var(--soc-accent);
+  font-size: 16px;
+}
+.campus-ride-climb-btn:active {
+  background: rgba(255, 180, 84, 0.28);
+}
+
 .topbar-settings-btn {
   position: relative;
 }

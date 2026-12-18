@@ -634,6 +634,12 @@ export class WalkerWorld {
     }
   }
 
+  /** Where the parked campus vehicles stand that nobody rides, for the Street Walk minimap; none while they are hidden. */
+  parkedRides(): { at: Pt; ride: Exclude<Ride, "walk"> }[] {
+    if (!this.parkedGroup.visible) return [];
+    return [...this.parked.values()].filter((e) => !e.occupiedBy).map((e) => ({ at: e.at, ride: e.spec.ride }));
+  }
+
   /** Nearest unoccupied parked campus vehicle within boarding reach of `name`, if on foot outdoors. */
   nearestParkedRide(name: string): NearbyCampusRide | undefined {
     if (!this.parkedGroup.visible) return undefined;
