@@ -5,7 +5,7 @@ import { useEffect } from "preact/hooks";
 import { t } from "../app/i18n.ts";
 import { ABOUT_HREF } from "./common.tsx";
 import { data, goHome, loadError, marker, night, panel, selBuilding, selRoom, webglFailed } from "../app/state.ts";
-import { sidebarOpen } from "../app/social.ts";
+import { cancelPlacement, connectModalOpen, placementMode, sidebarOpen, studioOpen } from "../app/social.ts";
 import { AgentConnectModal } from "./AgentConnectModal.tsx";
 import { StatusPanel, stripOpen } from "./CampusStatus.tsx";
 import { BuildingView } from "./BuildingView.tsx";
@@ -59,7 +59,20 @@ export function App() {
             }
             return;
           }
-          // Esc opens the Street Walk menu and shuts it again (WalkMenu.tsx); the way back to the map is on it.
+          // Esc shuts what is open over the walk first: a dialog, the cover, a menu, a panel.
+          if (connectModalOpen.value) {
+            connectModalOpen.value = false;
+            return;
+          }
+          if (studioOpen.value) {
+            studioOpen.value = false;
+            return;
+          }
+          if (placementMode.value.active) {
+            cancelPlacement();
+            return;
+          }
+          // Then it opens the Street Walk menu and shuts it again (WalkMenu.tsx); the way back to the map is on it.
           if (walkMenu.value) {
             walkMenu.value = undefined;
             return;

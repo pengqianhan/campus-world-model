@@ -1304,7 +1304,7 @@ export function startWalkerKeys(): () => void {
   const down = (e: KeyboardEvent) => {
     const k = e.key.toLowerCase();
     // The menu and the cover over a starting walk have the keys (Q and E change the menu's tab).
-    if (!walkerOn.value || walkMenu.value || walkLoading.value || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!walkerOn.value || (!gameOn.peek() && (walkMenu.value || walkLoading.value)) || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!e.repeat && k === "v") {
       nextView();
       return;
@@ -1358,6 +1358,14 @@ export function startWalkerKeys(): () => void {
   });
   // The menu opening lets go of every key, so that the walker stops under it.
   const stopMenu = effect(() => {
+    // A game started under them has no menu or cover of Street Walk's own (App.tsx leaves them out).
+    if (gameOn.value) {
+      batch(() => {
+        walkMenu.value = undefined;
+        walkLoading.value = false;
+      });
+      return;
+    }
     if (walkMenu.value || walkLoading.value) blur();
   });
   return () => {
