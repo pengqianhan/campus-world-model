@@ -1,5 +1,6 @@
 // Where people meet on each school's map (src/schools/<id>/social.ts, src/shared/socialPlaces.ts): every school the
-// site holds has its own places, each named as its source writes it and standing on open ground beside it.
+// site holds has its own places, each named as its source writes it and standing on open ground beside it. So does a
+// school that has a descriptor and waits for the maintainer to put it on the list (.github/schools.json).
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseSchoolList } from "../scripts/lib/school-list.ts";
@@ -32,11 +33,12 @@ const ringDist = (p: Pt, r: Ring) => {
 };
 
 describe("social places", () => {
-  it("are there for every school the site holds, and for no other", () => {
-    expect([...SOCIAL_SCHOOLS].sort()).toEqual([...ids].sort());
+  it("are there for every school the site holds, and for no school without a descriptor", () => {
+    for (const id of ids) expect(SOCIAL_SCHOOLS, id).toContain(id);
+    for (const id of SOCIAL_SCHOOLS) expect(descriptors[`../src/schools/${id}/school.ts`], id).toBeDefined();
   });
 
-  for (const id of ids) {
+  for (const id of SOCIAL_SCHOOLS) {
     describe(id, () => {
       const social = socialOf(id)!;
       const campus = readJson<CampusData>(`public/data/${id}/campus.json`);

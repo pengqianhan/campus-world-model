@@ -7,6 +7,7 @@ import type { Pt } from "./geo.ts";
 import aut from "../schools/aut/social.ts";
 import lincoln from "../schools/lincoln/social.ts";
 import massey from "../schools/massey/social.ts";
+import nju from "../schools/nju/social.ts";
 import otago from "../schools/otago/social.ts";
 import uc from "../schools/uc/social.ts";
 import uoa from "../schools/uoa/social.ts";
@@ -44,7 +45,7 @@ export interface SchoolSocial {
   walkStart: { at: Pt; facing: Pt; pitch?: number };
 }
 
-const BY_SCHOOL: Readonly<Record<string, SchoolSocial>> = { uoa, aut, vuw, otago, uc, massey, waikato, lincoln };
+const BY_SCHOOL: Readonly<Record<string, SchoolSocial>> = { uoa, aut, vuw, otago, uc, massey, waikato, lincoln, nju };
 
 /** The schools that have social places. */
 export const SOCIAL_SCHOOLS: readonly string[] = Object.keys(BY_SCHOOL);
