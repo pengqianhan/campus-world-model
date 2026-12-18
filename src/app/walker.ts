@@ -105,6 +105,87 @@ export const walkBuildingChoice = signal<{ id: string; label: string; hasFloors:
 export const walkDestinationFar = signal<{ at: Pt; metres: number } | undefined>(undefined);
 /** Metres from a building's wall within which a walker can go in. */
 export const ENTER_REACH = 8;
+/** The Street Walk menu Esc opens (WalkMenu.tsx), at one of its tabs, or shut. */
+export type WalkMenuTab = "map" | "settings" | "controls";
+export const walkMenu = signal<WalkMenuTab | undefined>(undefined);
+/** Whether the cover over a Street Walk just started from the map is up while its view is made ready (WalkLoader.tsx). */
+export const walkLoading = signal(false);
+
+// ---- The way the visitor's walker has come, for the minimap and the menu's map ----------------------
+// Kept in this tab only, and dropped when the walk ends: nothing about where it went leaves the browser.
+/** Metres a walker must move before another point is kept. */
+const TRAIL_STEP = 1.5;
+/** Metres in one tenth of a second that only a jump makes: the line breaks there. */
+const TRAIL_JUMP = 25;
+/** Points kept at most; the oldest go first. */
+const TRAIL_MAX = 4000;
+/** The way it has come out of doors, as runs of [east, north] points broken where it jumped or went in. */
+let trail: Pt[][] = [];
+let trailCampus: string | undefined;
+let trailPoints = 0;
+
+/** The way the visitor's walker has come since Street Walk started, as runs of points. */
+export function walkerTrail(): readonly (readonly Pt[])[] {
+  return trail;
+}
+
+function noteTrail(at: Pt | undefined): void {
+  const campus = selCampus.peek();
+  if (campus !== trailCampus) {
+    trail = [];
+    trailPoints = 0;
+    trailCampus = campus;
+  }
+  if (!at) {
+    // Indoors, or gone: the next point outside starts a new run.
+    if (trail.at(-1)?.length) trail.push([]);
+    return;
+  }
+  let run = trail.at(-1);
+  const last = run?.at(-1);
+  if (last) {
+    const d = Math.hypot(at[0] - last[0], at[1] - last[1]);
+    if (d < TRAIL_STEP) return;
+    if (d > TRAIL_JUMP) run = undefined;
+  }
+  if (!run) {
+    run = [];
+    trail.push(run);
+  }
+  run.push([at[0], at[1]]);
+  if (++trailPoints > TRAIL_MAX) {
+    const first = trail[0]!;
+    first.shift();
+    trailPoints--;
+    if (!first.length) trail.shift();
+  }
+}
+
+/** Where the visitor's walker is and which way it faces, and the parked rides round it, for the minimap. */
+export function minimapState(): { at: Pt; heading: number; indoor: boolean; rides: { at: Pt; ride: Exclude<Ride, "walk"> }[] } | undefined {
+  const st = scene?.walkers.state(MY_WALKER);
+  if (!st) return undefined;
+  return { at: st.at, heading: st.heading, indoor: !!st.indoor, rides: scene!.walkers.parkedRides() };
+}
+
+/** Sends the visitor's walker to a point on the ground, as a click on the ground does; far off, it offers to jump there. */
+export function goToPoint(at: Pt): void {
+  const s = scene;
+  const st = s?.walkers.state(MY_WALKER);
+  if (!s || !st) return;
+  walkBuildingChoice.value = undefined;
+  if (st.ride === "fly" || (st.ride === "mecha" && (st.altitude ?? 0) > 0.35)) {
+    void s.walkers.flyTo(MY_WALKER, at, st.ride === "fly" ? PACE.fly.forward : PACE.mecha.forward, st.ride === "mecha");
+    return;
+  }
+  const speed = st.ride === "walk" ? CLICK_SPEED : PACE[st.ride].forward;
+  const dist = Math.hypot(at[0] - st.at[0], at[1] - st.at[1]);
+  walkDestinationFar.value = dist > 40 ? { at, metres: Math.round(dist) } : undefined;
+  void s.walkers.walkTo(MY_WALKER, at, speed).finally(() => {
+    const far = walkDestinationFar.peek();
+    if (far && far.at[0] === at[0] && far.at[1] === at[1]) walkDestinationFar.value = undefined;
+  });
+}
 
 let scene: CampusScene | undefined;
 let parkedFleetKey: string | undefined;
@@ -476,7 +557,11 @@ export function stopWalking(): void {
     walkerMenuOpen.value = false;
     walkerStatus.value = undefined;
     walkerGauge.value = undefined;
+    walkMenu.value = undefined;
+    walkLoading.value = false;
   });
+  trail = [];
+  trailPoints = 0;
 }
 
 /** Teleports the visitor's walker directly to `at` [east, north] metres and clears any pending far-jump prompt. */
@@ -953,6 +1038,7 @@ export function bindWalkerScene(s: CampusScene | undefined): void {
       return;
     }
     walkerGauge.value = { ride: st.ride, speed: st.speed, altitude: st.altitude, heading: st.heading };
+    noteTrail(st.indoor ? undefined : st.at);
     if (walkerRide.peek() !== st.ride) walkerRide.value = st.ride;
     nearbyCampusRide.value = !gameOn.peek() ? s.walkers.nearestParkedRide(MY_WALKER) : undefined;
     // Where it is, less often: the buildings near it take a little working out.
@@ -1204,7 +1290,8 @@ export function startWalkerKeys(): () => void {
   };
   const down = (e: KeyboardEvent) => {
     const k = e.key.toLowerCase();
-    if (!walkerOn.value || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    // The menu and the cover over a starting walk have the keys (Q and E change the menu's tab).
+    if (!walkerOn.value || walkMenu.value || walkLoading.value || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!e.repeat && k === "v") {
       nextView();
       return;
@@ -1256,8 +1343,13 @@ export function startWalkerKeys(): () => void {
     // Also with nothing held: the game's way of steering starts and ends with the game, on foot.
     apply();
   });
+  // The menu opening lets go of every key, so that the walker stops under it.
+  const stopMenu = effect(() => {
+    if (walkMenu.value || walkLoading.value) blur();
+  });
   return () => {
     stopRide();
+    stopMenu();
     window.removeEventListener("keydown", down);
     window.removeEventListener("keyup", up);
     window.removeEventListener("blur", blur);

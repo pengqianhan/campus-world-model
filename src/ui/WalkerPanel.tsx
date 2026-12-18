@@ -37,6 +37,7 @@ import {
 import type { Ride, SocialCarKind } from "../scene/rides.ts";
 import { Icon } from "./common.tsx";
 import { KeyList } from "./WalkKeys.tsx";
+import { WalkMinimap } from "./WalkMinimap.tsx";
 import { isLite } from "./SceneHost.tsx";
 import { useCompactSocialBar } from "./SocialSidebar.tsx";
 
@@ -606,6 +607,7 @@ export function WalkerPanel() {
           </p>
         )}
         {touch && playing && !gameMenuUp && <Stick onSteer={() => setMessage(undefined)} />}
+        {!playing && !hidden && !indoor && <WalkMinimap />}
       </div>
 
       {!playing && !hidden && !indoor && ride === "walk" && nearbyCampusRide.value &&

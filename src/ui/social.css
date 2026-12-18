@@ -516,6 +516,50 @@
   background: rgba(255, 180, 84, 0.28);
 }
 
+/* ---- The Street Walk minimap (WalkMinimap.tsx): bottom left, over the visitor's capsule ---------------- */
+.walk-minimap {
+  position: relative;
+  display: block;
+  width: 172px;
+  height: 172px;
+  /* Clear of the visitor's capsule, which stands in the corner under it. */
+  margin-bottom: 52px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--glass-line);
+  border-radius: 18px;
+  background: #16222d;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.walk-minimap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.walk-minimap:hover,
+.walk-minimap:focus-visible {
+  border-color: rgba(255, 180, 84, 0.7);
+}
+.walk-minimap-n {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--soc-accent);
+  font-size: 10px;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+@media (max-width: 720px), (pointer: coarse) {
+  .walk-minimap {
+    width: 116px;
+    height: 116px;
+    border-radius: 14px;
+  }
+}
+
 .topbar-settings-btn {
   position: relative;
 }
