@@ -289,8 +289,23 @@ describe("About, at /about/ since 2026-12-16", () => {
     expect(credits).toContain(`<a href="${LICENCE_LINKS.openMeteo}" rel="noopener noreferrer">CC BY 4.0</a>`);
     // the code's licence does not cover the data
     expect(credits).toContain("that licence does not cover the data");
-    // every school uses the same terrain source, so one credit covers them all
-    for (const id of ids) expect(meta(id).sources.find((x) => /Elevation|Terrain/.test(x.name))?.licence).toBe(terrain.licence);
+    // every school with the same terrain source has the same licence, so one credit covers them all
+    for (const id of ids) {
+      const t = meta(id).sources.find((x) => /Elevation|Terrain/.test(x.name));
+      if (t?.name === terrain.name) expect(t.licence, id).toBe(terrain.licence);
+    }
+  });
+
+  it("credits the ground's heights of a school with another source in its own row, and leaves the shared credit as it is", () => {
+    const lincoln = schools.find((s) => s.id === "lincoln")!;
+    const srtm = { id: "terrain", name: "SRTM, via the AWS Terrain Tiles", url: "https://registry.opendata.aws/terrain-tiles/", licence: "Public domain", snapshotDate: "2026-12-12", provides: "The height of the ground under the map" };
+    const elsewhere: PickerSchool = { ...lincoln, about: { ...lincoln.about, meta: { ...lincoln.meta, sources: lincoln.meta.sources.map((x) => (x.id === "terrain" ? srtm : x)) } } };
+    const about = pickerPages([schools[0]!, elsewhere], shared).about;
+    const r = about.match(/<tr data-school="lincoln">.*?<\/tr>/)![0];
+    expect(r).toContain(`<a href="${escapeHtml(srtm.url)}" rel="noopener noreferrer">${escapeHtml(srtm.name)}</a><small>Public domain.</small>`);
+    expect(about.match(/<section class="credits" id="shared">[\s\S]*?<\/section>/)![0]).toBe(pages.about.match(/<section class="credits" id="shared">[\s\S]*?<\/section>/)![0]);
+    // a school with the first school's source keeps it out of its row
+    expect(row("lincoln")).not.toContain("terrain-tiles");
   });
 
   for (const id of ids) {

@@ -134,7 +134,7 @@ export interface AboutSchool {
   about: SchoolAbout;
 }
 
-/** Whether a source is the ground's heights, which every map takes from LINZ and About credits once. */
+/** Whether a source is the ground's heights, which every map in New Zealand takes from LINZ and About credits once. */
 const isTerrain = (s: Meta["sources"][number]) => /Elevation|Terrain/i.test(s.name);
 /** Whether a source is OpenStreetMap, which every map uses and About credits once. */
 const isOsm = (s: Meta["sources"][number]) => /^OpenStreetMap\b/.test(s.name);
@@ -153,7 +153,8 @@ export function missingLayers(a: SchoolAbout): Layer[] {
  * About's body, under its lead (the maintainer, 2026-12-16: as short as a mature project's About). Its parts:
  * - one line of credits for what every map is built from (OpenStreetMap and LINZ's ground heights, with their
  *   licences and OpenStreetMap's copyright page);
- * - one table, a row a school: its own sources, linked, and the layers its map does not show;
+ * - one table, a row a school: its own sources, linked, and the layers its map does not show. The ground's heights
+ *   of a school whose tiles hold another source than the first school's (School.terrain) are among its own;
  * - "Why some data is missing": for each school that lacks a layer, a closed <details> with the reason for each and
  *   any other credit its landmarks name. Its contents carry the school's id, the anchor its map's "Why?" and
  *   attribution link to (/about/#<id>), so the browser opens it when the address points there.
@@ -172,7 +173,7 @@ export function aboutBodyHtml(schools: AboutSchool[], words: Words, links: About
   const layer = (l: Layer) => e(word(words, `picker.about.layers.${l}`));
   const rows = schools.map(({ id, site, words: w, about: a }) => {
     // each of its own sources with its holder's notice, kept as the source gives it
-    const own = a.meta.sources.filter((s) => !isTerrain(s) && !isOsm(s)).map((s) => `${link(s.url, s.name)}<small>${sentence(s.licence)}</small>`);
+    const own = a.meta.sources.filter((s) => !(isTerrain(s) && s.name === terrain?.name) && !isOsm(s)).map((s) => `${link(s.url, s.name)}<small>${sentence(s.licence)}</small>`);
     const L = a.landmarks;
     if (L.detailed.length + L.measured.length > 0) {
       own.push(

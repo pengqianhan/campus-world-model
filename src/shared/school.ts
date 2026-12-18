@@ -134,6 +134,12 @@ export interface School {
    */
   osmBuildings?: OsmBuildingRule;
   /**
+   * The source of the ground's heights, for a school outside New Zealand: the name and the licence
+   * line of its elevation tiles' source in meta.json, which About shows in the school's own row.
+   * Absent for a school in New Zealand, where the tiles hold Land Information New Zealand's model.
+   */
+  terrain?: { name: string; licence: string };
+  /**
    * Each layer's verdict, from the school's research report (docs/schools/<id>.md); the pipeline
    * writes it into meta.json. Absent for the University of Auckland, whose meta.json has none.
    */

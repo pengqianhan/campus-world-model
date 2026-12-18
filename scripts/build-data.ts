@@ -146,9 +146,11 @@ const sources: SourceInfo[] = osmForm
 if (terrains.some((t) => t.data)) {
   sources.push({
     id: "terrain",
-    name: "Land Information New Zealand 8 m Digital Elevation Model (2012), via the AWS Terrain Tiles",
+    // A school outside New Zealand names its own tiles' source (School.terrain).
+    name: school.terrain?.name ?? "Land Information New Zealand 8 m Digital Elevation Model (2012), via the AWS Terrain Tiles",
     url: "https://registry.opendata.aws/terrain-tiles/",
     licence:
+      school.terrain?.licence ??
       "New Zealand terrain data © Land Information New Zealand and the New Zealand Government, CC BY 3.0 NZ; tiles by Mapzen/Tilezen, with SRTM, GMTED2010 (U.S. Geological Survey) and ETOPO1 (U.S. NOAA) data at the coast.",
     snapshotDate: snapshotDate("terrain"),
     provides: "The height of the ground under the map",
