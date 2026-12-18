@@ -126,10 +126,27 @@ the walker's body. Lincoln's main website, which holds its campus maps, key date
 is closed to this project by its `robots.txt`, so no agent of the project reads it: see
 [docs/schools/lincoln.md](schools/lincoln.md).
 
+**NJU World Model** (`/nju/`) is the first school outside New Zealand. OpenStreetMap gives the
+buildings of Nanjing University's Xianlin, Gulou and Pukou campuses, from the snapshots of its three
+areas (`data/raw/osm/context-nju-xianlin.json`, `context-nju-gulou.json` and
+`context-nju-pukou.json`). OpenStreetMap ties almost none of them to the University by its tags,
+so a building is shown as the University's when the middle of its outline lies inside the grounds
+OpenStreetMap maps for its campus (`amenity=university`) and it has a name; every other building,
+and the streets round them, are drawn as surroundings. `public/data/nju/campus.json`, `context.json`
+and `context/` are under the ODbL. The ground comes from the AWS Terrain Tiles, which over Nanjing
+hold NASA's Shuttle Radar Topography Mission (SRTM, about 30 m) with GMTED2010 beside it on some
+tiles, both courtesy of the U.S. Geological Survey and in the public domain
+(`public/data/nju/terrain/`). The semester dates come from one source of the University's own: its
+calendar for 2026-2027, a PDF on its undergraduate office's site (`jw.nju.edu.cn`), transcribed by
+hand into `data/nju/academic-calendar.json`; the PDF stays outside the repository. Open-Meteo gives
+the weather at the Xianlin campus, and Quaternius's figure is the walker's body. The University's
+timetable and programmes are published as PDF files too, but the site does not use them for now,
+and no source gives floors or rooms: see [docs/schools/nju.md](schools/nju.md).
+
 Snapshot dates are shown in About, on the page at the site's root, and recorded in `public/data/uoa/meta.json`,
 `public/data/aut/meta.json`, `public/data/vuw/meta.json`, `public/data/otago/meta.json`,
-`public/data/uc/meta.json`, `public/data/massey/meta.json`, `public/data/waikato/meta.json` and
-`public/data/lincoln/meta.json`.
+`public/data/uc/meta.json`, `public/data/massey/meta.json`, `public/data/waikato/meta.json`,
+`public/data/lincoln/meta.json` and `public/data/nju/meta.json`.
 
 The **code** is under the MIT licence (see `LICENSE`). That licence does not cover the data above;
 `NOTICE` says so too, beside the licence.
