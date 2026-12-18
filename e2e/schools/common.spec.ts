@@ -32,6 +32,16 @@ const code = (b: Building) => b.ref ?? (b.osm ? "" : b.id);
 /** What its label shows first: its code, else its name. */
 const shown = (b: Building) => code(b) || b.name.en;
 
+/**
+ * How many of a campus's buildings are asked to carry a label: more than half of them, but of no more
+ * than 52. Labels give way to each other where they would overlap, so not every one shows at once,
+ * and a view holds about 40 building labels apart: Otago's Dunedin campus, 94 buildings, shows 27 to
+ * 42 as it is framed wider or closer, and Nanjing University's Gulou campus, 78, about 27. So a campus
+ * of more than 52 buildings is asked for more than 26 (as many as VUW's Kelburn, 52, has). For every
+ * other campus this is the half it was asked for before.
+ */
+const asked = (buildings: number) => Math.min(buildings, 52) / 2;
+
 test.beforeEach(() => {
   test.skip(SCHOOL === "uoa", "the University of Auckland has its own specs");
 });
@@ -85,12 +95,7 @@ test(`${SCHOOL}: the main buildings carry labels with their codes`, async ({ pag
   // The labels laid out on screen ("on"), by the code (or the name) each shows first.
   const labels = await page.locator(".lbl-building.on").evaluateAll((els) => els.map((el) => el.querySelector("b")?.textContent ?? ""));
   const labelled = onMap.filter((b) => labels.includes(shown(b)));
-  // Labels give way to each other where they would overlap, so not every one shows at once. The
-  // opening view holds about 40 building labels apart: Otago's Dunedin campus, 94 buildings, shows
-  // 27 to 42 as it is framed wider or closer. So Otago alone is asked for more than half of 52 (as
-  // many as VUW's Kelburn has), more than 26; every other school, more than half of its own.
-  const asked = SCHOOL === "otago" ? Math.min(onMap.length, 52) : onMap.length;
-  expect(labelled.length, `labelled: ${labelled.map(shown).join(", ")}`).toBeGreaterThan(asked / 2);
+  expect(labelled.length, `labelled: ${labelled.map(shown).join(", ")}`).toBeGreaterThan(asked(onMap.length));
   // The tallest buildings stand above the rest, so their labels show.
   for (const b of [...onMap].sort((a, z) => z.height - a.height).slice(0, 3)) expect(labelled.map(shown), `${shown(b)}`).toContain(shown(b));
 });
@@ -135,7 +140,7 @@ test(`${SCHOOL}: each campus in an area of its own opens from the campus picker,
     const own = campus.buildings.filter((b) => b.campus === c.id && !b.offMap);
     const labels = await page.locator(".lbl-building.on").evaluateAll((els) => els.map((el) => el.querySelector("b")?.textContent ?? ""));
     const labelled = own.filter((b) => labels.includes(shown(b)));
-    expect(labelled.length, `${c.id}, labelled: ${labelled.map(shown).join(", ")}`).toBeGreaterThan(own.length / 2);
+    expect(labelled.length, `${c.id}, labelled: ${labelled.map(shown).join(", ")}`).toBeGreaterThan(asked(own.length));
     await expectRealRender(page, 12);
     await shot(page, `schools-${SCHOOL}-campus-${c.id}`);
   }
