@@ -981,6 +981,11 @@
       "lincoln": {
         "name": "Lincoln University",
         "city": "Lincoln"
+      },
+      "nju": {
+        "name": "Nanjing University",
+        "city": "Nanjing",
+        "country": "China"
       }
     },
     "about": {
