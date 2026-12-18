@@ -166,15 +166,17 @@ Where an item says "not checked", the pull request that adds the school has to s
    | --- | --- | --- | --- |
    | library | 杜厦图书馆 | `relation/14737621` | `amenity=library`, `operator=南京大学` |
    | student centre | 敬文学生活动中心 | `way/99814435`, and `way/1584012239` with the same name | `building=yes`; the name is all that says student centre |
-   | open space (proposed) | 啓園 | `way/963943128` | `leisure=garden`, `garden:type=school`, `operator=南京大學`, `access=yes` |
+   | open space (proposed) | 香雪海 | `way/608727860` | `leisure=park` |
 
    OpenStreetMap names **no square and no lawn** inside the grounds: no `place=square`, no named
-   `highway=pedestrian` area, no named grass. The named open places inside the grounds are 啓園
-   (above, about 230 m north of the library), 香雪海 (`way/608727860`, `leisure=park`), 紫云海
-   (`way/881594562`, `leisure=garden`) and 科源广场 (`way/448907855` and `way/448907856`,
-   `landuse=recreation_ground`; a square by its name only, at the north-west edge). 藜照湖
-   (`way/608727939`) is a lake. 啓園 is proposed because it is the only one that names the
-   University as its operator and says the public may enter; the choice is the maintainer's. A
+   `highway=pedestrian` area, no named grass. The named open places inside the grounds are 香雪海
+   (above), 紫云海 (`way/881594562`, `leisure=garden`) and 科源广场 (`way/448907855` and
+   `way/448907856`, `landuse=recreation_ground`; a square by its name only, at the north-west
+   edge). 藜照湖 (`way/608727939`) is a lake. 啓園 (`way/963943128`, `leisure=garden`,
+   `operator=南京大學`) was proposed here first and cannot be used (corrected on 2026-12-18): it is
+   the courtyard of 文学院, the inner ring of that building's outline (`relation/2531767`), closed
+   on every side, so no walk reaches it and a point in it does not stand on open ground beside a
+   building. 香雪海 is proposed in its place; the choice is the maintainer's. A
    figure would start at 杜厦图书馆. A person who knows the campus told the contributor that
    OpenStreetMap's outline of 敬文学生活动中心 is not the building's real shape; the place would
    stand on open ground beside the outline as mapped. Gulou and Pukou were not searched for
@@ -218,7 +220,8 @@ Decided on 2026-12-17, in #194:
 
 Still open:
 
-- Which open place at Xianlin is the third social place ("Against DESIGN.md, section 12", item 4).
+- Which open place at Xianlin is the third social place ("Against DESIGN.md, section 12", item 4):
+  香雪海 is proposed.
 - The timetable PDFs as a new data source (gate), their terms, and a PDF reader (gate:
   dependency), when the question is opened again.
 - Nothing was sent to the University, and nothing should be without the maintainer.
