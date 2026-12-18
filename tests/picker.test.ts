@@ -53,7 +53,7 @@ function allowedTexts(): Set<string> {
   const picker = [...wordKeys(shared).filter((k) => k.startsWith("picker.")), ...bar].map((k) => lookupWords(shared, k)!);
   const facts = schools.flatMap((s) => {
     const line = schoolLine(s, shared);
-    return [line.site, line.name, line.city, line.form, line.snapshot, ...(line.reo ? [line.reo] : [])];
+    return [line.site, line.name, line.city, line.country, line.form, line.snapshot, ...(line.reo ? [line.reo] : [])];
   });
   return new Set([...picker, ...facts, OWN_COUNTRY]);
 }
@@ -157,6 +157,17 @@ describe("the root and the page for an unknown path", () => {
     expect(pages.index).toContain("<h1>Campus World Model</h1>");
     expect(pages.index).toContain(`<h2 class="country">${OWN_COUNTRY}</h2>`);
     expect(pages.notFound).toContain("<h1>No page at this address</h1>");
+  });
+
+  it("groups the cards by country, New Zealand's schools first, and a school elsewhere under its own country", () => {
+    expect(pages.index.match(/<h2 class="country">/g)).toHaveLength(new Set(schools.map((s) => schoolLine(s, shared).country)).size);
+    const words = JSON.parse(JSON.stringify(shared)) as { picker: { schools: Record<string, Record<string, string>> } };
+    words.picker.schools.lincoln!.country = "Elsewhere";
+    const html = pickerPages(schools, words as unknown as Words).index;
+    const headings = [...html.matchAll(/<h2 class="country">([^<]*)<\/h2>\n<ul class="schools" aria-label="([^"]*)">/g)].map((m) => [m[1], m[2]]);
+    expect(headings).toEqual([[OWN_COUNTRY, OWN_COUNTRY], ["Elsewhere", "Elsewhere"]]);
+    expect(html.indexOf('<li data-school="lincoln">')).toBeGreaterThan(html.indexOf('<h2 class="country">Elsewhere</h2>'));
+    expect(html.indexOf('<li data-school="waikato">')).toBeLessThan(html.indexOf('<h2 class="country">Elsewhere</h2>'));
   });
 
   it("reads the form from meta.json's layers and coverage", () => {

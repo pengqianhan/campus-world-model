@@ -94,6 +94,8 @@ export function schoolLine(school: PickerSchool, shared: Words) {
     name: word(shared, `picker.schools.${school.id}.name`),
     reo: lookupWords(shared, `picker.schools.${school.id}.reo`),
     city: word(shared, `picker.schools.${school.id}.city`),
+    /** Its country, the heading its card stands under: OWN_COUNTRY unless its words name another. */
+    country: lookupWords(shared, `picker.schools.${school.id}.country`) ?? OWN_COUNTRY,
     form: word(shared, `picker.form.${schoolForm(school.meta)}`),
     date,
     snapshot: word(shared, "picker.snapshot", { date: longDate(date, shared) }),
@@ -104,7 +106,7 @@ export function schoolLine(school: PickerSchool, shared: Words) {
   };
 }
 
-/** The country of this site's schools: the list is grouped by country, for when a school elsewhere joins. */
+/** The country of this site's schools, unless a school's words name another (picker.schools.<id>.country). */
 export const OWN_COUNTRY = "New Zealand";
 
 /**
@@ -258,12 +260,16 @@ function schoolList(shared: Words, schools: PickerSchool[]): string {
       `</li>`,
     ].join("");
   };
+  // One heading and one list for each country, in the order the list first names it.
+  const countries = [...new Set(schools.map((s) => schoolLine(s, shared).country))];
   return [
     `<section id="schools" aria-label="${e(word(shared, "picker.listLabel"))}">`,
-    `<h2 class="country">${e(OWN_COUNTRY)}</h2>`,
-    `<ul class="schools" aria-label="${e(OWN_COUNTRY)}">`,
-    ...schools.map(card),
-    `</ul>`,
+    ...countries.flatMap((country) => [
+      `<h2 class="country">${e(country)}</h2>`,
+      `<ul class="schools" aria-label="${e(country)}">`,
+      ...schools.filter((s) => schoolLine(s, shared).country === country).map(card),
+      `</ul>`,
+    ]),
     // The pictures are the maps, drawn from OpenStreetMap and LINZ data: their credits are About's.
     `<p class="pictures">${e(word(shared, "picker.pictures"))} <a href="/about/#shared">${e(word(shared, "picker.picturesLink"))}</a></p>`,
     `</section>`,
