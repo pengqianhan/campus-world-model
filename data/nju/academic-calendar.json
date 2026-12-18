@@ -1,0 +1,58 @@
+{
+  "timezone": "Asia/Shanghai",
+  "source": {
+    "name": "Nanjing University calendar for the academic year 2026-2027 (南京大学2026-2027学年校历)",
+    "url": "https://jw.nju.edu.cn/qxnjxxl/list.htm",
+    "checked": "2026-12-11",
+    "licence": "© Nanjing University; the undergraduate office's pages say 南京大学本科生院版权所有. Dates are quoted as facts with a link to the source."
+  },
+  "notes": [
+    "Transcribed by hand from the PDF on the page above (南京大学2026-2027学年校历, snapshot nju/calendar-2026-2027.pdf), which is two pages of images with no text layer; the PDF is authoritative. Issued by the University's office (南京大学办公室) in April 2026. Checked against the snapshot by eye again on 2026-12-18.",
+    "The calendar counts 20 weeks in semester 1 (18 of teaching, 2 of revision and examinations) and 19 in semester 2 (17 of teaching, 2 of revision and examinations). The two weeks of revision and examinations are given here as the examination period.",
+    "Public holidays, and the weekend days worked in exchange for them (调休), are set by a separate notice of the University's office (节假日放假调休安排以南京大学办公室具体通知安排为准), which was not read, so none is listed: a holiday shows as an ordinary day."
+  ],
+  "holidays": [],
+  "terms": [
+    {
+      "code": "2026-2027-1",
+      "kind": "semester",
+      "name": {
+        "en": "Semester 1, 2026-2027"
+      },
+      "start": "2026-08-24",
+      "lecturesEnd": "2026-12-27",
+      "end": "2027-01-10",
+      "breaks": [],
+      "exams": {
+        "start": "2026-12-28",
+        "end": "2027-01-10"
+      }
+    },
+    {
+      "code": "2026-2027-2",
+      "kind": "semester",
+      "name": {
+        "en": "Semester 2, 2026-2027"
+      },
+      "start": "2027-02-22",
+      "lecturesEnd": "2027-06-20",
+      "end": "2027-07-04",
+      "breaks": [],
+      "exams": {
+        "start": "2027-06-21",
+        "end": "2027-07-04"
+      }
+    },
+    {
+      "code": "2026-2027-S",
+      "kind": "summer",
+      "name": {
+        "en": "Summer school, 2027"
+      },
+      "start": "2027-07-05",
+      "lecturesEnd": "2027-08-01",
+      "end": "2027-08-01",
+      "breaks": []
+    }
+  ]
+}
