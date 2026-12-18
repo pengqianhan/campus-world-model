@@ -3,6 +3,7 @@
 // shuts it. The walk keeps going under it; only the keys let go, so the walker stops.
 import { useEffect, useRef } from "preact/hooks";
 import { chooseLang, formatDate, lang, languages, t } from "../app/i18n.ts";
+import { REPO } from "../app/links.ts";
 import { panel, shown, timeMode } from "../app/state.ts";
 import { MY_WALKER, goToPoint, hudHidden, minimapState, setView, stopWalking, walkMenu, walkerOn, walkerStatus, walkerView, type WalkMenuTab } from "../app/walker.ts";
 import { formatMinutes } from "../shared/time.ts";
@@ -118,20 +119,34 @@ function MenuMap() {
           <i class="is-ride" />
           {t("walkHud.menu.rides")}
         </span>
-        <button
-          type="button"
-          class="walk-menu-small"
-          onClick={() => {
-            view.current.centre = undefined;
-            view.current.scale = MAP_SCALE.start;
-            redraw();
-          }}
-        >
-          <Icon name="pin" size={14} />
-          {t("walkHud.menu.you")}
-        </button>
       </div>
-      <p class="walk-menu-note">{t("walkHud.menu.mapNote")}</p>
+      <button
+        type="button"
+        class="walk-menu-recentre"
+        aria-label={t("walkHud.menu.recentre")}
+        title={t("walkHud.menu.recentre")}
+        onClick={() => {
+          view.current.centre = undefined;
+          view.current.scale = MAP_SCALE.start;
+          redraw();
+        }}
+      >
+        <Icon name="pin" size={16} />
+      </button>
+      <p class="walk-menu-map-note">{t("walkHud.menu.mapNote")}</p>
+    </div>
+  );
+}
+
+/** A choice of two or more, drawn as the site's own segmented switch (the 3D Map / Street Walk one). */
+function Segmented<T extends string>({ label, options, value, pick, ids }: { label: string; options: { id: T; text: string }[]; value: T; pick: (v: T) => void; ids?: (v: T) => string }) {
+  return (
+    <div class="walk-menu-seg" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.id} type="button" id={ids?.(o.id)} data-lang={ids ? undefined : o.id} class={value === o.id ? "is-on" : undefined} aria-pressed={value === o.id} onClick={() => pick(o.id)}>
+          {o.text}
+        </button>
+      ))}
     </div>
   );
 }
@@ -139,54 +154,76 @@ function MenuMap() {
 function MenuSettings() {
   const w = shown.value;
   const preview = timeMode.value === "preview";
-  const view = walkerView.value;
+  const view = walkerView.value === "eyes" ? "eyes" : "follow";
+  const hidden = hudHidden.value;
   return (
-    <div class="walk-menu-settings">
-      <section>
-        <h3>{t("walkHud.menu.view")}</h3>
-        <div class="walk-menu-choice" role="group" aria-label={t("walkHud.menu.view")}>
-          {(["follow", "eyes"] as const).map((v) => (
-            <button key={v} type="button" id={`walk-menu-view-${v}`} aria-pressed={view === v} onClick={() => setView({ view: v, name: MY_WALKER })}>
-              {t(v === "follow" ? "walkHud.menu.behind" : "walkHud.menu.eyes")}
-            </button>
-          ))}
+    <div class="walk-menu-list">
+      <section class="walk-menu-group" aria-labelledby="walk-menu-group-walk">
+        <h3 id="walk-menu-group-walk">{t("nav.walkMode")}</h3>
+        <div class="walk-menu-row">
+          <span class="walk-menu-row-label">{t("walkHud.menu.view")}</span>
+          <Segmented
+            label={t("walkHud.menu.view")}
+            value={view}
+            options={[
+              { id: "follow", text: t("walkHud.menu.behind") },
+              { id: "eyes", text: t("walkHud.menu.eyes") },
+            ]}
+            ids={(v) => `walk-menu-view-${v}`}
+            pick={(v) => setView({ view: v, name: MY_WALKER })}
+          />
         </div>
-      </section>
-      <section>
-        <h3>{t("walkHud.menu.panels")}</h3>
-        <div class="walk-menu-choice" role="group" aria-label={t("walkHud.menu.panels")}>
-          <button type="button" id="walk-menu-hud" aria-pressed={hudHidden.value} onClick={() => (hudHidden.value = !hudHidden.value)}>
-            <Icon name={hudHidden.value ? "eyeOff" : "eye"} size={15} />
-            {t(hudHidden.value ? "walker.hud.show" : "walker.hud.hide")}
-            <kbd>H</kbd>
-          </button>
-        </div>
-      </section>
-      <section>
-        <h3>{t("nav.language")}</h3>
-        <div class="walk-menu-choice" role="group" aria-label={t("nav.language")}>
-          {languages.map((item) => (
-            <button key={item.code} type="button" data-lang={item.code} aria-pressed={lang.value === item.code} onClick={() => chooseLang(item.code)}>
-              {item.name}
-            </button>
-          ))}
-        </div>
-      </section>
-      <section>
-        <h3>{t("walkHud.menu.time")}</h3>
-        <div class="walk-menu-choice">
+        <div class="walk-menu-row">
+          <span class="walk-menu-row-label">
+            {t("walkHud.menu.panels")}
+            <kbd class="walk-menu-hint">H</kbd>
+          </span>
           <button
             type="button"
-            id="walk-menu-time"
-            onClick={() => {
-              walkMenu.value = undefined;
-              panel.value = "time";
-            }}
+            id="walk-menu-hud"
+            class="walk-menu-switch"
+            role="switch"
+            aria-checked={!hidden}
+            aria-pressed={hidden}
+            aria-label={t(hidden ? "walker.hud.show" : "walker.hud.hide")}
+            onClick={() => (hudHidden.value = !hudHidden.value)}
           >
-            <Icon name="clock" size={15} />
-            {preview ? t("time.preview") : t("time.now")} · {formatDate(w.date)} {formatMinutes(w.minutes)}
+            <span />
           </button>
         </div>
+      </section>
+      <section class="walk-menu-group" aria-labelledby="walk-menu-group-general">
+        <h3 id="walk-menu-group-general">{t("walkHud.menu.general")}</h3>
+        <div class="walk-menu-row">
+          <span class="walk-menu-row-label">{t("nav.language")}</span>
+          <Segmented label={t("nav.language")} value={lang.value} options={languages.map((l) => ({ id: l.code, text: l.name }))} pick={(c) => chooseLang(c)} />
+        </div>
+        <button
+          type="button"
+          id="walk-menu-time"
+          class="walk-menu-row is-link"
+          onClick={() => {
+            walkMenu.value = undefined;
+            panel.value = "time";
+          }}
+        >
+          <span class="walk-menu-row-label">{t("walkHud.menu.time")}</span>
+          <span class="walk-menu-row-value">
+            {preview ? t("time.preview") : t("time.now")} · {formatDate(w.date)} {formatMinutes(w.minutes)}
+          </span>
+          <Icon name="arrow" size={14} />
+        </button>
+      </section>
+      <section class="walk-menu-group" aria-labelledby="walk-menu-group-about">
+        <h3 id="walk-menu-group-about">{t("walkHud.menu.about")}</h3>
+        <a id="walk-menu-repo" class="walk-menu-row is-link" href={REPO} target="_blank" rel="noopener noreferrer">
+          <span class="walk-menu-row-label">
+            <Icon name="github" size={16} />
+            {t("about.repo")}
+          </span>
+          <span class="walk-menu-row-value">{REPO.replace(/^https:\/\//, "")}</span>
+          <Icon name="arrow" size={14} />
+        </a>
       </section>
     </div>
   );
@@ -197,7 +234,7 @@ function MenuControls() {
   return (
     <div class="walk-menu-controls">
       {touch && <p class="walk-menu-note">{t("walkHud.menu.touchNote")}</p>}
-      <section>
+      <section class="walk-menu-group">
         <h3>{t("walkHud.menu.onFoot")}</h3>
         <KeyList ride="walk" />
         <ul class="walk-keys">
@@ -215,17 +252,17 @@ function MenuControls() {
           </li>
         </ul>
       </section>
-      <section>
+      <section class="walk-menu-group">
         <h3>
           {t("ride.scooter")} · {t("ride.car_sports")} · {t("ride.car_bus")}
         </h3>
         <KeyList ride="car" />
       </section>
-      <section>
+      <section class="walk-menu-group">
         <h3>{t("ride.mecha")}</h3>
         <KeyList ride="mecha" />
       </section>
-      <section>
+      <section class="walk-menu-group">
         <h3>{t("ride.dronePad")}</h3>
         <KeyList ride="fly" />
       </section>
@@ -258,37 +295,43 @@ export function WalkMenu() {
   return (
     <div class="walk-menu" id="walk-menu" role="dialog" aria-modal="true" aria-label={t("walkHud.menu.title")}>
       <div class="walk-menu-bar" ref={bar}>
-        <span class="walk-menu-brand">{t("nav.walkMode")}</span>
-        <nav class="walk-menu-tabs" role="tablist" aria-label={t("walkHud.menu.title")}>
-          <kbd class="walk-menu-qe" title={t("walkHud.menu.switchTabs")} aria-hidden="true">
+        <div class="walk-menu-where">
+          <Icon name="walkLine" size={16} />
+          <span class="walk-menu-brand">{t("nav.walkMode")}</span>
+          {place && <span class="walk-menu-place">{place}</span>}
+        </div>
+        <div class="walk-menu-tabs">
+          <kbd class="walk-menu-hint walk-menu-qe" title={t("walkHud.menu.switchTabs")} aria-hidden="true">
             Q
           </kbd>
-          {TABS.map((id) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              id={`walk-menu-tab-${id}`}
-              data-tab={id}
-              aria-selected={tab === id}
-              class={tab === id ? "is-on" : undefined}
-              onClick={() => (walkMenu.value = id)}
-            >
-              {t(`walkHud.menu.${id}`)}
-            </button>
-          ))}
-          <kbd class="walk-menu-qe" title={t("walkHud.menu.switchTabs")} aria-hidden="true">
+          <nav class="walk-menu-seg is-tabs" role="tablist" aria-label={t("walkHud.menu.title")}>
+            {TABS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`walk-menu-tab-${id}`}
+                data-tab={id}
+                aria-selected={tab === id}
+                class={tab === id ? "is-on" : undefined}
+                onClick={() => (walkMenu.value = id)}
+              >
+                {t(`walkHud.menu.${id}`)}
+              </button>
+            ))}
+          </nav>
+          <kbd class="walk-menu-hint walk-menu-qe" title={t("walkHud.menu.switchTabs")} aria-hidden="true">
             E
           </kbd>
-        </nav>
+        </div>
         <div class="walk-menu-end">
-          {place && <span class="walk-menu-place">{place}</span>}
-          <button type="button" id="walk-menu-exit" class="walk-menu-btn is-ghost" onClick={() => stopWalking()}>
-            {t("walkHud.menu.exit")}
+          <button type="button" id="walk-menu-exit" class="walk-menu-btn" onClick={() => stopWalking()}>
+            <Icon name="map" size={15} />
+            <span>{t("walkHud.menu.exit")}</span>
           </button>
-          <button type="button" id="walk-menu-resume" class="walk-menu-btn" onClick={() => (walkMenu.value = undefined)}>
-            {t("walkHud.menu.resume")}
-            <kbd>{ESC}</kbd>
+          <button type="button" id="walk-menu-resume" class="walk-menu-btn is-primary" onClick={() => (walkMenu.value = undefined)}>
+            <span>{t("walkHud.menu.resume")}</span>
+            <kbd class="walk-menu-hint">{ESC}</kbd>
           </button>
         </div>
       </div>

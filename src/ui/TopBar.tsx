@@ -4,9 +4,11 @@
 import { pick, t, tn } from "../app/i18n.ts";
 import { sidebarOpen, unreadTotal } from "../app/social.ts";
 import { data, goHome, panel, selBuilding, status, timeMode, type PanelId } from "../app/state.ts";
-import { stopWalking, walkerOn } from "../app/walker.ts";
+import { gameOn } from "../app/gameState.ts";
+import { stopWalking, walkMenu, walkerOn } from "../app/walker.ts";
 import { CampusToggle } from "./CampusStatus.tsx";
 import { Icon, IconButton, noCalendar } from "./common.tsx";
+import { isLite } from "./SceneHost.tsx";
 import { settingsOpen } from "./SettingsPopover.tsx";
 import { enterStreetWalk, UnreadBadge, useCompactSocialBar } from "./SocialSidebar.tsx";
 
@@ -54,6 +56,7 @@ export function TopBar() {
   const preview = timeMode.value === "preview";
   const compactSocial = useCompactSocialBar();
   const unread = unreadTotal.value;
+  const walkMode = walkerOn.value && !gameOn.value;
 
   return (
     <header class="topbar">
@@ -131,21 +134,29 @@ export function TopBar() {
           <UnreadBadge count={unread} />
         </button>
       )}
+      {/* In Street Walk the settings are on the Esc menu's Settings page: no gear where Esc opens it, and on a
+          phone, which has no Esc, the gear opens that page. */}
+      {!(walkMode && !isLite()) && (
       <button
         type="button"
         id="settings-button"
         class={`btn square topbar-settings-btn${settingsOpen.value ? " is-open" : ""}${preview ? " is-preview" : ""}`}
-        aria-expanded={settingsOpen.value}
-        aria-controls="settings-menu"
+        aria-expanded={walkMode ? walkMenu.value === "settings" : settingsOpen.value}
+        aria-controls={walkMode ? "walk-menu" : "settings-menu"}
         aria-label={t("nav.settings")}
         title={t("nav.settings")}
         onClick={() => {
+          if (walkMode) {
+            walkMenu.value = "settings";
+            return;
+          }
           if (!settingsOpen.value && panel.value === "time") panel.value = "none";
           settingsOpen.value = !settingsOpen.value;
         }}
       >
         <Icon name="settings" size={17} />
       </button>
+      )}
     </header>
   );
 }

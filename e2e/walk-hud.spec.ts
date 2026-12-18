@@ -84,6 +84,10 @@ test("Esc opens the Street Walk menu: Map, Settings and Controls, Q and E betwee
 
   await page.keyboard.press("e");
   await expect(page.locator("#walk-menu-tab-settings")).toHaveAttribute("aria-selected", "true");
+  // Settings are here and only here in Street Walk: no gear in the top bar, and the source link is on this page.
+  await expect(page.locator("#settings-button")).toHaveCount(0);
+  await expect(page.locator("#walk-menu-repo")).toHaveAttribute("href", "https://github.com/pengqianhan/campus-world-model");
+  await expect(page.locator("#walk-menu-hud")).toHaveAttribute("aria-checked", "true");
   await page.locator("#walk-menu-view-eyes").click();
   await expect(page.locator("#walker-panel")).toHaveClass(/view-eyes/);
   await page.keyboard.press("e");

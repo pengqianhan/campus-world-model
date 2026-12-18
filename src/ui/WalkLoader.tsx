@@ -6,6 +6,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { t } from "../app/i18n.ts";
 import { walkLoading, walkViewStage, walkerOn, walkerView } from "../app/walker.ts";
+import { Icon } from "./common.tsx";
 
 /** Milliseconds the cover stays at least, so that it does not flash. */
 const AT_LEAST = 700;
@@ -60,6 +61,9 @@ export function WalkLoader() {
   return (
     <div class={`walk-loader ${fading ? "is-fading" : ""}`} id="walk-loader" role="status" aria-live="polite" aria-busy={!fading}>
       <div class="walk-loader-card">
+        <span class="walk-loader-mark" aria-hidden="true">
+          <Icon name="walkLine" size={22} />
+        </span>
         <span class="walk-loader-title">{t("walkHud.loading.title")}</span>
         <div class="walk-loader-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}>
           <span style={{ width: `${share * 100}%` }} />

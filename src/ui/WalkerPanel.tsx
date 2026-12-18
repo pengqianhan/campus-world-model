@@ -108,11 +108,11 @@ function ClimbButtons() {
   return (
     <div class="campus-ride-climb" role="group" aria-label={t("walkHud.climbGroup")}>
       <button type="button" id="walk-climb-up" class="campus-ride-climb-btn" aria-label={t("walkHud.keys.ascend")} {...hold(1)}>
-        <span aria-hidden="true">▲</span>
+        <Icon name="chevronUp" size={18} />
         <span>{t("walkHud.keys.ascend")}</span>
       </button>
       <button type="button" id="walk-climb-down" class="campus-ride-climb-btn" aria-label={t("walkHud.keys.descend")} {...hold(-1)}>
-        <span aria-hidden="true">▼</span>
+        <Icon name="chevronDown" size={18} />
         <span>{t("walkHud.keys.descend")}</span>
       </button>
     </div>

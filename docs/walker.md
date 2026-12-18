@@ -25,7 +25,9 @@ or E and come down with Q or C, and on a touch screen with held ▲ ▼ buttons.
 bottom-left corner shows the buildings round the walker, north up, the rides parked about and the way
 it has come, which stays in the browser tab and is dropped when the walk ends. Esc opens the Street
 Walk menu across the top: Map, Settings and Controls, Q and E between them; Esc again resumes, and Back
-to 3D Map ends the walk.
+to 3D Map ends the walk. Its Settings page (view, panels, language, time, the source on GitHub) is the
+only one in Street Walk: the top bar's gear is gone there, and on a phone, which has no Esc, the gear
+opens that page instead.
 
 **With an agent:** Claude Code (or any agent that runs shell commands) steers it with
 `npm run walker -- <command>`. The first command opens the map in a browser window with the walker

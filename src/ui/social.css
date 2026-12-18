@@ -402,40 +402,36 @@
   backdrop-filter: blur(10px);
 }
 
-/* ---- The ride's keys over the F pill (WalkKeys.tsx): a preview beside a parked ride, all of them aboard ---- */
+/* ---- The ride's keys over the F pill (WalkKeys.tsx): a preview beside a parked ride, all of them aboard ----
+   The same glass, key caps and type as the rest of the walk's panels; the accent only on climbing and coming down. */
 .campus-ride-keys {
-  max-width: min(520px, calc(100vw - 32px));
+  max-width: min(560px, calc(100vw - 32px));
   pointer-events: none;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding: 8px 12px;
-  border: 1px solid var(--glass-line);
+  padding: 8px 14px;
   border-radius: 14px;
-  background: rgba(15, 24, 34, 0.8);
   color: var(--soc-ink);
-  backdrop-filter: blur(10px);
-  animation: walk-hint-in 220ms ease-out;
+  animation: walk-hint-in 200ms var(--ease-out);
 }
 .campus-ride-keys-head {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--soc-accent);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--soc-muted);
 }
 @keyframes walk-hint-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
   }
 }
 .walk-keys {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 6px 14px;
+  gap: 6px 16px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -444,7 +440,7 @@
 .walk-keys li {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   white-space: nowrap;
 }
 .walk-keys-caps {
@@ -452,39 +448,41 @@
   align-items: center;
   gap: 3px;
 }
+/* A key cap: the small pill the walk's panels already use for F and H. */
 .walk-keys kbd,
+.walk-menu-hint,
 .walking:not(.gaming) .hud .walk-keys kbd {
-  min-width: 22px;
-  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
   padding: 0 6px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-bottom-width: 2px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.08);
-  font: inherit;
-  font-size: 11px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
   color: var(--soc-ink);
-  font-weight: 750;
-  line-height: 19px;
-  text-align: center;
+  font: 600 11px/1 var(--font);
 }
 .walk-keys-or {
   color: var(--soc-muted);
   font-size: 10px;
+  opacity: 0.7;
 }
 .walk-keys-does {
   color: var(--soc-muted);
 }
 .walk-keys li.is-air kbd,
 .walking:not(.gaming) .hud .walk-keys li.is-air kbd {
-  border-color: rgba(255, 180, 84, 0.6);
-  background: rgba(255, 180, 84, 0.18);
-  color: var(--soc-accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--accent);
 }
 .walk-keys li.is-air .walk-keys-does {
   color: var(--soc-ink);
-  font-weight: 650;
 }
+/* Held to climb or come down, on a touch screen aboard the drone or the Exo-Suit. */
 .campus-ride-climb {
   pointer-events: auto;
   display: flex;
@@ -496,44 +494,46 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 1px;
   width: 64px;
-  height: 56px;
-  border: 1px solid rgba(255, 180, 84, 0.56);
-  border-radius: 14px;
-  background: rgba(15, 24, 34, 0.86);
+  height: 52px;
+  border: 1px solid var(--glass-line);
+  border-radius: 16px;
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
   color: var(--soc-ink);
-  font: inherit;
-  font-size: 11px;
-  font-weight: 650;
+  font: 600 11px/1.2 var(--font);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  transition: background-color 120ms var(--ease-out), transform 120ms var(--ease-out);
 }
-.campus-ride-climb-btn span:first-child {
-  color: var(--soc-accent);
-  font-size: 16px;
+.campus-ride-climb-btn .icon {
+  color: var(--accent);
 }
 .campus-ride-climb-btn:active,
 .hud .campus-ride-climb .campus-ride-climb-btn:active {
-  background: rgba(255, 180, 84, 0.28);
+  background: var(--glass-bg-hover);
+  transform: scale(0.96);
 }
 
 /* ---- The Street Walk minimap (WalkMinimap.tsx): bottom left, over the visitor's capsule ---------------- */
 .walk-minimap {
   position: relative;
   display: block;
-  width: 172px;
-  height: 172px;
+  width: 168px;
+  height: 168px;
   /* Clear of the visitor's capsule, which stands in the corner under it. */
   margin-bottom: 52px;
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--glass-line);
-  border-radius: 18px;
-  background: #16222d;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+  border-radius: 16px;
+  background: #121b23;
+  box-shadow: var(--glass-shadow);
   cursor: pointer;
   pointer-events: auto;
+  transition: border-color 150ms var(--ease-out), transform 140ms var(--ease-out);
 }
 .walk-minimap canvas {
   display: block;
@@ -542,17 +542,25 @@
 }
 .walk-minimap:hover,
 .walk-minimap:focus-visible {
-  border-color: rgba(255, 180, 84, 0.7);
+  border-color: var(--glass-line-hover);
 }
+.walk-minimap:active {
+  transform: scale(0.98);
+}
+/* North, as a map app marks it: a small dial in the corner. */
 .walk-minimap-n {
   position: absolute;
-  top: 6px;
-  left: 50%;
-  transform: translateX(-50%);
-  color: var(--soc-accent);
-  font-size: 10px;
-  font-weight: 800;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  top: 7px;
+  right: 7px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(10, 17, 24, 0.82);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  color: var(--soc-ink);
+  font: 700 10px/1 var(--font);
 }
 /* On a phone the foot of the screen is the capsule's and the ride's: the minimap goes to the top left, under
    the close button, as in a game, and the ride's pill stands above the capsule. */
@@ -565,6 +573,13 @@
     height: 112px;
     margin: 0;
     border-radius: 14px;
+  }
+  .walk-minimap-n {
+    top: 5px;
+    right: 5px;
+    width: 18px;
+    height: 18px;
+    font-size: 9px;
   }
   .hud.touch .campus-ride-bar {
     bottom: calc(var(--hud-b, 16px) + 62px);
@@ -2827,18 +2842,23 @@
   transform: rotate(45deg);
 }
 
-/* ---- The Street Walk menu Esc opens (WalkMenu.tsx): a bar across the top, the tab's page under it ------ */
+/* ---- The Street Walk menu Esc opens (WalkMenu.tsx) ------------------------------------------------
+   A floating bar like the site's top bar, with the 3D Map / Street Walk switch's segmented look for its tabs;
+   Settings as a grouped list, Controls as cards, the map edge to edge with its key on glass. */
 .walk-menu {
   position: absolute;
   inset: 0;
   z-index: 60;
   display: flex;
   flex-direction: column;
-  background: rgba(8, 14, 20, 0.62);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  gap: 14px;
+  padding: var(--gap) var(--edge-r) var(--edge-b) var(--edge-l);
+  background: rgba(6, 11, 16, 0.52);
+  backdrop-filter: blur(16px) saturate(120%);
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
   color: var(--soc-ink);
-  animation: walk-menu-in 160ms ease-out;
+  font-family: var(--font);
+  animation: walk-menu-in 180ms var(--ease-out);
 }
 @keyframes walk-menu-in {
   from {
@@ -2846,290 +2866,445 @@
   }
 }
 .walk-menu-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  padding: 0 6px 0 16px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--r-ctl);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow);
+}
+.walk-menu-where {
   display: flex;
   align-items: center;
-  gap: 18px;
-  min-height: 64px;
-  padding: 0 max(18px, env(safe-area-inset-right, 0px)) 0 max(18px, env(safe-area-inset-left, 0px));
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(10, 17, 24, 0.94);
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.walk-menu-where .icon {
+  flex: none;
+  color: var(--accent);
 }
 .walk-menu-brand {
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--soc-accent);
-  white-space: nowrap;
-}
-.walk-menu-tabs {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-.walk-menu-tabs button {
-  position: relative;
-  padding: 10px 14px;
-  border: 0;
-  background: none;
-  color: rgba(238, 243, 246, 0.6);
-  font: inherit;
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.walk-menu-tabs button:hover {
-  color: var(--soc-ink);
-}
-.walk-menu-tabs button.is-on {
-  color: var(--soc-accent);
-}
-.walk-menu-tabs button.is-on::after {
-  content: "";
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: 2px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--soc-accent);
-}
-.walk-menu kbd {
-  display: inline-block;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
-  border-radius: 6px;
-  background: rgba(255, 180, 84, 0.9);
-  color: #1a1206;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 22px;
-  text-align: center;
-}
-.walk-menu .walk-keys kbd {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--soc-ink);
-}
-.walk-menu .walk-keys li.is-air kbd {
-  background: rgba(255, 180, 84, 0.18);
-  color: var(--soc-accent);
-}
-.walk-menu-end {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
 }
 .walk-menu-place {
-  max-width: 220px;
+  min-width: 0;
   overflow: hidden;
-  font-size: 12px;
-  font-weight: 650;
-  color: rgba(238, 243, 246, 0.72);
+  color: var(--soc-muted);
+  font-size: 13px;
   text-overflow: ellipsis;
+}
+.walk-menu-place::before {
+  content: "·";
+  margin-right: 8px;
+}
+.walk-menu-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.walk-menu-hint {
+  color: var(--soc-muted);
+}
+.walk-menu-seg {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-ctl);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.walk-menu-seg button {
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-ctl-inner);
+  background: transparent;
+  color: var(--soc-muted);
+  font: 600 13px var(--font);
   white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+}
+.walk-menu-seg.is-tabs button {
+  height: 36px;
+  padding: 0 20px;
+  font-size: 14px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .walk-menu-seg button:hover {
+    color: var(--soc-ink);
+  }
+}
+.walk-menu-seg button.is-on {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--soc-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 1px 3px rgba(0, 0, 0, 0.24);
+}
+.walk-menu-end {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 .walk-menu-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 38px;
+  height: 40px;
   padding: 0 14px;
-  border: 1px solid rgba(255, 180, 84, 0.6);
-  border-radius: 10px;
-  background: rgba(255, 180, 84, 0.16);
-  color: var(--soc-ink);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 750;
-  cursor: pointer;
-}
-.walk-menu-btn.is-ghost {
-  border-color: rgba(255, 255, 255, 0.18);
+  border: 0;
+  border-radius: var(--r-ctl);
   background: transparent;
+  color: var(--soc-ink);
+  font: 600 13px var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.walk-menu-btn .icon {
+  color: var(--soc-muted);
 }
 .walk-menu-btn:hover {
-  background: rgba(255, 180, 84, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+}
+.walk-menu-btn:active {
+  transform: scale(0.97);
+}
+.walk-menu-btn.is-primary {
+  padding-right: 10px;
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.walk-menu-btn.is-primary:hover {
+  background: rgba(255, 255, 255, 0.2);
 }
 .walk-menu-body {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 20px max(18px, env(safe-area-inset-left, 0px)) max(20px, env(safe-area-inset-bottom, 0px));
 }
+.walk-menu h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--soc-muted);
+}
+.walk-menu-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--soc-muted);
+}
+
+/* The map: edge to edge, its key and the way back to the walker on glass over it. */
 .walk-menu-map {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  position: relative;
   height: 100%;
-  max-width: 1100px;
-  margin: 0 auto;
+  min-height: 260px;
+  overflow: hidden;
+  border: 1px solid var(--glass-line);
+  border-radius: 20px;
+  box-shadow: var(--glass-shadow);
 }
 .walk-menu-map canvas {
-  flex: 1;
-  min-height: 240px;
+  display: block;
   width: 100%;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 16px;
+  height: 100%;
   cursor: crosshair;
   touch-action: none;
 }
+.walk-menu-map-key,
+.walk-menu-map-note {
+  position: absolute;
+  left: 12px;
+  border: 1px solid var(--glass-line);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  pointer-events: none;
+}
 .walk-menu-map-key {
+  bottom: 12px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 18px;
+  gap: 6px 16px;
+  padding: 8px 14px;
+  border-radius: var(--r-ctl);
   font-size: 12px;
-  color: rgba(238, 243, 246, 0.75);
+  color: var(--soc-ink);
 }
 .walk-menu-map-key span {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
 }
 .walk-menu-map-key i {
   display: inline-block;
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
 }
 .walk-menu-map-key i.is-you {
   background: #fff;
   clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%);
 }
 .walk-menu-map-key i.is-route {
+  width: 14px;
   height: 3px;
   border-radius: 2px;
-  background: #ffb454;
+  background: var(--accent);
 }
 .walk-menu-map-key i.is-ride {
-  border: 2px solid #7fd6a4;
+  border: 2px solid var(--teal);
   border-radius: 50%;
-  background: rgba(127, 214, 164, 0.3);
 }
-.walk-menu-small {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  padding: 6px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--soc-ink);
-  font: inherit;
+.walk-menu-map-note {
+  top: 12px;
+  max-width: min(460px, calc(100% - 24px));
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 14px;
+  color: var(--soc-muted);
   font-size: 12px;
+}
+.walk-menu-recentre {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--glass-line);
+  border-radius: 50%;
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow);
+  color: var(--accent);
   cursor: pointer;
 }
-.walk-menu-note {
-  margin: 0;
-  font-size: 12px;
-  color: rgba(238, 243, 246, 0.62);
+.walk-menu-recentre:hover {
+  background: var(--glass-bg-hover);
 }
-.walk-menu-settings,
+
+/* Settings: a grouped list, a heading over each group and a hairline between its rows. */
+.walk-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 600px;
+  margin: 10px auto 0;
+}
+.walk-menu-list .walk-menu-group {
+  display: flex;
+  flex-direction: column;
+}
+.walk-menu-list h3 {
+  margin: 0 0 7px 16px;
+}
+.walk-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--glass-line);
+  border-top-width: 0;
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  color: var(--soc-ink);
+  font: 500 14px var(--font);
+  text-align: left;
+  text-decoration: none;
+}
+.walk-menu-row + .walk-menu-row {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+h3 + .walk-menu-row {
+  border-top-width: 1px;
+  border-radius: 14px 14px 0 0;
+}
+.walk-menu-row:last-child {
+  border-radius: 0 0 14px 14px;
+}
+h3 + .walk-menu-row:last-child {
+  border-radius: 14px;
+}
+.walk-menu-row-label {
+  display: inline-flex;
+  flex: 1 0 auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.walk-menu-row-value {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--soc-muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.walk-menu-row.is-link {
+  padding-right: 16px;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-out);
+}
+.walk-menu-row.is-link > .icon {
+  flex: none;
+  color: var(--soc-muted);
+}
+.walk-menu-row.is-link:hover {
+  background: var(--glass-bg-hover);
+}
+/* A switch, as on a phone's settings: the accent when on. */
+.walk-menu-switch {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  margin-right: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  cursor: pointer;
+  transition: background-color 180ms var(--ease-out);
+}
+.walk-menu-switch span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: transform 180ms var(--ease-out);
+}
+.walk-menu-switch[aria-checked="true"] {
+  background: var(--accent);
+}
+.walk-menu-switch[aria-checked="true"] span {
+  transform: translateX(18px);
+}
+
+/* Controls: a card for each way of getting about, the action on the left and its keys on the right. */
 .walk-menu-controls {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 16px;
-  max-width: 1000px;
-  margin: 0 auto;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  align-items: start;
+  gap: 14px;
+  max-width: 1080px;
+  margin: 10px auto 0;
 }
-.walk-menu-settings section,
-.walk-menu-controls section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 14px;
-  background: rgba(14, 22, 30, 0.86);
-}
-.walk-menu-controls .walk-menu-note {
+.walk-menu-controls > .walk-menu-note {
   grid-column: 1 / -1;
 }
-.walk-menu h3 {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--soc-accent);
+.walk-menu-controls .walk-menu-group {
+  padding: 14px 16px 6px;
+  border: 1px solid var(--glass-line);
+  border-radius: 16px;
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+.walk-menu-controls h3 {
+  margin-bottom: 6px;
+  color: var(--soc-ink);
 }
 .walk-menu-controls .walk-keys {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
+  display: block;
+  font-size: 13px;
 }
 .walk-menu-controls .walk-keys li {
-  display: grid;
-  grid-template-columns: 96px 1fr;
-  width: 100%;
-}
-.walk-menu-choice {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
-.walk-menu-choice button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
+.walk-menu-controls h3 + .walk-keys li:first-child {
+  border-top: 0;
+}
+.walk-menu-controls .walk-keys-does {
+  order: -1;
   color: var(--soc-ink);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
 }
-.walk-menu-choice button[aria-pressed="true"] {
-  border-color: rgba(255, 180, 84, 0.7);
-  background: rgba(255, 180, 84, 0.18);
-  color: var(--soc-accent);
+.walk-menu-controls .walk-keys li.is-air .walk-keys-does {
+  color: var(--accent);
 }
+
 @media (max-width: 720px) {
+  .walk-menu {
+    gap: 10px;
+  }
   .walk-menu-bar {
-    flex-wrap: wrap;
-    gap: 6px 10px;
-    padding-top: 8px;
-    padding-bottom: 8px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "where end" "tabs tabs";
+    height: auto;
+    padding: 6px 6px 6px 14px;
+    border-radius: 22px;
+    row-gap: 6px;
   }
-  .walk-menu-brand,
-  .walk-menu-qe,
-  .walk-menu-place {
-    display: none;
-  }
-  .walk-menu-tabs {
-    order: 2;
-    flex-basis: 100%;
-    justify-content: space-between;
-  }
-  .walk-menu-tabs button {
-    font-size: 15px;
-    padding: 8px 6px;
+  .walk-menu-where {
+    grid-area: where;
   }
   .walk-menu-end {
-    margin-left: auto;
+    grid-area: end;
+  }
+  .walk-menu-tabs {
+    grid-area: tabs;
+  }
+  .walk-menu-qe,
+  .walk-menu-place,
+  .walk-menu-btn.is-primary .walk-menu-hint {
+    display: none;
+  }
+  .walk-menu-btn.is-primary {
+    padding-right: 14px;
+  }
+  .walk-menu-tabs,
+  .walk-menu-seg.is-tabs {
+    width: 100%;
+  }
+  .walk-menu-seg.is-tabs button {
+    flex: 1;
+    padding: 0 8px;
+  }
+  #walk-menu-exit span {
+    display: none;
+  }
+  #walk-menu-repo .walk-menu-row-value,
+  .walk-menu-row-label .walk-menu-hint {
+    display: none;
+  }
+  .walk-menu-btn {
+    padding: 0 12px;
   }
 }
 
-/* ---- The cover over a Street Walk started from the map (WalkLoader.tsx) ---------------------------- */
+/* ---- The cover over a Street Walk started from the map (WalkLoader.tsx): quiet, the site's own dark ---- */
 .walk-loader {
   position: absolute;
   inset: 0;
   z-index: 70;
   display: grid;
   place-items: center;
-  background:
-    radial-gradient(ellipse at 50% 120%, rgba(255, 180, 84, 0.16), transparent 60%),
-    radial-gradient(ellipse at 50% 40%, #142230, #0a1118 70%);
+  background: radial-gradient(ellipse at 50% 45%, #15222d, #0b131a 72%);
   color: var(--soc-ink);
-  transition: opacity 320ms ease-out;
+  transition: opacity 320ms var(--ease-out);
 }
 .walk-loader.is-fading {
   opacity: 0;
@@ -3139,21 +3314,29 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
-  width: min(360px, calc(100vw - 48px));
+  gap: 12px;
+  width: min(280px, calc(100vw - 48px));
   text-align: center;
 }
+.walk-loader-mark {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 4px;
+  border: 1px solid var(--glass-line);
+  border-radius: 50%;
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  color: var(--accent);
+}
 .walk-loader-title {
-  font-size: clamp(30px, 6vw, 46px);
-  font-weight: 850;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #fff4e2;
-  text-shadow: 0 0 22px rgba(255, 180, 84, 0.45);
+  font-size: 17px;
+  font-weight: 600;
 }
 .walk-loader-bar {
   width: 100%;
-  height: 4px;
+  height: 3px;
   overflow: hidden;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.1);
@@ -3162,37 +3345,45 @@
   display: block;
   height: 100%;
   border-radius: 2px;
-  background: linear-gradient(90deg, #ffb454, #ffd08a);
-  box-shadow: 0 0 10px rgba(255, 180, 84, 0.6);
-  transition: width 500ms ease-out;
+  background: var(--accent);
+  transition: width 500ms var(--ease-out);
 }
 .walk-loader-step {
   min-height: 1.4em;
   font-size: 13px;
-  color: rgba(238, 243, 246, 0.72);
+  color: var(--soc-muted);
 }
 .walk-loader-skip {
-  padding: 6px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--glass-line);
   border-radius: 999px;
   background: transparent;
-  color: rgba(238, 243, 246, 0.72);
-  font: inherit;
-  font-size: 12px;
+  color: var(--soc-muted);
+  font: 600 12px var(--font);
   cursor: pointer;
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
 }
 .walk-loader-skip:hover {
-  border-color: rgba(255, 180, 84, 0.6);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--soc-ink);
 }
 .walk-loader-note {
+  position: absolute;
+  bottom: max(20px, env(safe-area-inset-bottom, 0px));
+  left: 0;
+  right: 0;
   font-size: 11px;
-  color: rgba(238, 243, 246, 0.45);
+  color: var(--soc-muted);
+  opacity: 0.7;
+  text-align: center;
 }
 @media (prefers-reduced-motion: reduce) {
   .walk-loader,
   .walk-loader-bar span,
   .walk-menu,
+  .walk-menu-switch,
+  .walk-menu-switch span,
   .campus-ride-keys {
     transition: none;
     animation: none;

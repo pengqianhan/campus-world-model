@@ -80,18 +80,20 @@ function layersNow(): Layers | undefined {
   return made;
 }
 
-/** Colours of the map, in the site's own dark glass. */
+/** Colours of the map, in the site's own dark glass: quiet greys, the accent only for the route. */
 const INK = {
-  ground: "#16222d",
-  road: "rgba(214, 224, 232, 0.16)",
-  major: "rgba(214, 224, 232, 0.28)",
-  other: "rgba(160, 176, 190, 0.22)",
-  building: "rgba(126, 196, 214, 0.42)",
-  edge: "rgba(160, 222, 236, 0.55)",
-  trail: "#ffb454",
-  ride: "#7fd6a4",
+  ground: "#121b23",
+  road: "rgba(255, 255, 255, 0.1)",
+  major: "rgba(255, 255, 255, 0.17)",
+  other: "rgba(255, 255, 255, 0.07)",
+  building: "rgba(150, 178, 198, 0.3)",
+  edge: "rgba(196, 218, 232, 0.32)",
+  ride: "#6ed3c8",
   me: "#ffffff",
 };
+
+/** The accent, read once from the stylesheet. */
+let routeInk = "";
 
 /** How a map is drawn: its middle in metres, metres a pixel, and whether to draw the rides. */
 export interface MapView {
@@ -126,6 +128,8 @@ export function drawWalkMap(ctx: CanvasRenderingContext2D, w: number, h: number,
 
   ctx.fillStyle = INK.ground;
   ctx.fillRect(0, 0, w, h);
+  // The route in the site's accent, as the stylesheet gives it.
+  routeInk ||= getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#ffb454";
   const l = layersNow();
   if (l) {
     ctx.lineCap = "round";
@@ -149,7 +153,7 @@ export function drawWalkMap(ctx: CanvasRenderingContext2D, w: number, h: number,
     }
     ctx.fillStyle = INK.building;
     ctx.strokeStyle = INK.edge;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 0.75;
     for (const s of l.buildings) {
       if (off(s)) continue;
       path(s, true);
@@ -159,7 +163,7 @@ export function drawWalkMap(ctx: CanvasRenderingContext2D, w: number, h: number,
   }
 
   // The way it has come.
-  ctx.strokeStyle = INK.trail;
+  ctx.strokeStyle = routeInk;
   ctx.lineWidth = Math.max(2, Math.min(4, 3 / Math.sqrt(scale)));
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
@@ -174,7 +178,7 @@ export function drawWalkMap(ctx: CanvasRenderingContext2D, w: number, h: number,
   if (!me) return;
   // The rides parked about, as small rings.
   ctx.strokeStyle = INK.ride;
-  ctx.fillStyle = "rgba(127, 214, 164, 0.3)";
+  ctx.fillStyle = "rgba(110, 211, 200, 0.25)";
   ctx.lineWidth = 2;
   for (const r of me.rides) {
     ctx.beginPath();

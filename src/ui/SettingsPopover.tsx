@@ -39,7 +39,12 @@ export function SettingsPopover() {
     };
   }, [open]);
 
-  if (!open) return null;
+  // In Street Walk the Esc menu's Settings page stands in for this one (WalkMenu.tsx), so it shuts as a walk starts.
+  const walkMode = walkerOn.value && !gameOn.value;
+  useEffect(() => {
+    if (walkMode && settingsOpen.peek()) settingsOpen.value = false;
+  }, [walkMode]);
+  if (!open || walkMode) return null;
 
   const w = shown.value;
   const s = status.value;
