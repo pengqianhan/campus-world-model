@@ -66,7 +66,7 @@ export function StatusPanel() {
   // The layers the school's data says are absent, one line for each kind of verdict; About says why.
   const absent = absentLayers(d);
   const list = new Intl.ListFormat(intlLocale(), { type: "conjunction" });
-  const absentLines = (["needs-permission", "not-published"] as const)
+  const absentLines = (["needs-permission", "not-published", "not-used"] as const)
     .map((verdict) => ({ verdict, layers: absent.filter((a) => a.verdict === verdict).map((a) => t(`status.layer.${a.layer}`)) }))
     .filter((g) => g.layers.length > 0);
   return (

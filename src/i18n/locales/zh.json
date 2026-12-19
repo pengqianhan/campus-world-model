@@ -345,7 +345,8 @@
     "hintBuildingsNames": "点击建筑查看名称与高度。",
     "absent": {
       "needs-permission": "尚待授权才可显示：{layers}。",
-      "not-published": "暂无可供使用的公开数据来源：{layers}。"
+      "not-published": "暂无可供使用的公开数据来源：{layers}。",
+      "not-used": "唯一的来源是无法及时更新的固定文件，因此不显示：{layers}。"
     },
     "layer": {
       "indoor": "楼层与房间",
@@ -854,8 +855,8 @@
     }
   },
   "picker": {
-    "documentTitle": "校园世界模型：新西兰大学的 3D 校园地图（非官方学生项目）",
-    "description": "新西兰各大学的非官方学生 3D 校园地图：在校园里漫步、遇见在那里的人，找到楼宇和教室。与任何大学均无官方关联。",
+    "documentTitle": "校园世界模型：世界各地大学的 3D 校园地图（非官方学生项目）",
+    "description": "世界各地大学的非官方学生 3D 校园地图：在校园里漫步、遇见在那里的人，找到楼宇和教室。与任何大学均无官方关联。",
     "heading": "校园世界模型",
     "lead": "每座校园都是一张可以漫步、可以遇见他人的 3D 地图。请选择一座校园。",
     "notice": "非官方学生项目，与任何大学均无官方关联。",
@@ -868,7 +869,7 @@
     },
     "snapshot": "校园快照：{date}",
     "timetable": "有课表",
-    "pictures": "每张图片就是该校园自己的地图，由 OpenStreetMap 和 LINZ 的数据绘制。",
+    "pictures": "每张图片就是该校园自己的地图，由 OpenStreetMap 的数据绘制在公开的地面高程上（新西兰用 LINZ，其他地方用 SRTM）。",
     "picturesLink": "署名与许可",
     "notFound": {
       "documentTitle": "页面不存在 · 校园世界模型（非官方学生项目）",

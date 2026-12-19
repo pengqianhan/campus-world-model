@@ -152,6 +152,9 @@ describe("the root and the page for an unknown path", () => {
     // Waikato's and Lincoln's lines have no name in te reo Māori: their recons give none, and their own sites are closed to this project.
     expect(line("waikato")).toMatchObject({ site: "Waikato World Model", name: "The University of Waikato", reo: undefined, city: "Hamilton", form: "Buildings only" });
     expect(line("lincoln")).toMatchObject({ site: "Lincoln World Model", name: "Lincoln University", reo: undefined, city: "Lincoln", form: "Buildings only" });
+    // Nanjing University stands under its own country, China, after New Zealand's schools.
+    expect(line("nju")).toMatchObject({ site: "NJU World Model", name: "Nanjing University", reo: undefined, city: "Nanjing", country: "China", form: "Buildings only" });
+    expect(pages.index.indexOf('<li data-school="nju">')).toBeGreaterThan(pages.index.indexOf('<h2 class="country">China</h2>'));
     // each school's name in te reo Māori stands under its English name, marked as te reo Māori
     expect(pages.index).toContain('<p class="reo" lang="mi">Waipapa Taumata Rau</p>');
     expect(pages.index).toContain("<h1>Campus World Model</h1>");
@@ -165,7 +168,7 @@ describe("the root and the page for an unknown path", () => {
     words.picker.schools.lincoln!.country = "Elsewhere";
     const html = pickerPages(schools, words as unknown as Words).index;
     const headings = [...html.matchAll(/<h2 class="country">([^<]*)<\/h2>\n<ul class="schools" aria-label="([^"]*)">/g)].map((m) => [m[1], m[2]]);
-    expect(headings).toEqual([[OWN_COUNTRY, OWN_COUNTRY], ["Elsewhere", "Elsewhere"]]);
+    expect(headings).toEqual([[OWN_COUNTRY, OWN_COUNTRY], ["Elsewhere", "Elsewhere"], ["China", "China"]]);
     expect(html.indexOf('<li data-school="lincoln">')).toBeGreaterThan(html.indexOf('<h2 class="country">Elsewhere</h2>'));
     expect(html.indexOf('<li data-school="waikato">')).toBeLessThan(html.indexOf('<h2 class="country">Elsewhere</h2>'));
   });

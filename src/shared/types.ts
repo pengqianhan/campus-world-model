@@ -301,9 +301,11 @@ export type Layer = "buildings" | "indoor" | "timetable" | "calendar" | "subject
 
 /**
  * A layer's verdict: "usable"; "needs-permission" where the school publishes the layer and its
- * terms or robots.txt hold it back; "not-published" where no source has it.
+ * terms or robots.txt hold it back; "not-published" where no source has it; "not-used" where its
+ * only source is a fixed file (a PDF) the site cannot fetch again to keep up to date, so the
+ * maintainer chose not to show it.
  */
-export type LayerVerdict = "usable" | "needs-permission" | "not-published";
+export type LayerVerdict = "usable" | "needs-permission" | "not-published" | "not-used";
 
 export interface Meta {
   version: 1;

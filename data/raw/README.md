@@ -2,7 +2,8 @@
 
 Raw responses from data sources are cached here by `scripts/lib/snapshot.ts`.
 Everything in this folder is gitignored except `osm/` (OpenStreetMap data, ODbL), `terrain/`
-(elevation tiles holding the LINZ 8 m DEM, CC BY 3.0 NZ) and this file.
+(elevation tiles holding the LINZ 8 m DEM, CC BY 3.0 NZ, in New Zealand, and SRTM and GMTED2010 of the
+U.S. Geological Survey, in the public domain, elsewhere) and this file.
 `../sources.json` records the URL, fetch time, size and sha256 of every snapshot.
 
 `overpass-closed.txt` (gitignored) records each Overpass instance that refused a query (401, 403), sent
