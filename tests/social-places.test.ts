@@ -1,5 +1,6 @@
 // Where people meet on each school's map (src/schools/<id>/social.ts, src/shared/socialPlaces.ts): every school the
-// site holds has its own places, each named as its source writes it and standing on open ground beside it.
+// site holds has its own places, each named as its source writes it and standing on open ground beside it. So does a
+// school that has a descriptor and waits for the maintainer to put it on the list (.github/schools.json).
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseSchoolList } from "../scripts/lib/school-list.ts";
@@ -32,17 +33,19 @@ const ringDist = (p: Pt, r: Ring) => {
 };
 
 describe("social places", () => {
-  it("are there for every school the site holds, and for no other", () => {
-    expect([...SOCIAL_SCHOOLS].sort()).toEqual([...ids].sort());
+  it("are there for every school the site holds, and for no school without a descriptor", () => {
+    for (const id of ids) expect(SOCIAL_SCHOOLS, id).toContain(id);
+    for (const id of SOCIAL_SCHOOLS) expect(descriptors[`../src/schools/${id}/school.ts`], id).toBeDefined();
   });
 
-  for (const id of ids) {
+  for (const id of SOCIAL_SCHOOLS) {
     describe(id, () => {
       const social = socialOf(id)!;
-      const campus = readJson<CampusData>(`public/data/${id}/campus.json`);
+      // Read in each test, so a school whose data is not built yet fails its own tests and no other school's.
+      const campus = () => readJson<CampusData>(`public/data/${id}/campus.json`);
 
       it("start a figure at a place of its own, on the campus its map opens on, beside its library where the source names one", () => {
-        const opens = campus.campuses.find((c) => c.id === social.campus);
+        const opens = campus().campuses.find((c) => c.id === social.campus);
         expect(opens?.onMap).toBe(true);
         const names = social.places.map((p) => p.name);
         expect(new Set(names).size).toBe(names.length);
@@ -61,11 +64,11 @@ describe("social places", () => {
       // The University of Auckland's places are kept as they were, most at a building's middle (src/schools/uoa/social.ts).
       it.skipIf(id === "uoa")("stand on open ground beside the element their name comes from", () => {
         const context = readJson<{ buildings: { p: number[] }[] }>(`public/data/${id}/context.json`);
-        const walls: Ring[] = [...campus.buildings.flatMap((b) => b.outline.map(tenths)), ...context.buildings.map((b) => tenths(b.p))];
+        const walls: Ring[] = [...campus().buildings.flatMap((b) => b.outline.map(tenths)), ...context.buildings.map((b) => tenths(b.p))];
         const raw = readJson<{ elements: { type: string; id: number; tags?: Record<string, string>; geometry?: { lat: number; lon: number }[]; members?: { role: string; geometry?: { lat: number; lon: number }[] }[] }[] }>(
           `data/raw/${descriptor(id).areas.central.osm}`,
         );
-        const project = makeProjector(campus.origin);
+        const project = makeProjector(campus().origin);
         for (const place of social.places) {
           for (const wall of walls) {
             expect(pointInRing(place.at, wall), `${place.name} inside a building`).toBe(false);

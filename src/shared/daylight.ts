@@ -1,12 +1,12 @@
-// Where the sun stands over a school at a given Auckland date and time, and how dark it is. The place
+// Where the sun stands over a school at a given date and time on its clocks, and how dark it is. The place
 // is the school's descriptor's `sun` (the City Campus for the University of Auckland), passed in.
 // The sun's position uses NOAA's published solar-position equations (after Meeus), good to well
 // under a degree for any year this site will see; that is far closer than the scene can show.
 import type { School } from "./school.ts";
-import { aucklandInstant } from "./time.ts";
+import { schoolZone, zoneInstant } from "./time.ts";
 
 /** The part of a descriptor this file reads: where the sun is computed for every campus on its map. */
-export type SunSchool = Pick<School, "sun">;
+export type SunSchool = Pick<School, "sun" | "timeZone">;
 
 const RAD = Math.PI / 180;
 
@@ -46,9 +46,9 @@ export function sunPosition(instant: Date, lat: number, lon: number): { azimuth:
   return { azimuth, elevation };
 }
 
-/** The sun over the school when Auckland clocks show this date and time. */
+/** The sun over the school when its clocks (Auckland's, unless it names its own zone) show this date and time. */
 export function sunAt(school: SunSchool, date: string, minutes: number): { azimuth: number; elevation: number } {
-  return sunPosition(aucklandInstant(date, minutes), school.sun.lat, school.sun.lon);
+  return sunPosition(zoneInstant(date, minutes, schoolZone(school)), school.sun.lat, school.sun.lon);
 }
 
 /**
@@ -58,4 +58,14 @@ export function sunAt(school: SunSchool, date: string, minutes: number): { azimu
 export function nightAmount(school: SunSchool, date: string, minutes: number): number {
   const k = Math.max(0, Math.min(1, (6 - sunAt(school, date, minutes).elevation) / 14));
   return k * k * (3 - 2 * k);
+}
+
+/**
+ * The month of the southern year that has the season of a school's month: the trees' seasons
+ * (leafState in src/scene/street/crowns.ts, and the map's deciduous crowns) follow the southern
+ * year. South of the equator it is the month itself; north of it, the month six months on, so
+ * leaves turn in October and November. 0, a month not yet known, stays 0.
+ */
+export function seasonMonth(school: Pick<School, "sun">, month: number): number {
+  return school.sun.lat < 0 || month < 1 ? month : ((month + 5) % 12) + 1;
 }

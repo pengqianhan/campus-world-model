@@ -47,9 +47,13 @@ export interface OsmBuildingRule {
   /**
    * The school's campuses, one for each area of its map that holds one (`area`, an id in its
    * `areas`), with the name the school's own page gives it. A building belongs to the campus of
-   * the area it stands in.
+   * the area it stands in. `grounds` is the element OpenStreetMap maps as the campus's grounds
+   * (amenity=university), as `${type}/${id}`, for a school whose buildings carry no tag that says
+   * whose they are (Nanjing University's). Where every campus gives its grounds, an element is
+   * considered only when the middle of its outline lies inside the grounds of the campus of its area;
+   * every other building is surroundings.
    */
-  campuses: readonly { id: string; name: string; area: string }[];
+  campuses: readonly { id: string; name: string; area: string; grounds?: string }[];
   /**
    * An element is considered when it is a building or a building part and one of these holds for
    * its tags. Every other element is surroundings, which buildContext draws.
@@ -106,6 +110,12 @@ export interface School {
   origin: { lat: number; lon: number };
   /** Where the sun is computed for every campus on its map. */
   sun: { lat: number; lon: number };
+  /**
+   * The IANA time zone its clocks keep, where it is not Pacific/Auckland, the zone of every school in
+   * New Zealand: the clock of Now mode, the time panel and the sun read it (schoolZone in
+   * src/shared/time.ts).
+   */
+  timeZone?: string;
   /** The address the weather of Now mode is asked for. */
   weather: string;
   /** Width in metres to show for each campus in the central area, by campus id. */
@@ -123,6 +133,12 @@ export interface School {
    * school whose own campus map gives its buildings: the University of Auckland's.
    */
   osmBuildings?: OsmBuildingRule;
+  /**
+   * The source of the ground's heights, for a school outside New Zealand: the name and the licence
+   * line of its elevation tiles' source in meta.json, which About shows in the school's own row.
+   * Absent for a school in New Zealand, where the tiles hold Land Information New Zealand's model.
+   */
+  terrain?: { name: string; licence: string };
   /**
    * Each layer's verdict, from the school's research report (docs/schools/<id>.md); the pipeline
    * writes it into meta.json. Absent for the University of Auckland, whose meta.json has none.

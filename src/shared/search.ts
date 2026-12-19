@@ -1,9 +1,10 @@
-// Text matching for the search box: case-insensitive, macron-insensitive, punctuation-tolerant.
+// Text matching for the search box: case-insensitive, macron-insensitive, punctuation-tolerant, in
+// any script (Nanjing University's buildings are named in Chinese).
 
 /**
  * Folds text for comparison: lower case, diacritics removed (so "Maori" matches "Māori"),
- * typographic apostrophes and ʻokina dropped, everything else that is not a letter or digit
- * turned into a single space.
+ * typographic apostrophes and ʻokina dropped, everything else that is not a letter or digit of
+ * some script turned into a single space.
  */
 export function fold(text: string): string {
   return text
@@ -11,7 +12,7 @@ export function fold(text: string): string {
     .replace(/[̀-ͯ]/g, "")
     .replace(/[‘’ʻʼ'`]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
 

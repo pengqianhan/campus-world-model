@@ -6,7 +6,9 @@
 // which elements are the school's. Each building gets its name or `ref` (or, unnamed, its block
 // code on that map), its outline, a height by the rule below with `heightSource`, and `osm`, the
 // element it comes from. It gets no floors and no rooms. Every candidate the rule leaves out goes
-// to `buildingExclusions` with the reason of the step that left it out, or of the table.
+// to `buildingExclusions` with the reason of the step that left it out, or of the table. A school
+// whose campuses give their grounds (`grounds`, the amenity=university element of each) considers
+// only the buildings that stand inside them.
 import { cleanRing, encodeRing, pointInRing, ringArea, ringCentroid, simplifyRing, type Ring } from "../../src/shared/geo.ts";
 import type { CampusMapRow, OsmBuildingRule, TagTest } from "../../src/shared/school.ts";
 import type { Building, BuildingExclusion, CampusData, FloorPlans, RoomIndex } from "../../src/shared/types.ts";
@@ -149,9 +151,27 @@ export function buildOsmCampus(
     const missing = named.filter((osm) => !buildings.has(osm));
     if (missing.length) throw new Error(`The campus map's table names elements that are not buildings in the snapshots: ${missing.join(", ")}`);
   }
+  // The grounds of each campus whose rule gives them, by area: a building is considered only when
+  // its middle lies inside the grounds of the campus of the area whose snapshot holds it.
+  const grounds = new Map<string, Ring>();
+  const someGrounds = rule.campuses.filter((c) => c.grounds !== undefined).length;
+  if (someGrounds > 0 && someGrounds < rule.campuses.length) throw new Error("Either every campus of the rule gives its grounds, or none does");
+  for (const c of rule.campuses) {
+    if (c.grounds === undefined) continue;
+    const found = elements.find(({ e, area }) => area === c.area && `${e.type}/${e.id}` === c.grounds);
+    const rings = found ? outerRings(found.e, frame.project) : [];
+    if (rings.length !== 1) throw new Error(`The grounds of the campus "${c.id}", ${c.grounds}, are not one closed outline in the snapshot of the area "${c.area}"`);
+    grounds.set(c.area, rings[0]!);
+  }
+  const inGrounds = (e: OsmElement, area: string): boolean => {
+    const ring = grounds.get(area);
+    const outer = ring ? outerRings(e, frame.project)[0] : undefined;
+    return ring !== undefined && outer !== undefined && outer.length >= 3 && pointInRing(ringCentroid(outer), ring);
+  };
   for (const { e, area } of elements) {
     const tags = e.tags ?? {};
     const osmId = `${e.type}/${e.id}`;
+    if (grounds.size > 0 && (!isBuilding(tags) || !inGrounds(e, area))) continue;
     const verdict = decide(rule, tags, osmId);
     if (!verdict) continue;
     if (seen.has(osmId)) continue;

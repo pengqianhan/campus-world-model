@@ -22,6 +22,15 @@ describe("text folding", () => {
     expect(compact("COMPSCI 101")).toBe("compsci101");
     expect(compact("303-G23")).toBe("303g23");
   });
+
+  it("keeps letters and digits of every script, so Chinese names are found", () => {
+    expect(fold("杜厦图书馆")).toBe("杜厦图书馆");
+    expect(fold("Xianlin Campus 仙林校区")).toBe("xianlin campus 仙林校区");
+    expect(fold("仙Ⅱ-306")).toBe("仙ⅱ 306");
+    const index = buildIndex([{ item: "library", text: ["杜厦图书馆"] }, { item: "hall", text: ["逸夫楼"] }]);
+    expect(search(index, "图书馆").map((h) => h.item)).toEqual(["library"]);
+    expect(search(index, "逸夫").map((h) => h.item)).toEqual(["hall"]);
+  });
 });
 
 describe("search over the published data", () => {

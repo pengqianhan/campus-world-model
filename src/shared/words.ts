@@ -33,6 +33,13 @@ export const SCHOOL_KEYS: readonly string[] = [
  */
 export const TERM_KEYS: readonly string[] = ["time.noCalendar", "status.layer.calendar"];
 
+/**
+ * The keys that name the time zone: Auckland's, which every school in New Zealand keeps. A school
+ * that names another zone (School.timeZone) replaces them; no other school does.
+ * tests/schools.test.ts checks both.
+ */
+export const ZONE_KEYS: readonly string[] = ["time.nowHelp", "time.auckland"];
+
 /** A copy of `base` with every string of `overlay` in its place; keys only in `overlay` are added. */
 export function overlayWords(base: Words, overlay: Words | undefined): Words {
   if (!overlay) return base;

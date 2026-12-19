@@ -1,0 +1,50 @@
+{
+  "app": {
+    "title": "NJU World Model",
+    "tagline": "Unofficial map",
+    "documentTitle": "NJU World Model (unofficial student project)",
+    "description": "Unofficial student-made 3D map of the buildings of Nanjing University's Xianlin, Gulou and Pukou campuses, drawn from OpenStreetMap. Not affiliated with Nanjing University.",
+    "ogDescription": "See the buildings of Nanjing University's Xianlin, Gulou and Pukou campuses on a 3D model of the place, drawn from OpenStreetMap. Unofficial; not affiliated with Nanjing University.",
+    "noscript": "NJU World Model is an unofficial 3D map of the buildings of Nanjing University's campuses. It needs JavaScript and WebGL to run. It is not affiliated with Nanjing University.",
+    "loading": "Loading the Xianlin campus…",
+    "loadError": "The map data could not be loaded. Check your connection and reload the page.",
+    "noWebgl": "This browser could not start WebGL, so the 3D map is not shown. Search for buildings still works.",
+    "skipToSearch": "Skip to building search",
+    "sceneLabel": "3D map of Nanjing University's Xianlin, Gulou and Pukou campuses. Drag to rotate, scroll or pinch to zoom, right-drag or two fingers to move."
+  },
+  "about": {
+    "unofficial": "NJU World Model is made by a student for students. It is not affiliated with, endorsed by or maintained by Nanjing University (南京大学), and it uses no University logo. Its colours are the project's own, the same for every school, and none is taken from the University. It shows the University's Xianlin, Gulou and Pukou campuses from OpenStreetMap, and its semester dates from the University's calendar. For anything that matters, check the University's own maps and your own timetable.",
+    "limits": {
+      "timetable": "No class times. The University's undergraduate office publishes each semester's undergraduate timetable as PDF files that anyone can open. The only terms found for them say \"All Rights Reserved\", and reading them needs a PDF reader that this project does not have. So the site does not use them for now. Nothing here is made up to fill the gap.",
+      "timetableLoaded": "Class times come from a snapshot of the University's published timetable taken on {date}. Rooms and times change during the semester; your own timetable is the authority.",
+      "scheduled": "A timetabled class is not the same as an occupied room. Classes are cancelled, moved and held online, and rooms are used for things that are not on the timetable.",
+      "heights": "Each of the University's buildings is one block on its OpenStreetMap outline, with no floors. Its height comes from OpenStreetMap: its height tag where it has one; else its number of levels, {height} m each; else 6.5 m, or 10 m for a building over 900 m², the defaults of the surrounding buildings. The building card says which. None of these heights is surveyed, and most buildings, above all at Gulou and Pukou, stand at a default. The windows and the rim round each roof are drawn by rule and say nothing about the real walls and roofs. The ground's heights come from the Shuttle Radar Topography Mission of 2000, about 30 m between its points: it is coarse, and where trees or buildings stood it measured their tops, not the ground. A building stands on the ground under its middle; on a slope its uphill side goes into the hill and a footing fills the gap below the other side.",
+      "rooms": "No floors and no rooms. No floor plans or room outlines of the University's buildings were found in any source that anyone can open: its campus map is a panorama tour with no building or room data. So each building is one block, and nothing inside it is drawn.",
+      "campuses": "The Xianlin, Gulou and Pukou campuses are modelled, each in its own patch of surroundings; the map jumps between them. OpenStreetMap ties almost none of the buildings to the University by its tags, so a building is drawn as the University's when its middle lies inside the grounds OpenStreetMap maps for the campus and OpenStreetMap gives it a name. Buildings with no name are drawn among the surroundings. Student halls, staff housing, guest houses and childcare centres stay unnamed among the surroundings. The Suzhou campus is not modelled: OpenStreetMap maps its grounds but no building inside them. Building names are the ones OpenStreetMap gives, in Chinese.",
+      "context": "Surrounding buildings, streets and trees come from OpenStreetMap. Where it maps a building in parts or gives a roof a shape, those are drawn, the roof in a simplified form. Where a height is not mapped, a default is used. In the walker views every building, the University's and the rest, is drawn with storeys from its height, windows, and walls of plaster, brick, concrete, stone, glass or weatherboard chosen by rule from where it stands; none of it says what a real building looks like, and there are no doors, since none are mapped. The ground there is drawn by rule as well, on the streets, paths, railways, parks and ponds OpenStreetMap maps: asphalt with white lines, kerbs, paving slabs, steps, sleepers and rails, lawns and water, and grass and bare earth elsewhere. Its widths, lines and kerbs say nothing about the real ones, and there are no crossings, arrows or signs, since none are mapped. A tree standing alone is where OpenStreetMap maps it; its size and shape are drawn by rule, and in the walker views so are its leaves, its bark and the way it sways in a light breeze, the same every day; none of it says what kind of tree it is. Trees OpenStreetMap tags as deciduous turn in October and November, stand bare from December to February and come into leaf in March and April, the seasons of the northern hemisphere; the rest are drawn evergreen. Trees inside woodland areas are scattered for decoration.",
+      "walker": "The walker is a made-up figure, not a person: it stands for nobody, and nothing about where it goes leaves your browser. Its walks are planned round the buildings on the map and along OpenStreetMap's paths and streets, off motorways except over footbridges. Doors and entrances are not mapped, so a walk to a building ends beside its nearest wall, and it passes gates, fences and kerbs the map does not have. Its fictional student body wears a locally saved outfit and uses the CC0 skeleton and animations from Quaternius. It appears in the project's own colours, none taken from Nanjing University. Where a building or a tree hides it, its shape shows through. It can also ride a made-up electric scooter on the same ways, at up to 25 km/h, or fly a made-up drone in its place, up to 120 m above the ground and over the roofs as high as the map draws them, which for most buildings are estimated. Neither is any real make, and their colours are the project's own. An agent can steer it on your own computer through the scripts in the source code. The walk has a game, Study Quest, off until you start it: its villains (the DDL, Procrastination, Distraction, Plagiarism, Exam Anxiety and the Final Exam), its books, notes and coffee and its quests are made up. None of them is anything on the campus or stands for a real class, course, person, room or due date; a quest names a building only as a place to go. Its progress is kept only until you close the page; its best grade and its settings stay in your browser, and nothing leaves it.",
+      "subjects": "No course list. The University publishes the programmes of its schools as PDF files that anyone can open, with the same terms as its timetable, so the site does not take them for now.",
+      "calendar": "Semester dates come from the University's calendar for 2026-2027 (南京大学2026-2027学年校历), transcribed by hand; the calendar itself is the authority. Public holidays, and the weekend days worked in exchange for them, are in a separate notice that was not read, so a holiday shows as an ordinary day.",
+      "daylight": "The sun stands where it does over the Xianlin campus at the date and time shown, on China's clocks (UTC+8), from NOAA's published solar-position equations; below 10° above the horizon it is drawn at 10°, so that shadows stay on the map. Night falls as the sun goes from 6° above the horizon to 8° below. In Now mode the cloud, rain and fog follow Open-Meteo's current weather for the Xianlin campus, and the falling rain is drawn by rule; Preview shows a clear sky, because past and future weather are not known here."
+    },
+    "privacy": "The site has no accounts and sets no cookies. It holds no names of people. Only the copy at campusworldmodel.com is counted: there Cloudflare, which serves the site, counts page views and visits with its Web Analytics. It stores nothing in your browser and does not record which building you look at; a content blocker may stop it. If the weather line is shown, your browser asks Open-Meteo for the current weather at Nanjing University's Xianlin campus; nothing about you is sent beyond that request. A walk with the walker stays in your browser: where it goes, what it says and what it wears are not sent anywhere. The walk's game keeps its best grade, its sound and motion settings and which of its first prompts you have seen in your browser's own storage, and sends nothing anywhere."
+  },
+  "attribution": {
+    "short": "© OpenStreetMap · Terrain: SRTM, U.S. Geological Survey"
+  },
+  "room": {
+    "noTimetableWhy": "The University's class times are not used by this site for now, so it cannot say what is scheduled here. See About for details."
+  },
+  "search": {
+    "placeholder": "Building name (逸夫楼, 图书馆)…",
+    "hint": "Type a building's name as OpenStreetMap gives it, in Chinese, for example 逸夫楼 or 杜厦图书馆. Rooms and courses are not shown: see About.",
+    "noResultsHint": "Nanjing University's buildings are found by the names OpenStreetMap gives them, in Chinese, and only the named buildings inside each campus's grounds are on the map."
+  },
+  "time": {
+    "nowHelp": "Follows the current time in Nanjing.",
+    "auckland": "China time (UTC+8)"
+  },
+  "weather": {
+    "label": "Weather at the Xianlin campus"
+  }
+}

@@ -1,12 +1,21 @@
 // Snapshot OpenStreetMap context geometry (surrounding buildings, streets, parks, trees) with one
 // Overpass query for each area the map draws (scripts/lib/areas.ts): the City / Grafton /
-// Newmarket area, and each campus or building away from it.
+// Newmarket area, and each campus or building away from it. For a school whose campuses give their
+// grounds (OsmBuildingRule.campuses[].grounds) the query asks for the grounds of universities
+// (amenity=university) too; for every other school it is the same query as before.
 // OSM data is © OpenStreetMap contributors, ODbL 1.0, so these snapshots are committed.
 import fs from "node:fs";
 import path from "node:path";
 import { AREAS, type SceneArea } from "./lib/areas.ts";
 import { askOverpass, closedOnDisk } from "./lib/overpass.ts";
+import { school } from "./lib/school.ts";
 import { RAW_DIR, snapshot } from "./lib/snapshot.ts";
+
+const GROUNDS = school.osmBuildings?.campuses.some((c) => c.grounds !== undefined)
+  ? `
+  way["amenity"="university"];
+  relation["amenity"="university"];`
+  : "";
 
 const query = (area: SceneArea) => `
 [out:json][timeout:180][bbox:${area.bbox.join(",")}];
@@ -22,7 +31,7 @@ const query = (area: SceneArea) => `
   way["natural"~"^(wood|water|scrub|grassland|tree_row)$"];
   relation["natural"~"^(wood|water)$"];
   way["waterway"];
-  node["natural"="tree"];
+  node["natural"="tree"];${GROUNDS}
 );
 out body geom qt;
 `;

@@ -1,4 +1,5 @@
-// Wall-clock time in Pacific/Auckland, independent of the viewer's own time zone.
+// Wall-clock time in a school's time zone, independent of the viewer's own time zone. Every school
+// in New Zealand keeps Pacific/Auckland time; a school elsewhere names its own zone (School.timeZone).
 //
 // Dates are ISO strings ("2026-10-13"), times of day are minutes after local midnight.
 // Date arithmetic is done on calendar dates (UTC noon anchors), never by adding
@@ -7,7 +8,7 @@
 export const AUCKLAND = "Pacific/Auckland";
 
 export interface WallTime {
-  /** ISO calendar date in Auckland. */
+  /** ISO calendar date in the zone. */
   date: string;
   /** Minutes after local midnight. */
   minutes: number;
@@ -15,20 +16,26 @@ export interface WallTime {
   weekday: number;
 }
 
-const partsFormat = new Intl.DateTimeFormat("en-GB", {
-  timeZone: AUCKLAND,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hourCycle: "h23",
-});
+/** One formatter for each zone, made when the zone is first read. */
+const partsFormats = new Map<string, Intl.DateTimeFormat>();
 
-function wallParts(instant: Date): { y: number; mo: number; d: number; h: number; mi: number; s: number } {
+function wallParts(instant: Date, zone: string): { y: number; mo: number; d: number; h: number; mi: number; s: number } {
+  let format = partsFormats.get(zone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-GB", {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    });
+    partsFormats.set(zone, format);
+  }
   const out: Record<string, number> = {};
-  for (const p of partsFormat.formatToParts(instant)) {
+  for (const p of format.formatToParts(instant)) {
     if (p.type !== "literal") out[p.type] = Number(p.value);
   }
   return { y: out.year!, mo: out.month!, d: out.day!, h: out.hour! % 24, mi: out.minute!, s: out.second! };
@@ -79,38 +86,59 @@ export function mondayOf(date: string): string {
   return addDays(date, 1 - isoWeekday(date));
 }
 
-/** The Auckland wall-clock reading of an instant. */
-export function aucklandWallTime(instant: Date = new Date()): WallTime {
-  const p = wallParts(instant);
+/** The wall-clock reading of an instant in a zone. */
+export function zoneWallTime(instant: Date, zone: string): WallTime {
+  const p = wallParts(instant, zone);
   const date = isoDate(p.y, p.mo, p.d);
   return { date, minutes: p.h * 60 + p.mi, weekday: isoWeekday(date) };
 }
 
-/** Auckland's offset from UTC at an instant, in minutes (+720 in winter, +780 during daylight saving). */
-export function aucklandOffsetMinutes(instant: Date): number {
-  const p = wallParts(instant);
+/** A zone's offset from UTC at an instant, in minutes. */
+export function zoneOffsetMinutes(instant: Date, zone: string): number {
+  const p = wallParts(instant, zone);
   const asUtc = Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi, p.s);
   return Math.round((asUtc - Math.floor(instant.getTime() / 1000) * 1000) / 60000);
 }
 
 /**
- * The instant at which Auckland clocks show the given date and time.
- * A time skipped by the spring-forward change (02:00-02:59 on the last Sunday of September)
- * is shifted forward by the skipped hour, as most date libraries do (02:30 becomes 03:30).
- * A time repeated by the autumn change maps to its first occurrence.
+ * The instant at which clocks in a zone show the given date and time.
+ * A time skipped by a spring-forward change (in Auckland 02:00-02:59 on the last Sunday of
+ * September) is shifted forward by the skipped hour, as most date libraries do (02:30 becomes 03:30).
+ * A time repeated by an autumn change maps to its first occurrence.
  */
-export function aucklandInstant(date: string, minutes: number): Date {
+export function zoneInstant(date: string, minutes: number, zone: string): Date {
   const p = parseIsoDate(date);
   if (!p) throw new Error(`bad date: ${date}`);
   const naive = Date.UTC(p.y, p.m - 1, p.d, 0, minutes);
-  // Try both possible offsets; keep the earliest instant whose wall time matches.
-  const candidates = [780, 720].map((off) => new Date(naive - off * 60000));
-  for (const c of candidates) {
-    const w = aucklandWallTime(c);
+  // The offsets in force a day either side, the larger first; keep the earliest instant whose wall time matches.
+  const offsets = [...new Set([-1, 1].map((d) => zoneOffsetMinutes(new Date(naive + d * 86400000), zone)))].sort((a, b) => b - a);
+  for (const off of offsets) {
+    const c = new Date(naive - off * 60000);
+    const w = zoneWallTime(c, zone);
     if (w.date === date && w.minutes === minutes) return c;
   }
   // Skipped time: apply the offset in force just before the gap, which lands one hour later on the clock.
-  return new Date(naive - aucklandOffsetMinutes(new Date(naive - 780 * 60000 - 3600000)) * 60000);
+  return new Date(naive - zoneOffsetMinutes(new Date(naive - offsets[0]! * 60000 - 3600000), zone) * 60000);
+}
+
+/** A school's zone: its own (School.timeZone), or Pacific/Auckland. */
+export function schoolZone(school: { timeZone?: string }): string {
+  return school.timeZone ?? AUCKLAND;
+}
+
+/** The Auckland wall-clock reading of an instant. */
+export function aucklandWallTime(instant: Date = new Date()): WallTime {
+  return zoneWallTime(instant, AUCKLAND);
+}
+
+/** Auckland's offset from UTC at an instant, in minutes (+720 in winter, +780 during daylight saving). */
+export function aucklandOffsetMinutes(instant: Date): number {
+  return zoneOffsetMinutes(instant, AUCKLAND);
+}
+
+/** The instant at which Auckland clocks show the given date and time (zoneInstant). */
+export function aucklandInstant(date: string, minutes: number): Date {
+  return zoneInstant(date, minutes, AUCKLAND);
 }
 
 export function formatMinutes(minutes: number): string {

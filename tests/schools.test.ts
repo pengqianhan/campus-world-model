@@ -4,7 +4,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { School, Words } from "../src/shared/school.ts";
 import type { CampusData } from "../src/shared/types.ts";
-import { SCHOOL_KEYS, TERM_KEYS, lookupWords, overlayWords, wordKeys } from "../src/shared/words.ts";
+import { SCHOOL_KEYS, TERM_KEYS, ZONE_KEYS, lookupWords, overlayWords, wordKeys } from "../src/shared/words.ts";
+import { AUCKLAND, schoolZone } from "../src/shared/time.ts";
 import { Vector3 } from "three";
 import { ownShadow, shadowCampus } from "../src/scene/CampusScene.ts";
 
@@ -31,18 +32,25 @@ describe("the schools", () => {
 
   it("give every field of the descriptor", () => {
     for (const { school } of schools) {
-      // New Zealand: every school keeps Pacific/Auckland time and is in the southern hemisphere.
-      for (const at of [school.origin, school.sun]) {
-        expect(at.lat, school.id).toBeGreaterThan(-48);
-        expect(at.lat, school.id).toBeLessThan(-34);
-        expect(at.lon, school.id).toBeGreaterThan(166);
-        expect(at.lon, school.id).toBeLessThan(179);
+      // A school that names no time zone is in New Zealand: it keeps Pacific/Auckland time and is in the
+      // southern hemisphere. A school that names one names a zone the browser knows, and not Auckland's.
+      if (school.timeZone === undefined) {
+        for (const at of [school.origin, school.sun]) {
+          expect(at.lat, school.id).toBeGreaterThan(-48);
+          expect(at.lat, school.id).toBeLessThan(-34);
+          expect(at.lon, school.id).toBeGreaterThan(166);
+          expect(at.lon, school.id).toBeLessThan(179);
+        }
+      } else {
+        expect(school.timeZone, school.id).not.toBe(AUCKLAND);
+        expect(new Intl.DateTimeFormat("en", { timeZone: school.timeZone }).resolvedOptions().timeZone, school.id).toBe(school.timeZone);
+        expect(school.terrain, `${school.id}: the ground's source outside New Zealand`).toBeDefined();
       }
       const weather = new URL(school.weather);
       expect(weather.origin, school.id).toBe("https://api.open-meteo.com");
       expect(Number(weather.searchParams.get("latitude")), school.id).toBeCloseTo(school.sun.lat, 2);
       expect(Number(weather.searchParams.get("longitude")), school.id).toBeCloseTo(school.sun.lon, 2);
-      expect(weather.searchParams.get("timezone"), school.id).toBe("Pacific/Auckland");
+      expect(weather.searchParams.get("timezone"), school.id).toBe(schoolZone(school));
       for (const [campus, span] of Object.entries(school.campusSpan)) expect(span, `${school.id} ${campus}`).toBeGreaterThan(0);
 
       const areas = [school.areas.central, ...school.areas.remote];
@@ -59,6 +67,13 @@ describe("the schools", () => {
       for (const group of g.equivalentFloors) expect(group.length, school.id).toBeGreaterThan(1);
 
       for (const lang of Object.keys(school.words)) expect(languages, `${school.id}: words in ${lang}`).toContain(lang);
+    }
+  });
+
+  it("give their calendar's dates on their own clocks", () => {
+    for (const { school } of schools) {
+      const calendar = JSON.parse(fs.readFileSync(path.join("data", school.id, "academic-calendar.json"), "utf8")) as { timezone: string };
+      expect(calendar.timezone, school.id).toBe(schoolZone(school));
     }
   });
 
@@ -81,8 +96,9 @@ describe("the school's words", () => {
 
   it("cover every English text that names the University, its site, its place or its room codes", () => {
     const named = new Set(schoolKeys());
-    // Shared by every school: the time zone is named after Auckland (every university in New
-    // Zealand keeps Pacific/Auckland time), and the landmarks' LiDAR survey is Auckland's; the
+    // Shared by every school in New Zealand: the time zone is named after Auckland (every university
+    // there keeps Pacific/Auckland time; a school elsewhere replaces ZONE_KEYS), and the landmarks'
+    // LiDAR survey is Auckland's; the
     // landmarks line shows only where a school has landmarks.
     // The picker at the site's root names each school under its own id, picker.schools.<id>, and no
     // school's app shows those words (tests/picker.test.ts).
@@ -133,12 +149,20 @@ describe("the school's words", () => {
     }
   });
 
-  it("replace only the keys SCHOOL_KEYS and TERM_KEYS name", () => {
-    const allowed = new Set([...schoolKeys(), ...TERM_KEYS]);
+  it("replace only the keys SCHOOL_KEYS and TERM_KEYS name, and ZONE_KEYS for a school that names its own time zone", () => {
     for (const { school } of schools) {
+      const allowed = new Set([...schoolKeys(), ...TERM_KEYS, ...(school.timeZone ? ZONE_KEYS : [])]);
       for (const [lang, words] of Object.entries(school.words)) {
         for (const key of wordKeys(words)) expect(allowed.has(key), `${school.id} (${lang}): ${key}`).toBe(true);
       }
+    }
+  });
+
+  it("name the school's own time zone where it is not Auckland's", () => {
+    for (const { school } of schools) {
+      if (!school.timeZone) continue;
+      const words = overlayWords(en, school.words.en);
+      for (const key of ZONE_KEYS) expect(lookupWords(words, key), `${school.id}: ${key}`).not.toMatch(/Auckland/);
     }
   });
 
@@ -192,7 +216,7 @@ describe("each campus's shadow map", () => {
   });
 
   it("is its own exactly for the campuses in areas of their own, at every school", () => {
-    for (const id of ["uoa", "aut", "vuw", "otago", "uc", "massey", "waikato", "lincoln"]) {
+    for (const id of ["uoa", "aut", "vuw", "otago", "uc", "massey", "waikato", "lincoln", "nju"]) {
       for (const c of campuses(id)) expect(ownShadow(centre(c), !!c.area), `${id} ${c.id}`).toBe(!!c.area);
     }
   });
