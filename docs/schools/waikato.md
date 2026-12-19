@@ -99,12 +99,11 @@ The map is Hamilton's alone, so it says nothing about Tauranga.
 | 1. Footprints and surroundings | needs the maintainer: not checked here | No Overpass request was made (the brief for this recon forbids it). RECON.md calls OpenStreetMap usable everywhere under ODbL. The repository's seven areas are all for the University of Auckland, so the Hamilton and Tauranga campuses each need a new area, fetched by `scripts/fetch-osm.ts` ("Needs the maintainer", 5) |
 | 2. Indoor: buildings, floors, rooms | needs the maintainer | The campus maps page (with an interactive map, by web search only: not confirmed) and the campus map PDFs are on `www.waikato.ac.nz`, which `robots.txt` closes to this reader (`User-agent: anthropic-ai`, `Disallow: /`). None was requested. Open and read: the online timetable gives a room code for each class, such as `L.G.01` or `TC.4.14`: 17 codes under 9 building prefixes in the one paper read. A code names a building prefix, a floor and a room. No source read gives a room outline or a room position |
 | 3. Timetable | needs the maintainer | The online timetable (`timetable.waikato.ac.nz`) is public. Its data API answered two anonymous requests that the app made itself: one paper search (8 offerings) and one paper's activities (23, with day, times, dates, teaching weeks and room codes). Then the research browser closed the timetable host after a dropped request (a font file), and this recon asked nothing more of it or of its API. The terms are on the closed host and were not read. The number of requests for a full build was not counted |
-| 4. Academic calendar | needs the maintainer | Every route found is on `www.waikato.ac.nz` (key dates, teaching and assessment periods, principal dates), closed to this reader by `robots.txt`. None was read. The two timetable answers give some 2026 dates (each offering's start and end, one exam day), but not the calendar |
 | 5. Subjects and courses | needs the maintainer | "Find a paper" and the Calendar's schedule of papers are on `www.waikato.ac.nz` (closed). The "Catalogue of Papers" host, `papers.waikato.ac.nz`, sends its `robots.txt` to `www.waikato.ac.nz` with a 301, so the research browser left that host alone. The timetable API's paper search answered once by paper code; its subject list was not requested |
 | 6. Ground heights | needs the maintainer: not checked here | No layer-6 route was run. By web search only, not confirmed: LINZ lists "Waikato - Hamilton LiDAR 1m DSM (2019)" and "Bay of Plenty LiDAR 1m DEM (2019-2022)" (Tauranga is in its area). The AWS Terrain Tiles were not tried ("Needs the maintainer", 6) |
 
 One door decides most of this. Waikato's main host, `www.waikato.ac.nz`, holds its campus maps,
-key dates, paper pages and copyright page. Its `robots.txt`, dated 2026-10-21 in its first lines,
+paper pages and copyright page. Its `robots.txt`, dated 2026-10-21 in its first lines,
 has a group `User-agent: anthropic-ai` with `Disallow: /`. The research browser reads a group whose
 token is one of Anthropic's agents as its own, and it blocked every path on the host. This recon
 sent one request to that host, its `robots.txt`, and nothing else. The online timetable is on
@@ -136,7 +135,7 @@ them blank. This document names none of them.
 - **With the usable layers only:** nothing from Waikato, because no layer is usable now. After the
   maintainer's Overpass run for two new areas (layer 1), the site could show the Hamilton and
   Tauranga campuses from OpenStreetMap, each building named only where OpenStreetMap names it. A
-  building would be the finest place. No rooms, no classes, no calendar.
+  building would be the finest place. No rooms and no classes.
 - **If Waikato agrees to the use of its timetable (layer 3):** each class meeting has a paper
   offering code and title, an activity type and stream (for example `LAB 01 *A`), a weekday, start
   and end times, a date range, a 52-character string of teaching weeks, and one or more room codes.
@@ -177,6 +176,10 @@ A floor taken from a room code would be labelled as such.
 
 ## Layer 3: timetable
 
+Not used, by the maintainer's decision of 2026-12-19: dates, class times and course lists come only
+from a source the pipeline fetches and parses by code, and a school added from now on shows none of
+them.
+
 | Route | URL | Answer (2026-10-25) | What it holds |
 | --- | --- | --- | --- |
 | Online timetable: home | `https://timetable.waikato.ac.nz/` | 200 `text/html`, 3,222 bytes, `Last-Modified` 2025-11-06 | A Blazor WebAssembly app's shell. "The Online Timetable allows you to browse the extensive range of papers offered at Waikato." Its footer links "Copyright and legal statement" to `https://www.waikato.ac.nz/copyright-and-disclaimer/` |
@@ -199,20 +202,11 @@ Precision, if Waikato agrees: a room code, which names a building prefix and a f
 would ask `events` once for each paper offering. How many offerings there are, and whether the
 `subjects` and `papers` paths list them in fewer requests, was not found out before the host closed.
 
-## Layer 4: academic calendar
-
-| Route | URL | Answer (2026-10-25) | What it holds |
-| --- | --- | --- | --- |
-| Key university dates | `https://www.waikato.ac.nz/study/key-university-dates/` (web search) | not requested: `robots.txt` | Not seen. By web search only, not confirmed: in 2026, Trimester A from 2 March, last teaching day 5 June, exams 15 to 26 June; Trimester B from 13 July, last teaching day 16 October, exams 27 October to 6 November |
-| Teaching and assessment periods | `https://www.waikato.ac.nz/about/calendar/important-dates/teaching-and-assessment-periods/` (linked from the timetable app) | not requested: `robots.txt` | Not seen |
-| Principal dates | `https://www.waikato.ac.nz/about/calendar/important-dates/principal-dates` (web search) | not requested: `robots.txt` | Not seen |
-| Teaching dates on the intranet | a SharePoint page, linked from the timetable app ("Academic Teaching Weeks can be reviewed here", markup removed) | not requested: an intranet | — |
-| The timetable's own dates | the two API answers in layer 3 | read | Offering dates: `COMPX101-26A (HAM)` from 2026-03-02 to 2026-06-28, `COMPX101-26B (HAM)` from 2026-07-13 to 2026-11-08; one exam on 2026-06-22; teaching weeks in `WeekInYear`. These agree with the web-search dates above but are not a calendar |
-
-Transcribe the key-dates page by hand into `data/<id>/academic-calendar.json` only after Waikato agrees
-("Needs the maintainer", 1).
-
 ## Layer 5: subjects and courses
+
+Not used, by the maintainer's decision of 2026-12-19: dates, class times and course lists come only
+from a source the pipeline fetches and parses by code, and a school added from now on shows none of
+them.
 
 | Route | URL | Answer (2026-10-25) | What it holds |
 | --- | --- | --- | --- |
@@ -230,7 +224,7 @@ Transcribe the key-dates page by hand into `data/<id>/academic-calendar.json` on
 | LINZ elevation catalogue | not requested | — | By web search only, not confirmed: "Waikato - Hamilton LiDAR 1m DSM (2019)" (a surface model, captured in 2019) and "Bay of Plenty LiDAR 1m DEM (2019-2022)" (captured from 27 October 2019 to 24 October 2022; Tauranga in its area) |
 
 Not checked: a Hamilton DEM; whether these capture areas hold both campuses; their licences; two
-known heights on each campus; pits where land meets sea (RECON.md, layer 6). A 1 m DEM needs a new
+known heights on each campus; pits where land meets sea (RECON.md, "Ground heights"). A 1 m DEM needs a new
 dependency for LERC-compressed GeoTIFFs, a gate (`PROGRESS.md`, "Ideas still open", 2).
 
 ## robots.txt and terms
@@ -256,7 +250,7 @@ unread and, by web search, restrictive, this recon kept no raw data: counts and 
 
 1. **Ask Waikato whether the project may use its pages and data.** Waikato's `robots.txt`, dated
    2026-10-21, closes `www.waikato.ac.nz` to `anthropic-ai` and names `webmaster@waikato.ac.nz` for
-   contact. That host holds the campus maps, the map PDFs, the key dates, the paper pages and the
+   contact. That host holds the campus maps, the map PDFs, the paper pages and the
    copyright page. The same message can ask about the online timetable (layer 3) and the campus
    map's data (buildings and rooms, with outlines or points), with credit and not for profit. A
    port of Waikato waits on that answer. Only Waikato can give it.

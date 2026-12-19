@@ -128,8 +128,12 @@ three reports and the University of Auckland give three forms.
 | School | Campuses in 3D | Form today | What it would take to go further |
 | --- | --- | --- | --- |
 | AUT | City (inside the `central` area already committed), North, South (two new areas: Overpass, a gate). Millennium and Ōtautahi are not in MazeMap | **Buildings**: about 20 buildings on the City Campus, picked by a tag rule such as `operator=AUT` (the rule needs care: see "Measurements"); heights from OpenStreetMap or estimated. Ground from the LINZ 8 m DEM (City and South tiles committed, North tile to fetch) | AUT's permission gives class times with room codes (Arion), dates and course codes: rooms by code, the floor inferred from AUT's level digit and labelled as from the code. A written agreement with MazeMap, with AUT's consent, gives floor plans |
-| Victoria (VUW) | Kelburn, Pipitea, Te Aro (three new areas and new terrain tiles in Wellington) | **Rooms by code**, if the maintainer takes the proposed decision below and accepts the report's reading of VUW's terms ("accurately and without modifications"). Building codes from "Locate a room" (48), names from VUW's map points (24 on Kelburn), the 186 rooms in the five teaching classes of the ITS room report. A room goes to a building where its code's building has a footprint; else to its campus, labelled so. Its floor is inferred from VUW's level rule where that holds, and labelled so; among the 186, the 19 codes that put a street number first and the 10 lecture theatres with a one-digit number keep no floor, as do the report's other exceptions; up to 13 of the 186 use a prefix that "Locate a room" does not list and go to the room exclusions. Course search: 3,513 course codes with lecture days and times located to the campus only | The Academic Timetable files under `/tools` (disallowed by `robots.txt`) would locate classes to a room code. The 2026 Calendar PDF under `/__data/` would give the dates. Both are the maintainer's decisions in the report |
+| Victoria (VUW) | Kelburn, Pipitea, Te Aro (three new areas and new terrain tiles in Wellington) | **Rooms by code**, if the maintainer takes the proposed decision below and accepts the report's reading of VUW's terms ("accurately and without modifications"). Building codes from "Locate a room" (48), names from VUW's map points (24 on Kelburn), the 186 rooms in the five teaching classes of the ITS room report. A room goes to a building where its code's building has a footprint; else to its campus, labelled so. Its floor is inferred from VUW's level rule where that holds, and labelled so; among the 186, the 19 codes that put a street number first and the 10 lecture theatres with a one-digit number keep no floor, as do the report's other exceptions; up to 13 of the 186 use a prefix that "Locate a room" does not list and go to the room exclusions. Course search: 3,513 course codes with lecture days and times located to the campus only | The Academic Timetable files under `/tools` (disallowed by `robots.txt`) would locate classes to a room code. That is the maintainer's decision in the report |
 | Canterbury (UC) | Ilam with Dovedale, the Arts Centre with Manawa, Nelson (new areas) | **Buildings**, named only where OpenStreetMap names them. Ground: LINZ 1 m DEMs exist; the AWS tiles for Christchurch were not requested yet | UC's written permission gives building names from its map points and 452 teaching-room labels (447 until 47 Creyke Road is checked), each to a building, and 12 to a floor from a "Level" heading in the map's text (UC publishes no level rule for rooms): rooms by code. The timetable planner needs its `robots.txt` cleared too |
+
+Class times, dates and course codes in these tables are not used, by the maintainer's decision of
+2026-12-19: they come only from a source the pipeline fetches and parses by code, and a school added
+from now on shows none of them. Every school writes their empty forms (section 3).
 
 **A school in the Buildings form** (AUT or Canterbury today) looks like this. The map shows its
 campus in 3D on the real ground, with the city round it from OpenStreetMap. Its own buildings take
@@ -248,16 +252,18 @@ use, serves `dist/` and needs nothing more.
 **Raw data stays where it is.** `data/raw/` is one store keyed by source and file
 (`snapshot.ts`'s `file`), and `data/sources.json` is one record for every school. The University of
 Auckland's raw paths do not move, so the maintainer's local snapshots and their records stay
-valid. A new school names its sources and files with its id first (`aut-calendar/…`,
+valid. A new school names its sources and files with its id first (`aut-…/`,
 `osm/context-aut-north.json`). Two schools whose areas are the same box share one OpenStreetMap
 snapshot: AUT's City Campus buildings are already in the University of Auckland's `central`
 snapshot, so AUT's City Campus can be built from the committed `data/raw/osm/context.json` with no
 new request. Terrain tiles are keyed by zoom, x and y, and every school shares them.
 
-**Hand-made inputs** move to a folder for each school: `data/uoa/academic-calendar.json` (moved
-with `git mv`; `build-data.ts`, `fetch-classes.ts` and `tests/calendar-schedule.test.ts` read it
-from there) and later `data/<id>/academic-calendar.json`, and any list a parser needs, such as the
-short venue names of Canterbury's exam timetable.
+**Hand-made inputs** live in a folder for each school: `data/uoa/academic-calendar.json` (moved
+with `git mv`) and `data/<id>/academic-calendar.json`. Since the maintainer's decision of
+2026-12-19 each is the empty form only (`available: false`, the source and notes saying why, with
+`holidays: []` and `terms: []`): dates, class times and course lists come only from a source the
+pipeline fetches and parses by code, none does so today, and `build-data.ts` stops on a calendar
+file that holds a date.
 
 ## 4. Fetching and building for each school
 
@@ -273,9 +279,10 @@ short venue names of Canterbury's exam timetable.
   `roomcode.ts`) take the descriptor as an argument and never import `@school`.
 - **Shared fetches** run over the chosen school's areas: `scripts/fetch-osm.ts` and
   `scripts/fetch-terrain.ts` already loop over a list of areas and skip a file already on disk.
-- **The school's own fetches** live in `scripts/schools/<id>/`. The University of Auckland's three
-  (`fetch-mapsindoors.ts`, `fetch-calendar.ts`, `fetch-classes.ts`) move there; only their import
-  paths and the calendar's path change, and the files they write keep their names. A new
+- **The school's own fetches** live in `scripts/schools/<id>/`. The University of Auckland's
+  (`fetch-mapsindoors.ts`, `fetch-classes.ts`) moved there; only their import paths changed, and
+  the files they write keep their names. Its `fetch-calendar.ts` went with the decision of
+  2026-12-19. A new
   school's first fetch script is a gate: a new data source, or a request a host has not had before.
   Only the maintainer runs fetches, as now.
 - **The build** `scripts/build-data.ts` becomes the shared driver:
@@ -284,7 +291,8 @@ short venue names of Canterbury's exam timetable.
      OpenStreetMap copies of the school's own buildings, as it does today. The module state it
      reads today (`project`, `sceneBox`, `CENTRAL`) becomes its arguments;
   3. `buildTerrain` (moved to `scripts/lib/terrain.ts`) writes the ground for each area;
-  4. the school's calendar, subjects and timetable builders run, or the empty forms are written;
+  4. the empty forms of the calendar, subjects and timetable are written for every school, since
+     none has a source fetched and parsed by code for them;
   5. `meta.json` takes the school's source lines and coverage, and every file goes to
      `public/data/<id>/`.
 - **Snapshot dates for each school.** `snapshotDate(source)` in `build-data.ts` takes the latest
@@ -293,8 +301,8 @@ short venue names of Canterbury's exam timetable.
   would change the dates that About shows for `/uoa/` at its next rebuild. So for the shared
   sources, `osm` and `terrain`, the date becomes the latest record among this school's own files:
   its areas' OpenStreetMap files and the tiles under them. A school's own sources (`mapsindoors`,
-  `uoa-calendar`, later `aut-…`) keep today's rule, the latest record of the whole source, so a
-  refetch of the key dates alone still moves the date of "Semester dates". Today every `osm` and
+  later `aut-…`) keep today's rule, the latest record of the whole source, so a refetch of that
+  source alone still moves its date in About. Today every `osm` and
   `terrain` record is the University of Auckland's, so its dates do not change.
 - **Campus adapters.** `mapsindoors` is today's `buildCampus` with its constants (`LEARNING_TYPES`,
   `INDEX_EXCLUDED_TYPES`, `PLAN_*`, `SPACE_KINDS`, `SPACE_ICONS`, `CODE_RE`, `STACK_OVERLAP`), all in
@@ -322,7 +330,7 @@ built in. Each goes one of two ways:
 | Time zone: `src/shared/time.ts` | shared. Every university in New Zealand keeps Pacific/Auckland time, so the `auckland*` functions keep their names: they name the zone |
 | Sun and weather: `LAT`, `LON` in `src/shared/daylight.ts`, `WEATHER_URL` in `src/ui/weather.ts` | the descriptor; the code is shared |
 | Seasons: `deciduousColour` | shared: every school is in the southern hemisphere |
-| Timetable model, calendar | shared model; terms, term codes and the calendar file for each school |
+| Timetable model, calendar | shared model; the calendar file for each school, in its empty form |
 | Base path: `base` in `vite.config.ts`, `baseURL` in `playwright.config.ts` | `BASE_PATH=/<id>/`. With no `BASE_PATH` the default stays `/campus-world-model/` for `uoa`, and is `/<id>/` for any other school. `playwright.config.ts` takes `SCHOOL` too: its `baseURL` (and the `webServer` address it waits on) becomes `http://localhost:4273/<id>/` for a school other than `uoa`, and it picks the tests (section 8). `LOCAL` in `scripts/walker/daemon.ts` follows the same rule |
 | Names and words: `index.html`, `en.json`, `REPO`, `USER_AGENT`, `CAMPUS_SPAN` | `index.html` and the locale overlay for each school; `REPO` and `USER_AGENT` shared (one project); `CAMPUS_SPAN` in the descriptor |
 | Look: `src/scene/palette.ts`, `public/favicon.svg`, the accent | shared, the project's own (section 6) |
@@ -342,8 +350,8 @@ school, its campus map or its verdicts: 35 of the 292 keys when this was written
 `about.unofficial`, `about.limits.*`, `attribution.short` and `room.noTimetableWhy`. A unit test makes every
 school other than `uoa` override each of these keys.
 Two more keys, `TERM_KEYS` in `src/shared/words.ts`, name the school's teaching periods where its
-dates are not shown ("semester dates"): a school that teaches in trimesters, as VUW does, replaces
-them, and a school that teaches in semesters keeps them. A unit test checks that each school's words
+dates are not shown ("semester dates"), which is every school since 2026-12-19: a school that
+teaches in trimesters, as VUW does, replaces them, and a school that teaches in semesters keeps them. A unit test checks that each school's words
 call its teaching periods by one name only.
 For `uoa` there is no overlay, so the dictionary is today's. `index.html` takes its `<title>`,
 `og:title`, meta description, `og:description` and `noscript` text from the school's words through
@@ -383,7 +391,7 @@ the same Vite plugin. Two of those texts are not in `en.json` today (the `og:des
 - **README.** One README for the project. Its opening names every school live, each with its
   unofficial line, and "Data sources and licences" gets a part for each school.
 - **NOTICE.** `NOTICE` names `public/data/context.json`, `context/` and `terrain/` and puts what
-  the site takes from the campus map and Calendar under the University of Auckland's copyright.
+  the site takes from the campus map under the University of Auckland's copyright.
   M1 changes its paths to `public/data/<school>/`. Each school's pull request adds its own lines:
   for a school in the Buildings form its `campus.json` comes from OpenStreetMap, under the ODbL,
   and holds nothing of the school's.

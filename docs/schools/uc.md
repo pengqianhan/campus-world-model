@@ -17,13 +17,12 @@ name; UC's web domain is `canterbury.ac.nz`). Time zone: Pacific/Auckland.
 | 1. Footprints and surroundings | usable | OpenStreetMap (ODbL). The repository's seven areas are for the University of Auckland, none in Canterbury or Nelson: Ilam and Dovedale, the city sites and Nelson need new areas, fetched by `scripts/fetch-osm.ts` as the others are (see "Needs the maintainer", 5) |
 | 2. Indoor: buildings, floors, rooms | needs the maintainer | Open: the campus map's own request (one GET, no sign-in) returns 937 named points with latitude and longitude, among them 113 buildings and 85 distinct points in the two classes the map itself calls teaching spaces ("Lecture theatres" 17, "Teaching rooms" 69; "Ann Ballin" is in both), which list 482 room labels. Points only: no floor or room outlines anywhere. UC's copyright page forbids copying its web material without written permission |
 | 3. Timetable | needs the maintainer | The public "Timetable planner" (Allocate+, "a course schedule without being enrolled", with Subjects and Locations tabs) sits on `timetable.canterbury.ac.nz`, whose `robots.txt` disallows everything for every agent. The Course Information System's `robots.txt` disallows ClaudeBot, Claude-Web and anthropic-ai, so this recon did not read it. My Timetable needs a sign-in. Only the 2026 end-of-year exam timetable (course, date, time, venue) is open on an allowed path, under the same copyright line |
-| 4. Academic calendar | needs the maintainer | Open: the key-dates page and the "Key University Dates" PDFs for 2026 and 2027. The same copyright line holds them back |
 | 5. Subjects and courses | needs the maintainer | Open: the "Courses" page lists 163 four-letter subject codes (and the prefixes `TE**`, `ED**`). The course list itself is in the Course Information System (layer 3: not read). The same copyright line |
 | 6. Ground heights | usable, with a gate | "Canterbury - Christchurch LiDAR 1m DEM (2024-2025)" (CC BY 4.0) covers the Ilam, Dovedale and city points; "Nelson LiDAR 1m DEM (2025)" (CC BY 4.0) covers the Nelson centre. Reading these 1 m DEMs needs a new dependency for LERC-compressed GeoTIFFs, a gate (`PROGRESS.md`, "Ideas still open", 2). The repository's own route, the AWS Terrain Tiles (`scripts/fetch-terrain.ts`, the LINZ 8 m DEM under Auckland and Wellington), was not tried here for Christchurch or Nelson |
 
 UC's copyright page says: "Material on the University of Canterbury (UC) webpages may not be
 copied, distributed, or used for commercial purposes without the prior, express written permission
-of UC." Unlike VUW's, it gives no non-commercial allowance, so layers 2, 4 and 5 wait on UC's
+of UC." Unlike VUW's, it gives no non-commercial allowance, so layers 2 and 5 wait on UC's
 written permission, as AUT's did on AUT's. Two more doors are shut by `robots.txt`, not by the
 terms: the timetable planner (to every agent) and the Course Information System (to Claude's
 agents). One message to UC can cover all of it (see "Needs the maintainer").
@@ -203,7 +202,7 @@ outside the repository and were deleted.
   Tiles, not checked here for these sites) or, after the dependency gate, LINZ's 1 m DEM. A
   building is the finest place, named only where OpenStreetMap names it. No floors, no rooms, no
   classes.
-- **With UC's written permission (layers 2, 4, 5):** buildings named from UC's own map points (113
+- **With UC's written permission (layers 2, 5):** buildings named from UC's own map points (113
   building points; a point that falls in a footprint names it). Teaching rooms listed by label
   under their building point: 482 labels in the map's two teaching classes, less the 27 whose own
   type or label says office, reception, research lab, lab store or staff workshop, which stay
@@ -215,8 +214,7 @@ outside the repository and were deleted.
   the number indicates the level of the course"), not for rooms, and its room labels include
   `Jack Erskine 031`, `Special Purposes Laboratory 1702B`, `Rata E10`, `Civil B108` and
   `Otakaro 236 L2`, where "L2" names the second Ōtākaro lecture theatre (the 2022 campus map PDF
-  lists "L1 – L2 Ōtākaro lecture theatres"), not a level. Search knows 163 subject codes; the
-  calendar works from the key-dates page.
+  lists "L1 – L2 Ōtākaro lecture theatres"), not a level. Search knows 163 subject codes.
 - **If UC also clears the timetable planner (its `robots.txt` and the copyright line):** class
   meetings by subject, and by location through the planner's Locations tab, each located to a room
   label. The exam timetable alone gives the 2026 end-of-year exams with their venue labels
@@ -260,6 +258,10 @@ labelled so; most rooms would have no floor.
 
 ## Layer 3: timetable
 
+Not used, by the maintainer's decision of 2026-12-19: dates, class times and course lists come
+only from a source the pipeline fetches and parses by code, and a school added from now on shows
+none of them.
+
 | Route | URL | Answer (2026-10-22) | What it holds |
 | --- | --- | --- | --- |
 | UC's page for it | `https://www.canterbury.ac.nz/life/it-logins-and-tools/timetable-planner` | 200 `text/html`, 228,075 bytes | "The Timetable planner tool lets you enter UC courses and preview how they'll fit into a timetable. It's an easy way to see a course schedule without being enrolled." Links to `https://timetable.canterbury.ac.nz/even/timetable/#subjects` |
@@ -283,19 +285,11 @@ names: "Rt 222/223 Drawing Room" stands beside the map's "Rata 222 Drawing Offic
 source, not guessed. The floor stays unknown except where layer 2 gives a
 "Level" heading.
 
-## Layer 4: academic calendar
-
-| Route | URL | Answer (2026-10-22) | What it holds |
-| --- | --- | --- | --- |
-| Key dates | `https://www.canterbury.ac.nz/study/study-support-info/dates-and-timetables` | 200 `text/html`, 229,271 bytes | Links to "Key university dates", "Enrolment dates", "Other important dates" |
-| Key university dates | `…/dates-and-timetables/key-university-dates` | 200 `text/html`, 246,154 bytes | 2026 from 21 August on (earlier dates have gone from the page) and all of 2027: lecture start and end, mid-semester breaks, study breaks, exam periods, holidays ("Labour Day (University closed)", "Canterbury Show Day (University closed)", "Matariki public holiday"), results and refund deadlines. Each with "Add to calendar". "Listed dates are subject to change" |
-| Key University Dates 2026 PDF | `…/content/dam/uoc-main-site/documents/pdfs/d-other/Key%20University%20Dates%202026.pdf.coredownload.pdf` | 200 `application/pdf`, 152,142 bytes, 2 pages, made 2025-11-24 | The whole of 2026, from "UC reopens" on 5 January. Its two columns come apart in text extraction: transcribe by hand from the page |
-| Key University Dates 2027 PDF | `…/Key%20University%20Dates%202027.pdf.coredownload.pdf` | 200 `application/pdf`, 255,755 bytes, 2 pages, made 2026-08-25 | The whole of 2027 |
-| Exam periods | the exam page of layer 3 | 200 | "Mid-Year Examination Period: Monday 8 June to Saturday 20 June inclusive"; "End-of-Year Examination Period: Tuesday 27 October to Saturday 7 November inclusive" (2026) |
-
-If UC agrees: two PDFs, transcribed by hand into `data/<id>/academic-calendar.json`, as for Auckland.
-
 ## Layer 5: subjects and courses
+
+Not used, by the maintainer's decision of 2026-12-19: dates, class times and course lists come
+only from a source the pipeline fetches and parses by code, and a school added from now on shows
+none of them.
 
 | Route | URL | Answer (2026-10-22) | What it holds |
 | --- | --- | --- | --- |
@@ -317,7 +311,7 @@ Information System, search knows subject codes but not course titles.
 | Nelson LiDAR 1m DEM (2025) | `…/nelson/nelson_2025/dem_1m/2193/collection.json` and `capture-area.geojson` | 200 (7,065 bytes), 200 (56,778 bytes) | Same licence; producer Landpro, licensor Nelson City Council. 26 items. Holds the "UC Nelson Centre" point |
 | LINZ attribution page | not requested | — | AUT's recon got 403 from `www.linz.govt.nz`; see "Needs the maintainer", 6 |
 
-Not checked: two known heights on each campus and pits where land meets sea (RECON.md, layer 6).
+Not checked: two known heights on each campus and pits where land meets sea (RECON.md, "Ground heights").
 The field stations lie outside both DEMs checked.
 
 ## robots.txt and terms
@@ -344,9 +338,9 @@ one request made before it did).
 
 1. **UC's written permission.** UC's copyright line forbids copying or distributing its web
    material without "prior, express written permission". That holds back the campus map's points
-   (layer 2), the key dates (layer 4) and the subject codes (layer 5), and would hold back any
+   (layer 2) and the subject codes (layer 5), and would hold back any
    timetable. Ask UC for permission to show, non-commercially and with credit, building and room
-   labels with their map points, the key dates, the subject and course codes, and class times and
+   labels with their map points, the subject and course codes, and class times and
    rooms. Only UC can grant it.
 2. **The timetable planner.** It is public ("without being enrolled") and has a Locations tab, but
    `timetable.canterbury.ac.nz/robots.txt` disallows everything. The same message can ask whether

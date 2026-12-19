@@ -18,10 +18,9 @@ how much city surrounds the main campus and the size of `context.json`: Auckland
 and 2.8 km tall, gives 612 KB. Budget: the whole deploy under 50 MB, the first load a few MB.
 `CAMPUS_IDS` in the campus adapter names the campuses, by the source's venue names.
 
-**Sources.** `scripts/schools/uoa/`: `fetch-mapsindoors.ts`, `fetch-calendar.ts`, `fetch-classes.ts`;
-the campus adapter `mapsindoors.ts` (the `Mi*` types and `buildCampus`) and `subjects.ts`
-(`buildSubjects`); `scripts/lib/classes.ts`; the `sources` list in `build-data.ts`. Write one
-fetch script per usable source in `scripts/schools/<id>/` and chain them in the `data:fetch` script
+**Sources.** `scripts/schools/uoa/`: `fetch-mapsindoors.ts` and the campus adapter
+`mapsindoors.ts` (the `Mi*` types and `buildCampus`); the `sources` list in `build-data.ts`. Write
+one fetch script per usable source in `scripts/schools/<id>/` and chain them in the `data:fetch` script
 of `package.json`. `LEARNING_TYPES` maps the source's room types onto `RoomKind`
 and decides which rooms are named and selectable; `INDEX_EXCLUDED_TYPES` decides which stay out of
 search. The `sources` list is what About shows: name, link, licence line, snapshot date. Every
@@ -97,14 +96,16 @@ a daylight-saving date; rewrite each from the new city's published times. The de
 `deciduousColour` in `CampusScene.ts` are the southern hemisphere's: autumn in April and May, bare
 from June to August; shift them by six months in the north.
 
-**Timetable model.** A `Session` is a weekly meeting: weekday, start and end in minutes after local
-midnight, an inclusive date range. A timetable in periods and week numbers converts into it: periods
-become clock times through the official period table, which is a source to snapshot, and a week list
-becomes one session per unbroken run of weeks. `TermDates.kind` and the term codes are Auckland's;
-rename them to the new school's terms.
-
-**Calendar.** `data/uoa/academic-calendar.json` (`data/<id>/` for each school), read by
-`src/shared/calendar.ts` for teaching weeks, breaks, exams and the default Preview date.
+**Empty forms.** A port builds no calendar, timetable or course list (SKILL.md), but the app still
+reads their files, so the port writes the empty forms. By hand it writes one file,
+`data/<id>/academic-calendar.json`: `available: false`, the school's `timezone`, a `source` (name,
+URL, date checked) and `notes` that say no dates are shown and why, with `holidays: []` and
+`terms: []`. `build-data.ts` stops on a calendar file that holds a date, and writes
+`subjects.json` as `[]` itself. It writes `schedule.json` with `available: false` and every list
+empty for a school in the Buildings form (`osmBuildings` in its descriptor); a port with an indoor
+source writes the same empty schedule in place of `buildSchedule`, which reads Auckland's class
+snapshots. Auckland's `scripts/schools/uoa/fetch-classes.ts` and `scripts/lib/classes.ts` serve
+that timetable only; a port leaves them out.
 
 ## Identity seams (step 4)
 
@@ -121,8 +122,9 @@ for each central campus id; a campus in an area of its own is framed from its bu
 needs a shorter form there. In `en.json`, the strings that explain an absent layer state Auckland's
 verdicts:
 `about.limits.*`, `about.whatNoTimetable`, `status.noTimetable`, `room.noTimetableWhy`,
-`search.subjectNoTimetable`. Rewrite each from this school's recon. All interface text lives in the
-locale file, and `tests/i18n.test.ts` enforces it.
+`search.subjectNoTimetable`. Rewrite each from this school's recon. The timetable is absent
+in every port, so `room.noTimetableWhy` says the site does not take the school's class times, as
+each school's overlay in `src/schools/<id>/locales/en.json` does, and leaves the reason to About. All interface text lives in the locale file, and `tests/i18n.test.ts` enforces it.
 
 **Look.** `src/scene/palette.ts`, `public/favicon.svg`, the accent colour in `src/ui/styles.css`.
 Choose colours of your own, distinct from the school's brand, and keep roof, wall and ground three
@@ -174,8 +176,7 @@ and record that under Decisions.
 **End-to-end tests (step 6)**: `e2e/site.spec.ts`, `e2e/mobile.spec.ts`, `e2e/sky.spec.ts`,
 `e2e/ground.spec.ts`, the fixture in `e2e/helpers.ts`. Substitute from the new data: a building with
 several floors, a room on its entry floor and one on an upper floor, a second building for the URL
-test, a second campus if there is one and a campus in an area of its own, a teaching date and a
-non-teaching date from the new calendar, a course code. The tests without a number
+test, a second campus if there is one and a campus in an area of its own. The tests without a number
 need a floor with a floor plan, signs and a room found by its code, a floor left blank, and a floor
 marked `outlineFrom`. `sky.spec.ts` needs the sun's height at the new city's solstice noons;
 `ground.spec.ts` needs the local coordinates of a high and a low place. The Open-Meteo answers in

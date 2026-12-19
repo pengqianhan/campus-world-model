@@ -19,8 +19,8 @@ repository at `6b1d651`: <https://github.com/whrcn/demo_school_map>, shown at
 <https://whrcn.github.io/demo_school_map/nju/>. It is not part of this site. What it found, for
 the decision in #194:
 
-- **Form: Buildings.** OpenStreetMap snapshots of Xianlin, Gulou and Pukou, 16 terrain tiles and
-  the calendar. The timetable and the programmes are not read in.
+- **Form: Buildings.** OpenStreetMap snapshots of Xianlin, Gulou and Pukou, and 16 terrain
+  tiles. The timetable and the programmes are not read in.
 - **Whose a building is.** Of the 691 buildings in the three snapshots one carries `operator`
   (杜厦图书馆, `relation/14737621`, `operator=南京大学`) and none a `ref`, so the port's rule is: a
   building is the University's when its centre lies inside the campus grounds OpenStreetMap maps
@@ -45,7 +45,6 @@ the decision in #194:
 | 1. Footprints | usable (Gulou, Xianlin, Pukou); not published for Suzhou | Two Overpass requests. OpenStreetMap has a campus outline for each of four campuses and 336 buildings inside three of them: Gulou 133 (118 named), Xianlin 160 (116 named, 70 with `building:levels`), Pukou 43 (10 named). The Suzhou outline holds no building. ODbL |
 | 2. Indoor | not found on the routes tried | The campus map the home page links to is a krpano panorama tour ("VR云游览"), with no building or room data in its requests. No room directory and no floor plans found. The service hall (`ehall`) answers every path, `robots.txt` included, with a redirect to the login |
 | 3. Timetable | usable, with conditions (below). **Not used for now**: the maintainer's decision of 2026-12-17; the site shows no classes for NJU | The undergraduate office publishes the whole undergraduate timetable of each semester as PDFs on an open page: 64 files for 2026-27 semester 1. Two were read: both have a text layer with course code, title, day, periods, weeks and room code (`仙Ⅱ-306`, `逸A-117`, `新教-204`) |
-| 4. Calendar | usable | One PDF, "南京大学2026-2027学年校历" (2 pages, images only, read by eye): both semesters, teaching weeks, exam weeks, holidays, and the official table of the 11 periods |
 | 5. Subjects and courses | usable | The 2025 programmes of all 35 schools and 8 first-year classes, 43 PDFs on one page. The one read (Computer Science, 66 pages) has tables of course code, title, credits and term: 163 distinct codes. The timetable PDFs name their courses too |
 | 6. Ground heights | usable, coarse | AWS Terrain Tiles over Gulou and Xianlin are built from `srtm/N32E118.tif` only: SRTM, about 30 m, a surface model. The Gulou tile's lowest value is −20 m, which is not real ground |
 
@@ -66,7 +65,7 @@ Gulou and Xianlin are about 18 km apart by the centres above (corrected on 2026-
 The sources would carry the form **Rooms by code**: buildings from OpenStreetMap, rooms from the
 timetable's location text, every floor inferred from the room number and labelled so. No room
 outlines. **The timetable is not used for now**, so the school goes on the site in the
-**Buildings** form: buildings, ground and calendar, with no rooms and no classes.
+**Buildings** form: buildings and ground, with no rooms and no classes.
 
 The building prefixes of the room codes match named OpenStreetMap buildings: `仙Ⅰ` and `仙Ⅱ` are
 公共教学楼一区 and 二区 at Xianlin, `逸A/B/C` is 逸夫楼, `新教` is 新教学楼 and `教` is 教学楼 at
@@ -81,6 +80,10 @@ against the map.
 
 ## Layer 3 in detail
 
+Not used, by the maintainer's decision of 2026-12-19: dates, class times and course lists come only
+from a source the pipeline fetches and parses by code, and a school added from now on shows none of
+them. The same holds for the programmes of layer 5, which have no section of their own.
+
 Not used for now (the maintainer, 2026-12-17): the PDFs are a new data source, they need a PDF
 reader, and the only terms found say "All Rights Reserved". This section stays as the record for
 when the question is opened again, which the maintainer put at the semester 2 files, with all 64
@@ -94,7 +97,10 @@ Two layouts, from the two files read:
 
 - **Rows** (the university-wide file, 32 pages, made by iText): number, course code, title and
   section, type, credits, hours, class size, time (`周二 9-11 2-18周`), room, teacher, campus. One
-  row per class meeting; 375 rows, 375 time strings.
+  row per class meeting; 375 rows, 375 time strings. The times are period numbers; the
+  University's 2026-27 calendar PDF gives the official table of the 11 periods: 1 08:00–08:50,
+  2 09:00–09:50, 3 10:10–11:00, 4 11:10–12:00, 5 14:00–14:50, 6 15:00–15:50, 7 16:10–17:00,
+  8 17:10–18:00, 9 18:30–19:20, 10 19:30–20:20, 11 20:30–21:20.
 - **Grid** (Computer Science at Xianlin, 16 pages, made from Word): per year group, a course list
   (title, code, type, credits, teacher), then a week grid with course title, section and room in
   each cell. Harder to parse: a cell's text wraps across lines and the code is only in the list.
@@ -122,36 +128,17 @@ closed), `xk.nju.edu.cn` and `elite.nju.edu.cn` (no connection). GitHub projects
 `njuwuyuxin/CourseGrabber`) all read the student's own timetable after a login. No official API
 found.
 
-## Layer 4: the calendar, transcribed by eye
-
-Source: `https://jw.nju.edu.cn/qxnjxxl/list.htm` → "南京大学2026-2027学年校历.pdf", issued by 南京大学办公室,
-April 2026.
-
-| | Semester 1 | Semester 2 |
-| --- | --- | --- |
-| Whole | 2026-08-24 to 2027-01-10 (20 weeks) | 2027-02-22 to 2027-07-04 (19 weeks) |
-| Teaching | 2026-08-24 to 2026-12-27 (18 weeks) | 2027-02-22 to 2027-06-20 (17 weeks) |
-| Revision and exams | 2026-12-28 to 2027-01-10 | 2027-06-21 to 2027-07-04 |
-| Summer school | | 2027-07-05 to 2027-08-01 |
-
-Periods: 1 08:00–08:50, 2 09:00–09:50, 3 10:10–11:00, 4 11:10–12:00, 5 14:00–14:50,
-6 15:00–15:50, 7 16:10–17:00, 8 17:10–18:00, 9 18:30–19:20, 10 19:30–20:20, 11 20:30–21:20.
-
-Public holidays move teaching days ("调休"); the calendar refers to a separate notice for them
-(a second PDF on the same page, not read).
-
 ## Against DESIGN.md, section 12
 
 What [DESIGN.md](DESIGN.md), section 12, asks of a school, item by item, as things stand on
 2026-12-18. "The port" is the repository named above; nothing of it is in this repository yet.
 Where an item says "not checked", the pull request that adds the school has to show it.
 
-1. **Real sources: met in the port, to be shown here.** Three sources, each open without a
-   sign-in: OpenStreetMap (Overpass, one area for each of Xianlin, Gulou and Pukou), AWS Terrain
-   Tiles (16 tiles, SRTM), and the University's calendar PDF from `jw.nju.edu.cn`. The port fetches
-   them with `scripts/fetch-osm.ts`, `scripts/fetch-terrain.ts` and
-   `scripts/schools/nju/fetch-calendar.ts`. The calendar PDF is a source this repository does not
-   have yet. The layers not shown: indoor (not found), timetable and courses (not used for now).
+1. **Real sources: met in the port, to be shown here.** Two sources, each open without a
+   sign-in: OpenStreetMap (Overpass, one area for each of Xianlin, Gulou and Pukou) and AWS Terrain
+   Tiles (16 tiles, SRTM). The port fetches them with `scripts/fetch-osm.ts` and
+   `scripts/fetch-terrain.ts`. The layers not shown: indoor (not found), timetable and courses (not
+   used, by the maintainer's decisions of 2026-12-17 and 2026-12-19).
 2. **Buildings in 3D: met in the port.** 174 buildings on SRTM ground with the city round them.
    Outlines are OpenStreetMap's. Heights: 2 from a `height` tag, 42 from `building:levels`, 130 at
    a default; the 40 drawn in detail have heights estimated from photographs. Whether each card

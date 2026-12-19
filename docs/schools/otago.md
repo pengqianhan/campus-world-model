@@ -148,15 +148,14 @@ tiles name `nzlinz/lds-tile-ph` only. So the shared terrain line in About holds 
 | 1. Footprints and surroundings | usable | OpenStreetMap (ODbL). The repository's seven areas are for the University of Auckland. Dunedin, Christchurch, Wellington and Invercargill need new areas, fetched by `scripts/fetch-osm.ts` as the others are. The Auckland Centre (an office on Level 4 of 385 Queen Street) is in Auckland's city centre, near the existing `central` area (see "Needs the maintainer", 5) |
 | 2. Indoor: buildings, floors, rooms | needs the maintainer | The routes that could give buildings and rooms with their positions or floors are all on `www.otago.ac.nz`: the online campus map (`/maps/`), the "List of lecture theatres and seminar rooms", and the campus map PDF. That host answered 403 to this recon's first request, its `robots.txt`. The research browser closed the host there, so none of them was requested. The Web Timetable Viewer's "Rooms" list works only on Otago's network or VPN (its host timed out). Resource Booker needs a sign-in |
 | 3. Timetable | needs the maintainer | Otago's own help article: "The Web Timetable Viewer is available when connected to the campus network or the University of Otago VPN." Its host (`tts-web-prod.otago.ac.nz`) did not answer from outside (connection timed out). eVision and the Aonui student portal need a sign-in. The exam pages are on `www.otago.ac.nz` (403), by web search only: not confirmed. The class timetable exists, behind Otago's network |
-| 4. Academic calendar | needs the maintainer | Open, on an allowed host: AskOtago's "Semester codes" article gives the 2026 teaching periods with dates (S1, S2, FY, SS and others). The key-dates pages and the "Academic Dates with Week Maps for 2025 and 2026" PDF are on `www.otago.ac.nz` (403). Otago's terms could not be read (same host) |
 | 5. Subjects and courses | needs the maintainer | The paper (course) pages and subject lists are on `www.otago.ac.nz` (403), by web search only: not confirmed. Nothing of this layer was found on another Otago host |
 | 6. Ground heights | needs the maintainer: not checked here, likely usable with a gate ("Needs the maintainer", 6) | No layer-6 route was run by this recon (see the layer's table). LINZ's catalogue has 1 m DEMs titled for each campus city: "Otago - Dunedin and Mosgiel LiDAR 1m DEM (2021)", "Canterbury - Christchurch LiDAR 1m DEM (2024-2025)", "Wellington - Wellington City LiDAR 1m DEM (2025)", "Southland LiDAR 1m DEM (2020-2024)", and Auckland's 2024 DEMs. Reading them needs a new dependency for LERC-compressed GeoTIFFs, a gate (`PROGRESS.md`, "Ideas still open", 2). Whether each capture area holds each campus was not checked. The repository's own route, the AWS Terrain Tiles, was not tried here |
 
 One door decides most of this. By AskOtago's links, `www.otago.ac.nz` holds Otago's campus map,
-room list, key dates and terms; by web search only, its paper and exam pages too. Its first answer to this recon was a 403, to
+room list and terms; by web search only, its paper and exam pages too. Its first answer to this recon was a 403, to
 `https://www.otago.ac.nz/robots.txt`. The host's addresses are Cloudflare's (162.159.141.125 and
 172.66.1.121, by DNS). `polite.mjs` closed the host after the 403. This recon did not ask that host
-again, and did not ask the bare `otago.ac.nz` (the same addresses) at all. So the layers 2, 4 and 5 verdicts
+again, and did not ask the bare `otago.ac.nz` (the same addresses) at all. So the layers 2 and 5 verdicts
 rest on that one answer. They also rest on what Otago's own help site (`ask.otago.ac.nz`, open,
 read) says and links to. Web search results describe some of the closed pages; this document
 marks each such fact "web search" and did not confirm it.
@@ -199,8 +198,7 @@ blank.
   for each building, with each room's code, floor and capacity (for example "BURN1", a ground-floor
   lecture theatre in the Arts Building, and "R7N10", a seventh-floor seminar room in the Richardson
   Building). Rooms would then be located to a floor, as a floor named in words, not an outline.
-  The calendar would come from the key-dates pages and the week-maps PDF, and search would know the
-  paper codes. The 2026 teaching periods are open now on AskOtago (layer 4).
+  Search would know the paper codes.
 - **If Otago also opens the timetable:** the Web Timetable Viewer searches by paper or by room
   (web search). AskOtago tells students to "Click on the Rooms link on the left then scroll the
   list to find a computer lab with its room code". With it, class meetings would be located to a
@@ -228,7 +226,7 @@ department as it may be a departmental room."
 | Route | URL | Answer (2026-10-22) | What it holds |
 | --- | --- | --- | --- |
 | Campus map page (RECON's route 1) | `https://www.otago.ac.nz/maps/` (linked from KA-10002193, KA-10004015, KA-10002148) | not requested: the host answered 403 to its `robots.txt` (see "Request log") | Unknown. AskOtago says: "Use the Search function on the Otago Campus Map to find these locations". The map's own requests, and whether a vendor (MazeMap, MapsIndoors, Concept3D, Mappedin, ArcGIS Indoors, Pointr) serves them, were not seen. Web searches for the map on those vendors found none |
-| The Student App's map | `http://www.otago.ac.nz/app` (KA-10002807) | not requested (403 host) | "The Dunedin campus map" is in the app for anyone. A mobile app, "not available on the web"; it "will be retired at the end of Semester 1, 2026". Semester 1 of 2026 ended on 17 June 2026 (layer 4), so the app may be retired already. Its successor, the Aonui student portal (KA-10005961), is about a student's own timetable and papers |
+| The Student App's map | `http://www.otago.ac.nz/app` (KA-10002807) | not requested (403 host) | "The Dunedin campus map" is in the app for anyone. A mobile app, "not available on the web"; it "will be retired at the end of Semester 1, 2026". Semester 1 of 2026 ended on 17 June 2026 (AskOtago's "Semester codes", KA-10005987), so the app may be retired already. Its successor, the Aonui student portal (KA-10005961), is about a student's own timetable and papers |
 | Room directory: list of lecture theatres and seminar rooms | `https://www.otago.ac.nz/its/services/teaching/otago028458.html` (linked from KA-10004015) | not requested (403 host) | Web search: Digital Services pages under `…/teaching-and-research-services/lecture-theatres-seminar-rooms/list/<building>`, one for each building. They give each room's code, floor and capacity: Richardson Building (`RMOOT`, "Moot Court", tenth floor; `R7N10`, seventh floor), Castle Lecture Theatre Complex (`CAST1`, ground floor), Geology Building (`QUAD1`, `QUAD3`), Arts Building (`BURN1`, ground floor; `BURN4`; `BURN7`), Surveying Building (`SVG10` for "Surveying G.10", `SV205` for "2.05"). The search results said these are pool rooms, grouped as Central Campus and East Campus. Not confirmed |
 | Room directory: computer labs | `https://ask.otago.ac.nz/knowledgebase/article/KA-10002148` | 200 `text/html; charset=utf-8`, 96,235 bytes | "Computer areas on the Dunedin campus": a list of computer labs with the library or building each is in (for example "Arts CAL", "Central CAL", "Hercus CAL", "North CAL", "Otago Business School 1.18", "TCOL-Mac (TG05) and TCOL-PC (TG06)") and four "eStops". Names, no building codes, floors or points. "Use the Search function on the Otago Campus Map to find these locations" |
 | Room directory: Web Timetable Viewer, "Rooms" | `https://tts-web-prod.otago.ac.nz/wtv2026/default.aspx` (KA-10002148, KA-10004014) | not requested; the request for its host's `robots.txt` failed (the browser reported `net::ERR_CONNECTION_TIMED_OUT`) | "this is only available through the University network or VPN" (KA-10002148). The host name is a DNS alias of `its-ttsweb-p01.registry.otago.ac.nz` (139.80.64.177) |
@@ -241,6 +239,10 @@ Without a readable source, the building view could show only OpenStreetMap's bui
 would be inferred and labelled so.
 
 ## Layer 3: timetable
+
+Not used, by the maintainer's decision of 2026-12-19: dates, class times and course lists come
+only from a source the pipeline fetches and parses by code, and a school added from now on shows
+none of them.
 
 | Route | URL | Answer (2026-10-22) | What it holds |
 | --- | --- | --- | --- |
@@ -256,25 +258,17 @@ would be inferred and labelled so.
 Precision, if Otago opens the viewer: a room code (the viewer lists rooms "with its room code"),
 which the room list would put on a building and a floor.
 
-## Layer 4: academic calendar
-
-| Route | URL | Answer (2026-10-22) | What it holds |
-| --- | --- | --- | --- |
-| Otago's help article for it | `https://ask.otago.ac.nz/knowledgebase/article/KA-10003623` | 200 `text/html; charset=utf-8`, 92,301 bytes | "2026 Study dates": links to "Academic key dates" (`https://www.otago.ac.nz/news/academic-key-dates`) and to the "University of Otago Academic Dates with Week Maps for 2025 and 2026 ( PDF 269 KB )" (`https://www.otago.ac.nz/__data/assets/pdf_file/0030/314994/2025-2026-Timetable-Services-Week-Maps.pdf`). Both on the 403 host, not requested |
-| Semester codes | `https://ask.otago.ac.nz/knowledgebase/article/KA-10005987/en-us` | 200 `text/html; charset=utf-8`, 93,570 bytes | Each teaching period's code and 2026 dates: "S1 – Semester 1, 20 February 2026 to 17 June 2026", "S2 – Semester 2, 13 July 2026 to 7 November 2026", "FY – Full year", "SS – Summer School, 5 January 2026 to 19 February 2026", the thesis periods T1, T2 and TY, the foundation periods F2 to F4, and N1 to N8 and SC with dates "for each specific paper". No breaks, holidays or 2027 dates |
-| Key dates, one page each | `https://www.otago.ac.nz/study/academic-key-dates/2026/…` (web search) | not requested (403 host) | Web search titles: "Lectures end before semester 2 examinations" (Fri 16 October 2026), "Semester 2 examinations begin" (Mon 19 October 2026), "Formal lectures begin" (Mon 01 March 2027). Not confirmed |
-| Week maps for 2026 and 2027 | `https://www.otago.ac.nz/__data/assets/pdf_file/0030/314994/2026-2027-Timetable-Services-Week-Maps.pdf` (web search) | not requested (403 host) | Not seen |
-
-If Otago agrees and lets the project read `www.otago.ac.nz`: the week-maps PDF, transcribed by hand into
-`data/<id>/academic-calendar.json`, as for Auckland.
-
 ## Layer 5: subjects and courses
+
+Not used, by the maintainer's decision of 2026-12-19: dates, class times and course lists come
+only from a source the pipeline fetches and parses by code, and a school added from now on shows
+none of them.
 
 | Route | URL | Answer (2026-10-22) | What it holds |
 | --- | --- | --- | --- |
 | Subject and paper codes | `https://www.otago.ac.nz/courses/…` (the paper pages; web search) | not requested (403 host) | Otago's courses are "papers" with a four-letter subject code and three digits (the special-exams page lists `PHCY211A`, `PHCY211B`, `PHCY220B`; web search). Paper selection "becomes available from early September" (KA-10003623). Not confirmed |
 | Course catalogue | the same host | not requested (403 host) | Unknown: whether paper pages carry terms, campuses or class times was not seen |
-| Teaching-period codes | KA-10005987 (layer 4) | 200 | The codes for a paper's teaching period (S1, S2, FY, SS and others): "Semester codes help you understand the duration of your papers" |
+| Teaching-period codes | `https://ask.otago.ac.nz/knowledgebase/article/KA-10005987/en-us` ("Semester codes") | 200 `text/html; charset=utf-8`, 93,570 bytes | The codes for a paper's teaching period (S1, S2, FY, SS and others): "Semester codes help you understand the duration of your papers" |
 
 Keep the facts (code, title, periods, campuses), not descriptions, if Otago agrees.
 
@@ -287,7 +281,7 @@ Keep the facts (code, title, periods, campuses), not descriptions, if Otago agre
 | Each DEM's licence and capture area | `…/<region>/<name>/dem_1m/2193/collection.json` and `capture-area.geojson` | not requested | UC's recon read the Christchurch (2024-2025) collection: `CC-BY-4.0`, licensor Environment Canterbury. The others' licences and capture areas were not read |
 | LINZ attribution page | not requested | — | AUT's recon got 403 from `www.linz.govt.nz`; see "Needs the maintainer", 6 |
 
-Not checked: two known heights on each campus and pits where land meets sea (RECON.md, layer 6).
+Not checked: two known heights on each campus and pits where land meets sea (RECON.md, "Ground heights").
 
 ## robots.txt and terms
 
@@ -317,11 +311,11 @@ made under its `robots.txt` alone, and no page body was kept.
    `https://www.otago.ac.nz/tools/disclaimer` yourself, in your own browser, as for the LINZ page
    (6), to learn Otago's terms. Any reading of the host by the pipeline waits on Otago's answer to
    item 2. If Otago allows it, the routes are the campus map's own requests (`/maps/`), the
-   lecture-theatre list, the week-maps PDF and the paper pages.
+   lecture-theatre list and the paper pages.
 2. **Otago's permission and access.** AskOtago's pages say "All rights reserved", and the
    disclaimer was not read. Ask Otago (through the contact its disclaimer names) for permission to
    show, with credit and not for profit, building and room codes with their map positions, the
-   key dates, the paper codes, and class times and rooms. The same message can say that
+   paper codes, and class times and rooms. The same message can say that
    `www.otago.ac.nz` refuses the project's research browser, and ask whether Otago will let the
    project's pipeline read those pages once a term, or send the data as files. Only Otago can
    grant either.
