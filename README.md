@@ -56,6 +56,7 @@ named beside it.
 | [Massey World Model](https://campusworldmodel.com/massey/) | Massey University | Manawatū, Auckland, Wellington | Buildings |
 | [Waikato World Model](https://campusworldmodel.com/waikato/) | University of Waikato | Hamilton | Buildings |
 | [Lincoln World Model](https://campusworldmodel.com/lincoln/) | Lincoln University | Lincoln | Buildings, chosen by OpenStreetMap's tags |
+| [NJU World Model](https://campusworldmodel.com/nju/) | Nanjing University (南京大学), China | Xianlin, Gulou, Pukou | Buildings, chosen by the campus grounds OpenStreetMap maps |
 
 The University of Auckland's map is also at https://pengqianhan.github.io/campus-world-model/.
 Every school's sources, licences and limits are in [About](https://campusworldmodel.com/#about),
@@ -143,6 +144,7 @@ The three latest days are below; everything, with its pull request, is in the
 <details>
 <summary><strong>Latest changes</strong></summary>
 
+- **2026-12-19:** Nanjing University joins as the first campus outside New Zealand: its Xianlin, Gulou and Pukou buildings from OpenStreetMap, under a new "China" heading in "All schools".
 - **2026-12-19:** Street Walk is faster: the walker jogs and sprints, and the scooter, the car, the Exo-Suit and the drone all go faster and speed up harder.
 - **2026-12-18:** Street Walk shows each ride's keys beside it and aboard (with ascend and descend for the drone and the Exo-Suit), a minimap of the way you have come, an Esc menu with Map, Settings and Controls, and a loading cover until the buildings are in.
 - **2026-12-17:** On every campus, Street Walk starts at that campus's own library or student centre, and Agents walk to its own places by name.
@@ -171,6 +173,7 @@ The three latest days are below; everything, with its pull request, is in the
 | [University of Auckland campus maps](https://maps.auckland.ac.nz/) and [Calendar](https://www.auckland.ac.nz/en/about-us/about-the-university/the-university/official-publications/university-calendar/current-calendar.html) | Buildings, floors and rooms; semester dates and subject codes | © University of Auckland. Only derived facts are published |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Surroundings of every campus; the buildings of every other school | © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | [LINZ 8 m Digital Elevation Model](https://data.linz.govt.nz/layer/51768-nz-8m-digital-elevation-model-2012/) | The height of the ground | [CC BY 3.0 NZ](https://creativecommons.org/licenses/by/3.0/nz/) |
+| SRTM and GMTED2010 of the U.S. Geological Survey, via the [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) | The height of the ground at Nanjing University | Public domain |
 | [Auckland LiDAR point cloud (2024)](https://doi.org/10.5069/G9HH6H8T) and LINZ aerial photographs | The sizes of landmarks and measured buildings | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Open-Meteo](https://open-meteo.com/) | Current weather, fetched by the visitor's browser | [CC BY 4.0](https://open-meteo.com/en/licence) |
 | [Fictional student by Campus World Model contributors](art/avatar/README.md) | Character mesh, texture, wardrobe and Blender master | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
