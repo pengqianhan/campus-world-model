@@ -35,9 +35,7 @@ their terms:
   material.
 - public/data/nju/campus.json: Nanjing University's buildings on its Xianlin, Gulou and Pukou
   campuses, taken from OpenStreetMap, (c) OpenStreetMap contributors, under the Open Database
-  License 1.0. It holds nothing of Nanjing University's own material. The semester dates in
-  data/nju/academic-calendar.json and public/data/nju/calendar.json are transcribed from Nanjing
-  University's calendar for 2026-2027 (南京大学2026-2027学年校历), which remains the University's.
+  License 1.0. It holds nothing of Nanjing University's own material.
 - data/raw/terrain/ and public/data/<school>/terrain/: New Zealand terrain data (c) Land
   Information New Zealand and the New Zealand Government, under CC BY 3.0 NZ. Outside New Zealand
   (Nanjing University's campuses) the ground is SRTM and GMTED2010 data courtesy of the U.S.

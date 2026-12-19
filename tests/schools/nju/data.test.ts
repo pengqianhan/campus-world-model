@@ -1,6 +1,6 @@
 // Nanjing University's published data (docs/schools/DESIGN.md, section 8): its three campuses in the
-// Buildings form, from the OpenStreetMap snapshots of its areas by the rule in its descriptor, and its
-// semester dates from the calendar transcribed by hand. The snapshots and public/data/nju/ come from
+// Buildings form, from the OpenStreetMap snapshots of its areas by the rule in its descriptor. Its
+// semester dates are not shown (the maintainer, 2026-12-19). The snapshots and public/data/nju/ come from
 // the maintainer's own fetch and build: until they are in the repository, this file has nothing to read.
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -203,18 +203,14 @@ describe("the rule on OpenStreetMap's tags", () => {
 });
 
 describe("Nanjing University's dates and absent layers", () => {
-  it("give the two semesters and the summer school of 2026-2027 as the calendar does, on China's clocks", () => {
+  it("give no semester dates, keep China's clocks, and say why", () => {
     const calendar = read<AcademicCalendar>("calendar.json");
-    expect(calendar.available).toBeUndefined();
+    expect(calendar.available).toBe(false);
     expect(calendar.timezone).toBe("Asia/Shanghai");
-    expect(calendar.terms.map((t) => [t.kind, t.start, t.lecturesEnd, t.end, t.exams?.start, t.exams?.end])).toEqual([
-      ["semester", "2026-08-24", "2026-12-27", "2027-01-10", "2026-12-28", "2027-01-10"],
-      ["semester", "2027-02-22", "2027-06-20", "2027-07-04", "2027-06-21", "2027-07-04"],
-      ["summer", "2027-07-05", "2027-08-01", "2027-08-01", undefined, undefined],
-    ]);
-    // No holiday is listed: the calendar leaves them to a notice that was not read, and its file says so.
+    expect(calendar.terms).toEqual([]);
     expect(calendar.holidays).toEqual([]);
-    expect(calendar.notes.join(" ")).toMatch(/a holiday shows as an ordinary day/);
+    expect(school.layers?.calendar).toBe("not-used");
+    expect(meta.sources.some((s) => s.id === "nju-calendar")).toBe(false);
   });
 
   it("write the timetable, courses and rooms empty, never left out", () => {
@@ -226,11 +222,10 @@ describe("Nanjing University's dates and absent layers", () => {
     expect(fs.existsSync("public/data/nju/plans")).toBe(false);
   });
 
-  it("carry the descriptor's verdicts, and the sources are OpenStreetMap, the SRTM ground and the calendar", () => {
+  it("carry the descriptor's verdicts, and the sources are OpenStreetMap and the SRTM ground", () => {
     expect(meta.layers).toEqual(school.layers);
-    expect(meta.sources.map((s) => s.id)).toEqual(["osm", "terrain", "nju-calendar"]);
+    expect(meta.sources.map((s) => s.id)).toEqual(["osm", "terrain"]);
     expect(meta.sources[1]).toMatchObject({ name: school.terrain!.name, licence: school.terrain!.licence });
-    expect(meta.sources[2]).toMatchObject({ url: "https://jw.nju.edu.cn/qxnjxxl/list.htm" });
     for (const s of meta.sources) expect(s.snapshotDate, s.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 });

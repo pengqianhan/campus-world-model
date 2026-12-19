@@ -136,9 +136,9 @@ and the streets round them, are drawn as surroundings. `public/data/nju/campus.j
 and `context/` are under the ODbL. The ground comes from the AWS Terrain Tiles, which over Nanjing
 hold NASA's Shuttle Radar Topography Mission (SRTM, about 30 m) with GMTED2010 beside it on some
 tiles, both courtesy of the U.S. Geological Survey and in the public domain
-(`public/data/nju/terrain/`). The semester dates come from one source of the University's own: its
-calendar for 2026-2027, a PDF on its undergraduate office's site (`jw.nju.edu.cn`), transcribed by
-hand into `data/nju/academic-calendar.json`; the PDF stays outside the repository. Open-Meteo gives
+(`public/data/nju/terrain/`). No date of the University's is shown: its calendar is a PDF on its undergraduate
+office's site (`jw.nju.edu.cn`) that could only be copied by hand and would not follow a change, so
+the maintainer decided on 2026-12-19 not to use it. Open-Meteo gives
 the weather at the Xianlin campus, and Quaternius's figure is the walker's body. The University's
 timetable and programmes are published as PDF files too, but the site does not use them for now,
 and no source gives floors or rooms: see [docs/schools/nju.md](schools/nju.md).

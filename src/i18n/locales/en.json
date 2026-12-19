@@ -345,7 +345,8 @@
     "hintBuildingsNames": "Click a building to see its name and height.",
     "absent": {
       "needs-permission": "Not shown until permission is given: {layers}.",
-      "not-published": "Not published by any source the site can use: {layers}."
+      "not-published": "Not published by any source the site can use: {layers}.",
+      "not-used": "Not shown, because their only source is a fixed file the site cannot keep up to date: {layers}."
     },
     "layer": {
       "indoor": "floors and rooms",

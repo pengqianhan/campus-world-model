@@ -345,7 +345,8 @@
     "hintBuildingsNames": "点击建筑查看名称与高度。",
     "absent": {
       "needs-permission": "尚待授权才可显示：{layers}。",
-      "not-published": "暂无可供使用的公开数据来源：{layers}。"
+      "not-published": "暂无可供使用的公开数据来源：{layers}。",
+      "not-used": "唯一的来源是无法及时更新的固定文件，因此不显示：{layers}。"
     },
     "layer": {
       "indoor": "楼层与房间",

@@ -1,7 +1,8 @@
 // Nanjing University's descriptor (docs/schools/DESIGN.md, section 5): data only. Nanjing University
 // (南京大学, NJU) is in the Buildings form (DESIGN.md, section 2), by the maintainer's decision of
 // 2026-12-17 in issue #194: the buildings of its Xianlin, Gulou and Pukou campuses come from
-// OpenStreetMap, on the SRTM ground, and its semester dates from its calendar. Its timetable and
+// OpenStreetMap, on the SRTM ground. Its semester dates are not shown (the maintainer, 2026-12-19:
+// their only source is a calendar PDF the site cannot fetch again to keep up to date). Its timetable and
 // course list are published without a sign-in but are not used for now; no floor plans or room
 // outlines were found (docs/schools/nju.md, "Verdicts"). It is the first school outside New
 // Zealand: it keeps China's time (UTC+8 all year) and the northern seasons.
@@ -157,7 +158,7 @@ export const school: School = {
     buildings: "usable",
     indoor: "not-published",
     timetable: "needs-permission",
-    calendar: "usable",
+    calendar: "not-used",
     subjects: "needs-permission",
     terrain: "usable",
   },
