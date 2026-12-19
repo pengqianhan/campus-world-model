@@ -143,12 +143,10 @@ The three latest days are below; everything, with its pull request, is in the
 <details>
 <summary><strong>Latest changes</strong></summary>
 
+- **2026-12-19:** Street Walk is faster: the walker jogs and sprints, and the scooter, the car, the Exo-Suit and the drone all go faster and speed up harder.
+- **2026-12-18:** Street Walk shows each ride's keys beside it and aboard (with ascend and descend for the drone and the Exo-Suit), a minimap of the way you have come, an Esc menu with Map, Settings and Controls, and a loading cover until the buildings are in.
 - **2026-12-17:** On every campus, Street Walk starts at that campus's own library or student centre, and Agents walk to its own places by name.
 - **2026-12-17:** "All schools" is a full-screen choice of campuses, each a card with a picture of its map; a bubble under Street Walk greets a first visit.
-- **2026-12-16:** The site opens straight into the campus you last visited (the University of Auckland's on a first visit); "All schools" lists the rest, and About is a short page of its own. The collection of other projects' campus worlds and the globe are gone.
-- **2026-12-16:** The Vibe Coding Club's booth links to its website, vibecoding-app-store.pages.dev.
-- **2026-12-16:** A social campus: a sidebar, a 3D plaza and an Appearance Studio with nine original round-headed students drawn from code, VRM uploads, accessories and beards; the Vibe Coding Club's booth has its own geeky Vibe Coder.
-- **2026-12-10:** **Take a walk** and **Game** are now one **Play** mode: click **Play** on the campus map to enter open-campus play immediately, drive vehicles or fly the Exo-Suit without invisible air-walls, walk and turn upright without sideways banking, step into buildings, and chat in **Venue** (#193).
 
 </details>
 

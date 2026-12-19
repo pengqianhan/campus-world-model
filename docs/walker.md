@@ -4,7 +4,7 @@
 or `?walk=1` in the address, puts a small made-up person near the Clock Tower. The button gives the
 view from behind it the whole screen, as in a game, with small panels in the corners: where it is,
 its speed, the views, and how it gets about. W A S D or the arrow keys walk it, and Shift breaks
-into a run. Scooter (2) puts it on a made-up electric scooter, on the same ways at up to 25 km/h;
+into a run. Scooter (2) puts it on a made-up electric scooter, on the same ways at up to 43 km/h;
 Fly (3) sends a made-up drone up in its place, which Space or E climbs and Q or C brings down, over
 the roofs and no higher than 120 m above the ground, and Walk (1) lands it. On a phone or tablet it
 is steered as in a game: a stick under the left thumb walks and turns it, and the other thumb drags
@@ -15,6 +15,22 @@ view comes back round behind it. "Let it wander" sends it strolling on its own f
 building. The default student wears a long-sleeved top and a backpack. Open **Go to → Appearance** to change hair, top, backpack and colours. Each choice appears on the walker and is saved on this device for Walk and Study Quest. The walker opens an umbrella when Open-Meteo reports rain.
 Behind it, the camera stops in front of a wall rather than inside it, and wherever a building or a
 tree hides the walker, its shape shows through in the colour of its ring.
+
+**Street Walk's own panels** (from 2026-12-18): Street Walk from the top bar opens behind a cover with
+a progress bar, which lifts once the sky, streets and buildings round the walker are drawn (or after
+15 s; Esc or Go now lifts it sooner); a walk an address or an agent starts has none. Beside a parked
+scooter, car, Exo-Suit or drone its first keys show over the F pill, and aboard a card lists them all
+(`src/ui/WalkKeys.tsx`, the keys `startWalkerKeys` handles): the drone and the Exo-Suit climb with Space
+or E and come down with Q or C, and on a touch screen with held ▲ ▼ buttons. A minimap in the
+bottom-left corner shows the buildings round the walker, north up, the rides parked about and the way
+it has come, which stays in the browser tab and is dropped when the walk ends. Esc opens the Street
+Walk menu across the top: Map, Settings and Controls, Q and E between them; Esc again resumes, and Back
+to 3D Map ends the walk. Its Map tab lifts the walker view into a bird's-eye view over the walker,
+north up, with its route as a ribbon on the ground (`openMenuMap` in `src/app/walker.ts`,
+`CampusScene.setAerial`); the street look stays on with its haze thinned, so neither going up nor
+coming down draws anything afresh. A click there sends the walker as a click in the walk does. Its Settings page (view, panels, language, time, the source on GitHub) is the
+only one in Street Walk: the top bar's gear is gone there, and on a phone, which has no Esc, the gear
+opens that page instead.
 
 **With an agent:** Claude Code (or any agent that runs shell commands) steers it with
 `npm run walker -- <command>`. The first command opens the map in a browser window with the walker

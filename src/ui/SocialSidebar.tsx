@@ -20,7 +20,7 @@ import {
   unreadTotal,
 } from "../app/social.ts";
 import { data, panel } from "../app/state.ts";
-import { MY_WALKER, setView, startLook, startWalking, stopWalking, walkerOn } from "../app/walker.ts";
+import { MY_WALKER, setView, startLook, startWalking, stopWalking, walkLoading, walkerOn } from "../app/walker.ts";
 import type { SocialEntity } from "../shared/social.ts";
 import { EntityCard, formatClock, presenceDotClass, roleBadgeClass, roleTranslationKey } from "./EntityCard.tsx";
 import { Icon } from "./common.tsx";
@@ -59,7 +59,10 @@ function cardTop(entity: SocialEntity, mark: ComponentChildren, unread: number) 
 /** Shut any panel, start the walk and follow the visitor's walker from its first look. */
 export function enterStreetWalk(): void {
   panel.value = "none";
+  const was = walkerOn.peek();
   const reply = startWalking();
+  // A cover stands over the view until its sky, streets and buildings are in (WalkLoader.tsx); not over a walk already going.
+  if (!was) walkLoading.value = true;
   setView({ view: "follow", name: MY_WALKER, ...startLook(reply) });
 }
 

@@ -12,6 +12,9 @@ import {
   DRONE_TOP,
   MAX_SPEED,
   MECHA_CLIMB,
+  FOOT_BACK,
+  FOOT_JOG,
+  FOOT_SPRINT,
   MECHA_TOP,
   SCOOTER_TOP,
   WALK_SPEED,
@@ -38,12 +41,12 @@ import { data, defaultFloor, floorByName, goHome, night, openBuilding, openRoom,
 
 /** The visitor's own walker. Agents name theirs. */
 export const MY_WALKER = "Walker";
-/** Metres a second for a walk an agent asks for without a speed: brisk, time a little sped up. */
-export const AGENT_SPEED = 4;
+/** Metres a second for a walk an agent asks for without a speed: a jog, as the visitor's own walker goes. */
+export const AGENT_SPEED = FOOT_JOG;
 /** Metres: a walk further than this goes to another part of the map, where a walker is started instead. */
 const MAX_WALK = 4000;
-/** Metres a second for a walk a visitor starts with a click. */
-export const CLICK_SPEED = 3;
+/** Metres a second for a walk a visitor starts with a click: the pace the keys give. */
+export const CLICK_SPEED = FOOT_JOG;
 /** The University of Auckland's site, whose rides stand on its City Campus. */
 const UOA = school.id === "uoa";
 /** Where Street Walk starts on the campus the map opens on, from the school's social places (src/schools/<id>/social.ts):
@@ -85,12 +88,27 @@ export const walkerGauge = signal<{ ride: Ride; speed: number; altitude?: number
 
 /** Metres a second the keys and the stick ask for: on foot, on the scooter, driving, in the Exo-Suit, and flying. */
 export const PACE = {
-  walk: { forward: WALK_SPEED, fast: WALK_SPEED * 2.5, back: WALK_SPEED * 0.6, turn: 100 },
-  scooter: { forward: 16 / 3.6, fast: SCOOTER_TOP, back: 1, turn: 90 },
-  car: { forward: 10, fast: CAR_TOP, back: 4.5, turn: 95 },
-  mecha: { forward: 7.5, fast: MECHA_TOP, back: 4, turn: 110, climb: MECHA_CLIMB },
-  fly: { forward: 8, fast: DRONE_TOP, back: 4, turn: 90, climb: 4 },
+  walk: { forward: FOOT_JOG, fast: FOOT_SPRINT, back: FOOT_BACK, turn: 100 },
+  scooter: { forward: 7.2, fast: SCOOTER_TOP, back: 1.7, turn: 90 },
+  car: { forward: 18, fast: CAR_TOP, back: 9, turn: 95 },
+  mecha: { forward: 12, fast: MECHA_TOP, back: 6.5, turn: 110, climb: MECHA_CLIMB },
+  fly: { forward: 14, fast: DRONE_TOP, back: 6.5, turn: 90, climb: 8 },
 } as const;
+/**
+ * The paces Study Quest keeps on foot and on the scooter (?game=1): a walk, a run of 3.5 m/s and a
+ * scooter of 25 km/h. Its foes, its jump and its steering (src/shared/game.ts, locomotion.ts) are
+ * made for these.
+ */
+const GAME_PACE = {
+  walk: { forward: WALK_SPEED, fast: WALK_SPEED * 2.5, back: WALK_SPEED * 0.6, turn: 100 },
+  scooter: { forward: 16 / 3.6, fast: 25 / 3.6, back: 1, turn: 90 },
+} as const;
+/** Metres a second for a walk started with a click in Study Quest: under its run. */
+const GAME_CLICK_SPEED = 3;
+/** The paces for a way of getting about now: Street Walk's, or in Study Quest the game's own. */
+export function paceOf(ride: Ride): (typeof PACE)[Ride] | (typeof GAME_PACE)["walk" | "scooter"] {
+  return gameOn.peek() && (ride === "walk" || ride === "scooter") ? GAME_PACE[ride] : PACE[ride];
+}
 /** What the panel shows about the visitor's walker, refreshed a few times a second. */
 export const walkerStatus = signal<
   { near?: string; nearId?: string; nearMetres?: number; walking: boolean; indoor?: string; floor?: string } | undefined
@@ -105,6 +123,146 @@ export const walkBuildingChoice = signal<{ id: string; label: string; hasFloors:
 export const walkDestinationFar = signal<{ at: Pt; metres: number } | undefined>(undefined);
 /** Metres from a building's wall within which a walker can go in. */
 export const ENTER_REACH = 8;
+/** The Street Walk menu Esc opens (WalkMenu.tsx), at one of its tabs, or shut. */
+export type WalkMenuTab = "map" | "settings" | "controls";
+export const walkMenu = signal<WalkMenuTab | undefined>(undefined);
+/** Whether the cover over a Street Walk just started from the map is up while its view is made ready (WalkLoader.tsx). */
+export const walkLoading = signal(false);
+
+// ---- The way the visitor's walker has come, for the minimap and the menu's map ----------------------
+// Kept in this tab only, and dropped when the walk ends: nothing about where it went leaves the browser.
+/** Metres a walker must move before another point is kept. */
+const TRAIL_STEP = 1.5;
+/** Metres in one tenth of a second that only a jump makes: the line breaks there. */
+const TRAIL_JUMP = 25;
+/** Points kept at most; the oldest go first. */
+const TRAIL_MAX = 4000;
+/** The way it has come out of doors, as runs of [east, north] points broken where it jumped or went in. */
+let trail: Pt[][] = [];
+let trailCampus: string | undefined;
+let trailPoints = 0;
+/** How many times the route has been dropped, for walkerTrailVersion. */
+let trailDrops = 0;
+
+// ---- The menu's Map tab: the walk's own world seen from the air, with the route on the ground ---------
+/** While the menu's Map tab is up: how many route points the ribbon on the ground was laid with. */
+let menuMap: { points: number } | undefined;
+
+/**
+ * Lifts the walker view into a bird's-eye view for the menu's Map tab, its route lying on the ground; a
+ * click there sends the walker as a click in the walk does. The street look stays as it is, so going up
+ * and coming down again draw nothing afresh.
+ */
+export function openMenuMap(): void {
+  const s = scene;
+  if (!s || menuMap || !s.walkers.has(MY_WALKER) || s.walkerView === "map") return;
+  menuMap = { points: trailPoints };
+  s.setAerial(true);
+  s.setRoute(trail);
+}
+
+/** Lays the route down again, if the walker has gone further since. */
+export function refreshMenuMap(): void {
+  if (!menuMap || !scene || menuMap.points === trailPoints) return;
+  menuMap.points = trailPoints;
+  scene.setRoute(trail);
+}
+
+/** Zooms the menu's map in (a factor under 1) or out, or with `home` puts the walker back in its middle. */
+export function zoomMenuMap(factor: number, home = false): void {
+  if (menuMap) scene?.aerialZoom(factor, home);
+}
+
+/** Brings the view back down to the walker and takes the route away. */
+export function closeMenuMap(): void {
+  const s = scene;
+  if (!s || !menuMap) return;
+  menuMap = undefined;
+  s.setAerial(false);
+  s.setRoute(undefined);
+}
+
+/** The way the visitor's walker has come since Street Walk started, as runs of points. */
+export function walkerTrail(): readonly (readonly Pt[])[] {
+  return trail;
+}
+
+/** Counts up as the route gains points or is dropped, so a picture of it can tell when to draw again. */
+export function walkerTrailVersion(): number {
+  return trailPoints + trailDrops;
+}
+
+function noteTrail(at: Pt | undefined): void {
+  const campus = selCampus.peek();
+  if (campus !== trailCampus) {
+    trail = [];
+    trailPoints = 0;
+    trailDrops++;
+    trailCampus = campus;
+  }
+  if (!at) {
+    // Indoors, or gone: the next point outside starts a new run.
+    if (trail.at(-1)?.length) trail.push([]);
+    return;
+  }
+  let run = trail.at(-1);
+  const last = run?.at(-1);
+  if (last) {
+    const d = Math.hypot(at[0] - last[0], at[1] - last[1]);
+    if (d < TRAIL_STEP) return;
+    if (d > TRAIL_JUMP) run = undefined;
+  }
+  if (!run) {
+    run = [];
+    trail.push(run);
+  }
+  run.push([at[0], at[1]]);
+  if (++trailPoints > TRAIL_MAX) {
+    const first = trail[0]!;
+    first.shift();
+    trailPoints--;
+    if (!first.length) trail.shift();
+  }
+}
+
+/** Where the visitor's walker is and which way it faces, and the parked rides round it, for the minimap. */
+export function minimapState(): { at: Pt; heading: number; indoor: boolean; rides: { at: Pt; ride: Exclude<Ride, "walk"> }[] } | undefined {
+  const st = scene?.walkers.state(MY_WALKER);
+  if (!st) return undefined;
+  return { at: st.at, heading: st.heading, indoor: !!st.indoor, rides: scene!.walkers.parkedRides() };
+}
+
+/**
+ * How far a Street Walk just started is from looking as it should (WalkLoader.tsx): 0 no walker yet,
+ * 1 the walker placed and the view on its way, 2 the street look drawn, the buildings near it still being
+ * made, 3 nothing left loading or moving.
+ */
+export function walkViewStage(): 0 | 1 | 2 | 3 {
+  const s = scene;
+  if (!s || !s.walkers.has(MY_WALKER)) return 0;
+  if (!s.walkViewDrawn) return 1;
+  if (s.loading > 0 || s.preparing > 0) return 2;
+  return s.animating ? 2 : 3;
+}
+
+/** Sends the visitor's walker to a point on the ground, as a click on the ground does; far off, it offers to jump there. */
+export function goToPoint(at: Pt): void {
+  const s = scene;
+  const st = s?.walkers.state(MY_WALKER);
+  if (!s || !st) return;
+  walkBuildingChoice.value = undefined;
+  if (st.ride === "fly" || (st.ride === "mecha" && (st.altitude ?? 0) > 0.35)) {
+    void s.walkers.flyTo(MY_WALKER, at, st.ride === "fly" ? PACE.fly.forward : PACE.mecha.forward, st.ride === "mecha");
+    return;
+  }
+  const speed = st.ride === "walk" ? CLICK_SPEED : PACE[st.ride].forward;
+  const dist = Math.hypot(at[0] - st.at[0], at[1] - st.at[1]);
+  walkDestinationFar.value = dist > 40 ? { at, metres: Math.round(dist) } : undefined;
+  void s.walkers.walkTo(MY_WALKER, at, speed).finally(() => {
+    const far = walkDestinationFar.peek();
+    if (far && far.at[0] === at[0] && far.at[1] === at[1]) walkDestinationFar.value = undefined;
+  });
+}
 
 let scene: CampusScene | undefined;
 let parkedFleetKey: string | undefined;
@@ -461,6 +619,8 @@ export function stopWalking(): void {
   stopGame();
   parkedFleetKey = undefined;
   if (s) {
+    menuMap = undefined;
+    s.setRoute(undefined);
     s.setWalkerView("map");
     s.walkers.clear();
   }
@@ -476,7 +636,12 @@ export function stopWalking(): void {
     walkerMenuOpen.value = false;
     walkerStatus.value = undefined;
     walkerGauge.value = undefined;
+    walkMenu.value = undefined;
+    walkLoading.value = false;
   });
+  trail = [];
+  trailPoints = 0;
+  trailDrops++;
 }
 
 /** Teleports the visitor's walker directly to `at` [east, north] metres and clears any pending far-jump prompt. */
@@ -554,7 +719,7 @@ export async function ride(args: { name?: unknown; ride?: unknown; height?: unkn
       want === "fly"
         ? `A made-up drone flies in the walker's place, up to ${DRONE_CEILING} m above the ground and over the roofs; the walker stands down again where it lands.`
         : want === "scooter"
-          ? "A made-up scooter, on the same paths as a walk, at up to 25 km/h."
+          ? `A made-up scooter, on the same paths as a walk, at up to ${Math.round(SCOOTER_TOP * 3.6)} km/h.`
           : want === "car"
             ? "A made-up campus vehicle on the map's paths and streets."
             : want === "mecha"
@@ -898,6 +1063,8 @@ export function bindWalkerScene(s: CampusScene | undefined): void {
   if (!s) return;
   s.onWalkPick = (pick) => {
     if (!s.walkers.has(MY_WALKER) && !s.viewedWalker) return;
+    // Clicked on the menu's map: the menu shuts, and the view comes down to the walk.
+    if (menuMap) walkMenu.value = undefined;
     const name = s.viewedWalker ?? MY_WALKER;
     const st = s.walkers.state(name);
     if (!st) return;
@@ -917,8 +1084,10 @@ export function bindWalkerScene(s: CampusScene | undefined): void {
         : st.ride === "mecha"
           ? PACE.mecha.forward
           : st.ride === "scooter"
-            ? PACE.scooter.forward
-            : CLICK_SPEED;
+            ? paceOf("scooter").forward
+            : gameOn.peek()
+              ? GAME_CLICK_SPEED
+              : CLICK_SPEED;
     if (pick.building) {
       if (!gameOn.peek()) {
         const b = data.value?.buildingById.get(pick.building);
@@ -953,6 +1122,7 @@ export function bindWalkerScene(s: CampusScene | undefined): void {
       return;
     }
     walkerGauge.value = { ride: st.ride, speed: st.speed, altitude: st.altitude, heading: st.heading };
+    noteTrail(st.indoor ? undefined : st.at);
     if (walkerRide.peek() !== st.ride) walkerRide.value = st.ride;
     nearbyCampusRide.value = !gameOn.peek() ? s.walkers.nearestParkedRide(MY_WALKER) : undefined;
     // Where it is, less often: the buildings near it take a little working out.
@@ -1116,7 +1286,7 @@ export function stickByHand(x: number, y: number, top: number): void {
 // A game pad's left stick steers as the thumb stick does: forward to a run, round at its turn; in
 // the game, the way it points on the screen, a walk at a little tilt and a run at all of it.
 setPadSteer((forward, turn, run) => {
-  const pace = PACE[walkerRide.peek()];
+  const pace = paceOf(walkerRide.peek());
   if (stickSteers()) {
     // B held: a run the way the stick points, however little it is pushed.
     const n = run ? Math.hypot(turn, forward) : 0;
@@ -1165,7 +1335,7 @@ export function nextView(): void {
 export function startWalkerKeys(): () => void {
   const held = new Set<string>();
   const apply = () => {
-    const pace = PACE[walkerRide.value];
+    const pace = paceOf(walkerRide.value);
     const fast = held.has("shift");
     const forward = (held.has("w") || held.has("arrowup") ? 1 : 0) - (held.has("s") || held.has("arrowdown") ? 1 : 0);
     const turnDir = (held.has("d") || held.has("arrowright") ? 1 : 0) - (held.has("a") || held.has("arrowleft") ? 1 : 0);
@@ -1204,7 +1374,8 @@ export function startWalkerKeys(): () => void {
   };
   const down = (e: KeyboardEvent) => {
     const k = e.key.toLowerCase();
-    if (!walkerOn.value || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    // The menu and the cover over a starting walk have the keys (Q and E change the menu's tab).
+    if (!walkerOn.value || (!gameOn.peek() && (walkMenu.value || walkLoading.value)) || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!e.repeat && k === "v") {
       nextView();
       return;
@@ -1256,8 +1427,21 @@ export function startWalkerKeys(): () => void {
     // Also with nothing held: the game's way of steering starts and ends with the game, on foot.
     apply();
   });
+  // The menu opening lets go of every key, so that the walker stops under it.
+  const stopMenu = effect(() => {
+    // A game started under them has no menu or cover of Street Walk's own (App.tsx leaves them out).
+    if (gameOn.value) {
+      batch(() => {
+        walkMenu.value = undefined;
+        walkLoading.value = false;
+      });
+      return;
+    }
+    if (walkMenu.value || walkLoading.value) blur();
+  });
   return () => {
     stopRide();
+    stopMenu();
     window.removeEventListener("keydown", down);
     window.removeEventListener("keyup", up);
     window.removeEventListener("blur", blur);

@@ -111,6 +111,8 @@ test(`${SCHOOL}: Street Walk starts on open ground beside the school's own first
   // on the walker's own open ground, within a few metres of the place the file gives, never at the campus's middle
   expect(Math.hypot(at[0] - social.walkStart.at[0], at[1] - social.walkStart.at[1])).toBeLessThan(10);
   await expectRealRender(page, 12);
+  // The cover over a starting walk (WalkLoader.tsx) lifts once its buildings are in, before the picture is taken.
+  await expect(page.locator("#walk-loader")).toHaveCount(0, { timeout: 45_000 });
   await shot(page, `schools-${SCHOOL}-walk-start`);
 });
 

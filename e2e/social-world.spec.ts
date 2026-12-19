@@ -170,28 +170,25 @@ test("bilingual Chinese UI, unified TopBar without Go-to duplicate, Search walk-
     expect(m.radius).toBe("999px");
   }
 
-  // Collapse the Social drawer and verify #settings-button & #social-toggle sit on the SAME horizontal TopBar row, with no #topbar-more or #walker-wander.
+  // Collapse the Social drawer: in Street Walk the top bar keeps #social-toggle and drops the gear, whose
+  // settings are on the Esc menu's Settings page; no #topbar-more or #walker-wander.
   await page.locator("#social-close").click();
   const toggleBtn = page.locator("#social-toggle");
-  const settingsBtn = page.locator("#settings-button");
   await expect(toggleBtn).toBeVisible();
-  await expect(settingsBtn).toBeVisible();
+  await expect(page.locator("#settings-button")).toHaveCount(0);
   await expect(page.locator("#topbar-more")).toHaveCount(0);
   await expect(page.locator("#walker-wander")).toHaveCount(0);
-  const [tb, sb] = [(await toggleBtn.boundingBox())!, (await settingsBtn.boundingBox())!];
-  const apart = tb.x + tb.width <= sb.x || sb.x + sb.width <= tb.x || tb.y + tb.height <= sb.y || sb.y + sb.height <= tb.y;
-  expect(apart).toBe(true);
-  expect(Math.abs(tb.y - sb.y)).toBeLessThanOrEqual(2);
   await shot(page, "social-walk-collapsed");
 
-  // Open Settings in Walk mode and verify Hide HUD + GitHub repo live cleanly inside #settings-menu (no Wander item).
-  await settingsBtn.click();
-  const walkSettings = page.locator("#settings-menu");
+  // Esc opens the menu; its Settings page holds the panels switch and the GitHub link (no Wander item).
+  await page.keyboard.press("Escape");
+  await page.locator("#walk-menu-tab-settings").click();
+  const walkSettings = page.locator("#walk-menu");
   await expect(walkSettings).toBeVisible();
   await expect(walkSettings.locator("#walker-wander")).toHaveCount(0);
-  await expect(walkSettings.locator("#settings-hud-btn")).toBeVisible();
-  await expect(walkSettings.locator("#repo-link")).toHaveAttribute("href", "https://github.com/pengqianhan/campus-world-model");
-  await page.locator("#settings-close").click();
+  await expect(walkSettings.locator("#walk-menu-hud")).toBeVisible();
+  await expect(walkSettings.locator("#walk-menu-repo")).toHaveAttribute("href", "https://github.com/pengqianhan/campus-world-model");
+  await page.keyboard.press("Escape");
   await expect(walkSettings).toHaveCount(0);
 
   // Use Search in Walk mode to walk toward building 109 (General Library) instead of a duplicate Go-to dropdown.

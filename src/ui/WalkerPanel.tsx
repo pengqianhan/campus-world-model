@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import { Component, type ComponentChildren } from "preact";
+import { Component } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { gameMenu, gameOn, gameOver, gameView, loadGame } from "../app/gameState.ts";
 import { formatDate, t } from "../app/i18n.ts";
@@ -10,6 +10,7 @@ import {
   ENTER_REACH,
   MY_WALKER,
   PACE,
+  paceOf,
   boardOrExitCampusRide,
   hudHidden,
   legacyGameRequested,
@@ -35,7 +36,10 @@ import {
   wanderingNow,
 } from "../app/walker.ts";
 import type { Ride, SocialCarKind } from "../scene/rides.ts";
+import { stripOpen } from "./CampusStatus.tsx";
 import { Icon } from "./common.tsx";
+import { KeyList } from "./WalkKeys.tsx";
+import { WalkMinimap } from "./WalkMinimap.tsx";
 import { isLite } from "./SceneHost.tsx";
 import { useCompactSocialBar } from "./SocialSidebar.tsx";
 
@@ -58,22 +62,60 @@ function vehicleLabel(ride: Exclude<Ride, "walk">, carKind: SocialCarKind | unde
   return t("ride.scooter");
 }
 
-/** The F-key pill to board a parked ride nearby, or to step off the current one. */
-function rideBar(
-  id: string,
-  kind: "board" | "exit",
-  vehicle: Exclude<Ride, "walk">,
-  label: string,
-  hint?: ComponentChildren,
-) {
+/**
+ * The F-key pill to board a parked ride nearby, or to step off the current one, with the ride's keys under it:
+ * a few of them beside a parked ride, as a preview, and all of them while riding. On a touch screen, where
+ * there are no keys, the drone and the Exo-Suit get buttons to climb and come down instead.
+ */
+function rideBar(id: string, kind: "board" | "exit", vehicle: Exclude<Ride, "walk">, label: string, touch: boolean) {
+  const air = vehicle === "fly" || vehicle === "mecha";
   return (
-    <div class="campus-ride-bar">
+    <div class={`campus-ride-bar is-${kind}`}>
+      {!touch && (
+        <div class={`hud-card campus-ride-keys ${kind === "board" ? "is-preview" : ""}`} id={`${id}-keys`}>
+          {kind === "board" && <span class="campus-ride-keys-head">{t("walkHud.preview", { vehicle: label })}</span>}
+          <KeyList ride={vehicle} only={kind === "board" ? 3 : undefined} skipF />
+        </div>
+      )}
+      {touch && kind === "exit" && air && <ClimbButtons />}
+      {touch && kind === "board" && air && <span class="campus-ride-hint">{t("walkHud.touchAir")}</span>}
       <button type="button" id={id} class={`campus-ride-pill is-${kind}`} onClick={() => boardOrExitCampusRide()}>
         <Icon name={RIDE_ICON[vehicle]} size={16} />
-        <span>{t(`ride.${kind}Prompt`, { vehicle: label })}</span>
-        <kbd>F</kbd>
+        <span>{t(touch && kind === "board" ? "walkHud.boardTouch" : `ride.${kind}Prompt`, { vehicle: label })}</span>
+        {!touch && <kbd>F</kbd>}
       </button>
-      {hint}
+    </div>
+  );
+}
+
+/** Held, they climb or come down, as Space and Q do on a keyboard. */
+function ClimbButtons() {
+  const hold = (dir: 1 | -1) => ({
+    onPointerDown: (e: PointerEvent) => {
+      e.preventDefault();
+      try {
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      } catch {
+        // Held all the same while the finger stays on it.
+      }
+      const pace = PACE[walkerRide.peek()];
+      steerHand({ climb: "climb" in pace ? dir * pace.climb : 0 });
+    },
+    onPointerUp: () => steerHand({ climb: 0 }),
+    onPointerCancel: () => steerHand({ climb: 0 }),
+    onLostPointerCapture: () => steerHand({ climb: 0 }),
+  });
+  useEffect(() => () => steerHand({ climb: 0 }), []);
+  return (
+    <div class="campus-ride-climb" role="group" aria-label={t("walkHud.climbGroup")}>
+      <button type="button" id="walk-climb-up" class="campus-ride-climb-btn" aria-label={t("walkHud.keys.ascend")} {...hold(1)}>
+        <Icon name="chevronUp" size={18} />
+        <span>{t("walkHud.keys.ascend")}</span>
+      </button>
+      <button type="button" id="walk-climb-down" class="campus-ride-climb-btn" aria-label={t("walkHud.keys.descend")} {...hold(-1)}>
+        <Icon name="chevronDown" size={18} />
+        <span>{t("walkHud.keys.descend")}</span>
+      </button>
     </div>
   );
 }
@@ -124,13 +166,7 @@ const KEY = { hud: "H" } as const;
 /** How far the stick must be pushed, as a share of its reach, before it does anything. */
 const DEAD_ZONE = 0.18;
 /** Metres a second with the stick pushed all the way up: on foot a run, as Shift gives; on the scooter and flying, flat out. */
-const STICK_TOP: Record<Ride, number> = {
-  walk: PACE.walk.fast,
-  scooter: PACE.scooter.fast,
-  car: PACE.car.fast,
-  mecha: PACE.mecha.fast,
-  fly: PACE.fly.fast,
-};
+const stickTop = (ride: Ride): number => paceOf(ride).fast;
 /** Degrees a second with the stick pushed all the way to one side. */
 const STICK_TURN = 120;
 /** Share of the stick's reach that its knob travels. */
@@ -154,11 +190,11 @@ function steerHand(part: Partial<typeof hand>): void {
   const f = hand.forward;
   // In the game, on foot: the way it points on the screen, a walk at a little tilt and a run at all of it.
   if (stickSteers()) {
-    stickByHand(hand.turn, hand.forward, STICK_TOP[ride]);
+    stickByHand(hand.turn, hand.forward, stickTop(ride));
     return;
   }
   // Squared, so that a little push to the side turns a little and the stick can hold a line.
-  steerByHand(f > 0 ? f * STICK_TOP[ride] : f * PACE[ride].back, hand.turn * Math.abs(hand.turn) * STICK_TURN, hand.climb);
+  steerByHand(f > 0 ? f * stickTop(ride) : f * paceOf(ride).back, hand.turn * Math.abs(hand.turn) * STICK_TURN, hand.climb);
 }
 
 /**
@@ -325,7 +361,7 @@ export function WalkerPanel() {
     setMore(false);
     const flyingNow = ride === "fly" || (ride === "mecha" && (walkerGauge.peek()?.altitude ?? 0) > 0.35);
     setMessage(t(flyingNow ? "walker.flying" : ride === "scooter" || ride === "car" ? "walker.riding" : "walker.walking"));
-    const speed = ride === "walk" ? 3 : PACE[ride].forward;
+    const speed = ride === "walk" ? CLICK_SPEED : PACE[ride].forward;
     const r = await run("walk", { name: MY_WALKER, to: where, speed });
     if (r.error) setMessage(String(r.error));
     else setMessage(r.arrived ? t("walker.arrived", { place: String(r.to) }) : t("walker.stopped"));
@@ -567,6 +603,8 @@ export function WalkerPanel() {
           </p>
         )}
         {touch && playing && !gameMenuUp && <Stick onSteer={() => setMessage(undefined)} />}
+        {/* The campus panel, opened over the walk, has the top left on a phone: the minimap gives way. */}
+        {!playing && !hidden && !indoor && !stripOpen.value && <WalkMinimap />}
       </div>
 
       {!playing && !hidden && !indoor && ride === "walk" && nearbyCampusRide.value &&
@@ -575,16 +613,11 @@ export function WalkerPanel() {
           "board",
           nearbyCampusRide.value.ride,
           vehicleLabel(nearbyCampusRide.value.ride, nearbyCampusRide.value.carKind, nearbyCampusRide.value.styleIdx),
+          touch,
         )}
 
       {!playing && !hidden && !indoor && ride !== "walk" &&
-        rideBar(
-          "campus-ride-exit",
-          "exit",
-          ride,
-          vehicleLabel(ride, walkerCarKind.value, walkerMechaStyle.value),
-          (ride === "mecha" || ride === "fly") && <span class="campus-ride-hint">{t("ride.flyControlsHint")}</span>,
-        )}
+        rideBar("campus-ride-exit", "exit", ride, vehicleLabel(ride, walkerCarKind.value, walkerMechaStyle.value), touch)}
 
       {moves && !gameMenuUp && (
         <div class="hud-corner hud-moves">

@@ -25,7 +25,7 @@ export const HELP = `Walk the campus map as a made-up figure.
   see [--view follow|eyes] [--yaw d]  save a picture of the view and print where it is
   spawn <name> [--near <place>]       another walker, with a name of its own
   wander                              stroll on its own from building to building until stopped
-  ride <walk | scooter | fly>         on foot, on a scooter (up to 25 km/h), or fly a drone in its
+  ride <walk | scooter | fly>         on foot, on a scooter (up to 43 km/h), or fly a drone in its
        [--height <m>]                 place over the roofs, up to 120 m; --height climbs to it
   list | remove <name> | stop-walker  the walkers; take one away; stop one walking (or wandering)
   stop                                close the browser and stop the controller
