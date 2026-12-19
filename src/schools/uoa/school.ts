@@ -54,4 +54,11 @@ export const school: School = {
     ],
   },
   words: {},
+  /**
+   * The layers the map does not show (the maintainer, 2026-12-19): dates, class times and course
+   * lists come only from a public source the pipeline fetches and parses by code. The key dates are
+   * a PDF for each year and a page that fills in its dates in the browser; the Calendar's subject
+   * codes are not taken.
+   */
+  layers: { calendar: "not-used", subjects: "not-used" },
 };

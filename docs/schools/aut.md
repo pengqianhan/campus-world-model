@@ -17,12 +17,11 @@ name). Time zone: Pacific/Auckland.
 | 1. Footprints and surroundings | usable | OpenStreetMap (ODbL). The City Campus is already in the committed `central` snapshot: 20 AUT buildings there carry `ref` (WA to WZ). North and South need one Overpass area each, fetched by `scripts/fetch-osm.ts` as the repository's other areas are (see "Needs the maintainer", 4) |
 | 2. Indoor: buildings, floors, rooms | needs the maintainer | The public MazeMap map gives 72 building records, 181 floors and room shapes with code and type, with no sign-in. MazeMap's terms forbid extraction of its maps or data without a written agreement |
 | 3. Timetable | needs the maintainer | Open: Arion's public course pages list every class meeting with dates, day, time and room code. AUT's copyright page allows only private research and study, and asks for permission for other uses |
-| 4. Academic calendar | needs the maintainer | Open: the semester-dates page (2026, 2027) and "Academic Dates" in the AUT Calendar PDF. The same AUT copyright condition applies |
 | 5. Subjects and courses | needs the maintainer | Open: the Calendar PDF's "Index of Subject Codes" (about 137 codes; 2,586 course codes in its 2027 text) and Arion's course pages. The same AUT copyright condition applies |
 | 6. Ground heights | usable | AWS Terrain Tiles hold the LINZ 8 m DEM (CC BY 3.0 NZ) under all three campuses. All three lie inside "Auckland Part 1 LiDAR 1m DEM (2024)" (CC BY 4.0) |
 
-Layers 3, 4 and 5 are open and need no sign-in. Only the terms hold them back, and one request to
-AUT can cover all three (see "Needs the maintainer").
+Layers 3 and 5 are open and need no sign-in. Only the terms hold them back, and one request to
+AUT can cover both (see "Needs the maintainer").
 
 ## Campuses
 
@@ -88,10 +87,10 @@ is not a candidate, as on the City Campus a building with no code and no `operat
   footprints, on LINZ ground. A building is the finest place. AUT buildings are named by their
   OpenStreetMap `ref` and `name` where tagged (20 on the City Campus). No floors, no rooms, no
   classes.
-- **With AUT's permission for layers 3 to 5:** every class meeting from Arion, with its room code.
+- **With AUT's permission for layers 3 and 5:** every class meeting from Arion, with its room code.
   The code gives the campus, the building and the level by AUT's own published rule, so a class is
   located to a building and a floor from its code. The floor is labelled as from the code, not
-  from a map. Course search and the calendar work too.
+  from a map. Course search works too.
 - **With a written agreement from MazeMap, and AUT's consent as the owner of the map data:**
   buildings with an outline for each floor; teaching and study spaces with their code and type;
   every other space as an unnamed shape with MazeMap's type for it ("Places, not people"). Whether
@@ -146,6 +145,10 @@ the room codes, and floors from the level digit.
 
 ## Layer 3: timetable
 
+Not used, by the maintainer's decision of 2026-12-19: dates, class times and course lists come only
+from a source the pipeline fetches and parses by code, and a school added from now on shows none of
+them.
+
 | Route | URL | Answer (2026-10-22) | What it holds |
 | --- | --- | --- | --- |
 | Public class search: Arion course page | `https://arion.aut.ac.nz/ArionMain/CourseInfo/Information/Qualifications/Details/PaperDetails.aspx?actiontype=1&id=42737` (COMP500) | 200 `text/html`, 68 KB | Code, title, points, level, EFTS, prescriptor, qualifications. A "Timetable" table for each teaching period: Class (`COMP500/W201`), Stream, Starting, Ending, Day, Time, Room (`WA220`, `WS313-314`). 33 meetings in 2026 Semester 2, 2027 Semester 1 and 2027 Semester 2. No staff names, no enrolment numbers, no class type |
@@ -169,24 +172,16 @@ count. Each page shows only the current and the coming teaching periods.
 Precision: a room code locates a meeting to a room if the indoor layer exists. Without it, the
 code gives the building and the level (AUT's rule), and the room stays a code.
 
-## Layer 4: academic calendar
-
-| Route | URL | Answer (2026-10-22) | What it holds |
-| --- | --- | --- | --- |
-| Key-dates page | `https://www.aut.ac.nz/study/semester-dates` | 200 `text/html`, 58 KB | 2026 and 2027: orientation, first day of classes, mid-semester breaks, study and assessment weeks, last day, for both semesters and summer school. "AUT reserves the right to amend individual dates as required." |
-| AUT Calendar 2027 | `https://www.aut.ac.nz/__data/assets/pdf_file/0004/119506/Calendar_2027.pdf` | 200 `application/pdf`, 3.6 MB, 588 pages, made 2026-09-29 | "Academic Dates for 2027" (pages 6 and 7): the above, plus public holidays (Auckland Anniversary, Waitangi Day, Easter, Anzac Day, King's Birthday, Matariki, Labour Day) and the inter-semester breaks |
-| AUT Calendar 2026 | `https://www.aut.ac.nz/__data/assets/pdf_file/0008/1167587/Calendar_2026_AUT.pdf` | 200 `application/pdf`, 4.0 MB, 659 pages | The same for 2026 |
-| Calendar sections | `https://www.aut.ac.nz/about/auts-leadership/official-aut-publications/read-by-section-academic-calendar` links `./?a=119658` (Academic Dates) | page 200; the `?a=` links not requested | `robots.txt` disallows `/*?a=*`, so the PDFs were used instead |
-
-Business masters and MBA programmes have their own dates (linked from the key-dates page; not
-read). Transcribe by hand into `data/<id>/academic-calendar.json`, as for Auckland.
-
 ## Layer 5: subjects and courses
 
+Not used, by the maintainer's decision of 2026-12-19: dates, class times and course lists come only
+from a source the pipeline fetches and parses by code, and a school added from now on shows none of
+them.
+
 | Route | URL | Answer (2026-10-22) | What it holds |
 | --- | --- | --- | --- |
-| Subject codes | 2027 Calendar PDF, "Index of Subject Codes" (page 12) | in the PDF above | About 137 four-letter codes with names (ACCT Accounting to VSAR Visual Arts). "Course codes that begin with ON are offered fully online." |
-| Course codes and titles | 2027 Calendar PDF, qualification tables | in the PDF above | 2,586 distinct course codes in the text (2,625 in the 2026 Calendar), with titles and points in each qualification's table |
+| Subject codes | AUT Calendar 2027, `https://www.aut.ac.nz/__data/assets/pdf_file/0004/119506/Calendar_2027.pdf`, "Index of Subject Codes" (page 12) | 200 `application/pdf`, 3.6 MB, 588 pages, made 2026-09-29 | About 137 four-letter codes with names (ACCT Accounting to VSAR Visual Arts). "Course codes that begin with ON are offered fully online." |
+| Course codes and titles | 2027 Calendar PDF, qualification tables; AUT Calendar 2026, `https://www.aut.ac.nz/__data/assets/pdf_file/0008/1167587/Calendar_2026_AUT.pdf` | in the 2027 PDF; the 2026 PDF 200 `application/pdf`, 4.0 MB, 659 pages | 2,586 distinct course codes in the text (2,625 in the 2026 Calendar), with titles and points in each qualification's table |
 | Course catalogue | Arion course pages (layer 3) | 200 | Code, title, points, level, EFTS, qualifications, and the periods in which each course has classes. One page per course; no listing endpoint that answers a GET |
 
 The Calendar PDF gives the whole list in one request. Arion adds the terms and campuses, at one
@@ -206,7 +201,7 @@ request per course.
 
 The licensor above is as LINZ's own catalogue metadata names it. It agrees with the wording the
 repository already uses for the Auckland Part 1 point cloud (`PROGRESS.md`, "Landmarks").
-Not checked: two known heights on each campus and pits where land meets sea (RECON.md, layer 6).
+Not checked: two known heights on each campus and pits where land meets sea (RECON.md, "Ground heights").
 
 ## robots.txt and terms
 
@@ -227,11 +222,11 @@ Not checked: two known heights on each campus and pits where land meets sea (REC
 
 ## Needs the maintainer
 
-1. **AUT's permission for layers 3, 4 and 5.** The timetable, the dates and the course list are
-   open, but AUT's copyright page allows only private research and study, and asks for permission
-   for other uses by email to its Copyright Advisor (address on <https://www.aut.ac.nz/copyright>).
-   Ask once for all three and say the site is non-commercial and credits AUT. Or decide that
-   class times, dates and codes are facts outside that page; that is the maintainer's call.
+1. **AUT's permission for layers 3 and 5.** The timetable and the course list are open, but AUT's
+   copyright page allows only private research and study, and asks for permission for other uses
+   by email to its Copyright Advisor (address on <https://www.aut.ac.nz/copyright>). Ask once for
+   both and say the site is non-commercial and credits AUT. Or decide that class times and codes
+   are facts outside that page; that is the maintainer's call.
 2. **A written agreement from MazeMap, with AUT's consent, for layer 2.** MazeMap's terms forbid
    extraction without one, and give AUT ownership of the map data. MazeMap's site advertises "Map
    and Data Export" to its customers, so AUT may be able to give an export itself.

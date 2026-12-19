@@ -13,7 +13,7 @@
 //   5. meta.json takes the school's sources, coverage and layers, and every file goes to public/data/<school>/.
 import fs from "node:fs";
 import path from "node:path";
-import type { AcademicCalendar, Coverage, Meta, Schedule, SourceInfo } from "../src/shared/types.ts";
+import type { AcademicCalendar, Coverage, Meta, Schedule, SourceInfo, Subject } from "../src/shared/types.ts";
 import { AREAS, CENTRAL } from "./lib/areas.ts";
 import { buildSchedule, loadClassSnapshots } from "./lib/classes.ts";
 import { buildContext } from "./lib/context.ts";
@@ -24,7 +24,6 @@ import { sharedFilesOf, snapshotDate as snapshotDateOf } from "./lib/snapshot-da
 import { buildTerrain } from "./lib/terrain.ts";
 import { SCHOOL, school } from "./lib/school.ts";
 import { buildCampus } from "./schools/uoa/mapsindoors.ts";
-import { buildSubjects } from "./schools/uoa/subjects.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 /**
@@ -69,12 +68,14 @@ const contextStats = Object.assign({}, ...contexts.map((c) => c.stats)) as Recor
 // 3. The ground under each area, where its elevation tiles have been taken.
 const terrains = frame.boxes.map((box) => ({ area: box.area, ...buildTerrain(box.area, frame) }));
 Object.assign(contextStats, ...terrains.map((t) => t.stats));
-// 4. Subjects, the calendar and the timetable. A school in the Buildings form has none of its own
-// yet: its subjects and timetable are written empty, and its hand-made calendar file says
-// `available: false` with no dates, unless it holds dates transcribed by hand from a snapshot of
-// the school's own calendar (Nanjing University's).
-const subjects = osmForm ? [] : buildSubjects();
+// 4. Subjects, the calendar and the timetable. Dates, class times and course lists come only from a
+// public source the pipeline fetches and parses by code (AGENTS.md, Real or absent); no school has
+// one for its dates or its subjects, so its subjects are written empty and its hand-made calendar
+// file says `available: false` with no dates. A file that holds dates stops the build.
+const subjects: Subject[] = [];
 const calendar = JSON.parse(fs.readFileSync(path.join(ROOT, "data", SCHOOL, "academic-calendar.json"), "utf8")) as AcademicCalendar;
+if (calendar.available !== false || calendar.terms.length || calendar.holidays.length)
+  throw new Error(`data/${SCHOOL}/academic-calendar.json holds dates: dates come only from a source the pipeline fetches and parses by code (AGENTS.md), so it must say available: false with no terms or holidays`);
 
 const emptySchedule: Schedule = { version: 1, generatedAt: campus.generatedAt, available: false, terms: [], courses: [], sessions: [], exclusions: [] };
 const { schedule, stats: scheduleStats }: { schedule: Schedule; stats: object } = osmForm
@@ -135,14 +136,6 @@ const sources: SourceInfo[] = osmForm
         provides: "Buildings, floors, room codes, room types and room positions",
       },
       osmSource,
-      {
-        id: "uoa-calendar",
-        name: "University of Auckland Calendar 2026 (key dates and course codes)",
-        url: "https://www.auckland.ac.nz/en/about-us/about-the-university/the-university/official-publications/university-calendar/current-calendar.html",
-        licence: "© University of Auckland. Dates and subject codes are quoted as facts with a link to the source.",
-        snapshotDate: snapshotDate("uoa-calendar"),
-        provides: "Semester dates, breaks, holidays and the list of subject codes",
-      },
     ];
 if (terrains.some((t) => t.data)) {
   sources.push({
@@ -155,19 +148,6 @@ if (terrains.some((t) => t.data)) {
       "New Zealand terrain data © Land Information New Zealand and the New Zealand Government, CC BY 3.0 NZ; tiles by Mapzen/Tilezen, with SRTM, GMTED2010 (U.S. Geological Survey) and ETOPO1 (U.S. NOAA) data at the coast.",
     snapshotDate: snapshotDate("terrain"),
     provides: "The height of the ground under the map",
-  });
-}
-// A school in the Buildings form whose calendar file holds its dates: the file's source, transcribed
-// by hand from the snapshot `<school>-calendar` (data/sources.json), as About's line for it.
-if (osmForm && calendar.available !== false) {
-  if (!calendar.source.licence) throw new Error(`data/${SCHOOL}/academic-calendar.json gives its dates but not its source's notice (source.licence)`);
-  sources.push({
-    id: `${SCHOOL}-calendar`,
-    name: calendar.source.name,
-    url: calendar.source.url,
-    licence: calendar.source.licence,
-    snapshotDate: snapshotDate(`${SCHOOL}-calendar`) || calendar.source.checked,
-    provides: "Semester dates and examination periods, transcribed by hand",
   });
 }
 if (schedule.available) {

@@ -149,12 +149,6 @@ the harbour); they were not asked for again. About's terrain source names SRTM, 
 ETOPO1 "at the coast"; at Albany SRTM is in the tile under the buildings too, and whether it gives
 any of the ground under them is not shown (a judgement for the maintainer, in the pull request).
 
-**A question for the maintainer: the key dates.** This report's layer 4 found Massey's key-dates page
-open, with Massey's licence for non-commercial reuse. Reading it is a fetch of a new source, a gate,
-so `data/massey/academic-calendar.json` says `available: false`, and About says that the site does
-not take the dates until the project's maintainer decides to add them as a new source. The same holds
-for the course list (layer 5).
-
 ## Verdicts
 
 | Layer | Verdict | What decided it |
@@ -162,14 +156,13 @@ for the course list (layer 5).
 | 1. Footprints and surroundings | needs the maintainer: not checked here | No Overpass request was made (the brief for this recon forbids it). RECON.md calls OpenStreetMap usable everywhere under ODbL. The repository's seven areas are all for the University of Auckland, so the Auckland campus at Albany, the Manawatū campus at Turitea and the Wellington campus at Mount Cook each need a new area, fetched by `scripts/fetch-osm.ts` ("Needs the maintainer", 4) |
 | 2. Indoor: buildings, floors, rooms | needs the maintainer | No source found gives room outlines or room positions. Open and read: the "Timetable building codes" page (53 rows: 14 Auckland, 28 Manawatū, 11 Wellington). It names the building for each venue code and gives the rule that puts a room on a floor ("first number denotes floor level"; Wellington "(block)(floor)(room number)"). The Wellington campus map PDF (a drawing, 2 pages). LibCal lists 12 bookable rooms in the Manawatū library, with room number and capacity. Closed by `robots.txt`: the Auckland and Manawatū campus map PDFs and the library path `/~wwwlib/mrbs/`. The Massey Uni app has campus maps, but it is a phone app and was not read. Ask Massey for the map data ("Needs the maintainer", 1) |
 | 3. Timetable | needs the maintainer | The class timetable exists only behind a sign-in. "You will then be able to view your personal timetable in either the student portal or the Massey Uni app." The app says "keep track of your timetable (login required)". The old public "Class timetable" address of 2013 now answers 404. Course pages carry each offering's campus, semester and dates, but no class times. The exam timetable is personal, in the student portal. Two GitHub searches found no earlier student project for it |
-| 4. Academic calendar | usable, while the site carries no advertising | One open page, "Key dates for semesters, exam periods and other events": six tables, 90 rows, for Semester One 2026 to Summer School 2027 to 2028, with the school holidays and the days the University is closed. The 2027 Calendar PDF has a "Diary of Key Dates" too. Massey's copyright page licenses reuse "for non-commercial purposes only" |
-| 5. Subjects and courses | usable, while the site carries no advertising | The 2027 Calendar PDF (one request, 5,872,844 bytes, 436 pages) has a "Prescriptions and Schedule of Courses": about 2,500 six-digit course codes with title and credits, under 131 three-digit subject prefixes (a rough count by text extraction). Each of the 2,802 course pages in the sitemap holds a JSON block of its offerings: year, campus code, semester, delivery mode, dates. The course search is under `/search/`, which `robots.txt` disallows. Same licence condition as layer 4 |
+| 5. Subjects and courses | usable, while the site carries no advertising | The 2027 Calendar PDF (one request, 5,872,844 bytes, 436 pages) has a "Prescriptions and Schedule of Courses": about 2,500 six-digit course codes with title and credits, under 131 three-digit subject prefixes (a rough count by text extraction). Each of the 2,802 course pages in the sitemap holds a JSON block of its offerings: year, campus code, semester, delivery mode, dates. The course search is under `/search/`, which `robots.txt` disallows. Massey's copyright page licenses reuse "for non-commercial purposes only" |
 | 6. Ground heights | needs the maintainer: not checked here | No layer-6 route was run. By web search only, not confirmed: LINZ lists a "Manawatu-Whanganui - Palmerston North LiDAR 1m DEM (2018)". Earlier recons for this repository found "Auckland Part 1 LiDAR 1m DEM (2024)" over AUT's North Campus (Northcote) and "Wellington - Wellington City LiDAR 1m DEM (2025)" over Kelburn, Pipitea and Te Aro. Whether they also cover Albany, Turitea and Mount Cook was not checked. The AWS Terrain Tiles were not tried ("Needs the maintainer", 5) |
 
 Massey's main host, `www.massey.ac.nz`, was open to the research browser: 41 requests, no 401
 and no 403. Its `robots.txt` lets every agent read the site except four paths and 1,218 named
 documents, and these documents include two of the three campus map PDFs. The copyright page licenses
-non-commercial reuse. So the open layers are the calendar and the courses. The two layers the
+non-commercial reuse. So the open layer is the courses. The two layers the
 site's room view needs, rooms and class times, are not public: there are no room outlines or
 positions, and the class timetable is behind a sign-in.
 
@@ -210,8 +203,7 @@ Pages read for this section that are not in a layer's table:
   run for three new areas (layer 1). After that run: the Auckland, Manawatū and Wellington campuses
   from OpenStreetMap, each building named only where OpenStreetMap names it. Search would know
   about 2,500 course codes with titles, and the campuses and semesters each course is offered in.
-  The academic calendar for 2026 and 2027 would show which teaching week a date falls in. A
-  building is the finest place. No rooms and no classes.
+  A building is the finest place. No rooms and no classes.
 - **With the venue-code key (open now, layer 2):** a venue code such as `AT1`, `IC2.01`, `SST2.xx`
   or `4D11` could be read as a building and a floor ("first number denotes floor level"; Wellington
   "4D11 is located in Block 4, level D, room 11"). Each building must be matched by hand to an
@@ -259,6 +251,10 @@ any floor would be inferred and labelled so.
 
 ## Layer 3: timetable
 
+Not used, by the maintainer's decision of 2026-12-19: dates, class times and course lists come only
+from a source the pipeline fetches and parses by code, and a school added from now on shows none of
+them.
+
 | Route | URL | Answer (2026-10-23) | What it holds |
 | --- | --- | --- | --- |
 | Massey's help page for it | `https://www.massey.ac.nz/student-life/starting-university/` | 200 `text/html; charset=utf-8`, 77,832 bytes | "Make sure you know where you need to be and when by creating your timetable in the student portal. You will then be able to view your personal timetable in either the student portal or the Massey Uni app." In the portal: "you'll be able to see all of the available lectures, tutorials and labs for each of the courses you're enrolled in." "Confirm your tutorial times in Stream" |
@@ -277,22 +273,16 @@ any floor would be inferred and labelled so.
 Precision, if Massey opens the timetable: a venue code, which the building-codes key puts on a
 building and, where the key gives one, a floor.
 
-## Layer 4: academic calendar
-
-| Route | URL | Answer (2026-10-23) | What it holds |
-| --- | --- | --- | --- |
-| Key dates | `https://www.massey.ac.nz/study/key-dates-for-semesters-exam-periods-other-events/` | 200 `text/html; charset=utf-8`, 140,777 bytes | Six tables ("Semester One 2026", "Semester Two 2026", "Summer School 2026 to 2027", "Semester One 2027", "Semester Two 2027", "Summer School 2027 to 2028"), 90 rows of "Event" and "Date". For example: Semester One 2026, "Semester and lectures start" 23 February, "Final day of lectures" 29 May, exams 8 June to 19 June; Semester Two 2026, start 13 July, last lectures 16 October, exams 27 October to 9 November; Semester One 2027, start 22 February. Holidays: "School and tertiary institutions holiday (university closed)". "Some courses do not follow the standard semester dates. For details, see the course descriptions ." |
-| The Calendar | `https://www.massey.ac.nz/about/university-calendar-and-regulations/massey-university-calendar/` (200, 51,514 bytes) and `https://www.massey.ac.nz/documents/2278/2027-Massey-University-Calendar.pdf` | 200 `application/pdf`, 5,872,844 bytes, 436 pages | "Diary of Key Dates" for 2027, month by month. Editions from 2017 to 2027 are linked |
-| Old address | `https://massey.ac.nz/massey/learning/programme-course/semester-dates.cfm` (web search) | not requested | — |
-
-Transcribe the key-dates page by hand into `data/<id>/academic-calendar.json`, as for Auckland.
-
 ## Layer 5: subjects and courses
+
+Not used, by the maintainer's decision of 2026-12-19: dates, class times and course lists come only
+from a source the pipeline fetches and parses by code, and a school added from now on shows none of
+them.
 
 | Route | URL | Answer (2026-10-23) | What it holds |
 | --- | --- | --- | --- |
 | Course codes explained | `https://www.massey.ac.nz/study/courses/` | 200 `text/html; charset=utf-8`, 42,144 bytes | "Each course is numbered using six digits. The first three numbers show you which subject the course is about. The fourth number shows the level of the course." Its "Advanced course search" link goes to `/search/` (disallowed) |
-| Course catalogue: the Calendar | `https://www.massey.ac.nz/documents/2278/2027-Massey-University-Calendar.pdf` | as in layer 4 | "Prescriptions and Schedule of Courses", from page 319: subject headings with their prefix (for example "110 Accountancy"), then each course's code, title and credits, then a prescription. About 2,500 distinct codes under 131 prefixes (a rough count of "code title … N credits" lines). Keep code, title and credits; leave the prescriptions out (prose) |
+| Course catalogue: the Calendar | `https://www.massey.ac.nz/documents/2278/2027-Massey-University-Calendar.pdf`, linked from `https://www.massey.ac.nz/about/university-calendar-and-regulations/massey-university-calendar/` (200, 51,514 bytes), which links editions from 2017 to 2027 | 200 `application/pdf`, 5,872,844 bytes, 436 pages | "Prescriptions and Schedule of Courses", from page 319: subject headings with their prefix (for example "110 Accountancy"), then each course's code, title and credits, then a prescription. About 2,500 distinct codes under 131 prefixes (a rough count of "code title … N credits" lines). Keep code, title and credits; leave the prescriptions out (prose) |
 | Course catalogue: course pages | `https://www.massey.ac.nz/cms_sitemap.xml` (from `https://www.massey.ac.nz/sitemap.xml`, 200 `application/xml`, 347 bytes) | 200 `application/xml`, 1,409,538 bytes, 9,606 URLs, newest `lastmod` 2026-10-22 | 2,802 URLs under `/study/courses/`. Three of the four course pages read have the `course-offerings` JSON of layer 3: the campuses, semesters and modes each course is offered in, for 2026 and 2027. Reading all of them takes 2,802 requests, about 52 minutes at one request each 1.1 s |
 | The old sitemap | `https://www.massey.ac.nz/massey/sitemap.xml` | 200 `application/xml`, 1,404 bytes, `Last-Modified` 2021-03-03 | Eight extracts (`massey_extract_paper.xml`, `massey_extract_paper_offering.xml` and others). Not read: last changed in 2021 |
 | Subjects by campus | `https://www.massey.ac.nz/documents/260/Massey_University_Subjects_by_Campus.pdf` | not requested: `robots.txt` disallows it | — |
@@ -308,7 +298,7 @@ search might give them in fewer requests, but it is under `/search/`, which `rob
 | LINZ elevation catalogue | not requested | — | By web search only, not confirmed: "Manawatu-Whanganui - Palmerston North LiDAR 1m DEM (2018)", captured for the city council in 2018. From earlier recons in this repository: "Auckland Part 1 LiDAR 1m DEM (2024)" (CC BY 4.0) holds AUT's three Auckland campuses; "Wellington - Wellington City LiDAR 1m DEM (2025)" (CC BY 4.0) holds VUW's campuses at Kelburn, Pipitea and Te Aro |
 
 Not checked: whether those capture areas hold Albany, Turitea and Mount Cook; two known heights on
-each campus; pits where land meets sea (RECON.md, layer 6). A 1 m DEM needs a new dependency for
+each campus; pits where land meets sea (RECON.md, "Ground heights"). A 1 m DEM needs a new dependency for
 LERC-compressed GeoTIFFs, a gate (`PROGRESS.md`, "Ideas still open", 2).
 
 ## robots.txt and terms
@@ -328,7 +318,7 @@ about 32 seconds after the 301, first in the next run. The licence covers "this 
 recon kept the raw answers outside the repository and deleted them after counting (see "Request
 log").
 
-The licence is for non-commercial use. RECON.md's rule applies: the layer 4 and 5 verdicts hold only
+The licence is for non-commercial use. RECON.md's rule applies: the layer 5 verdict holds only
 while the site carries no advertising. The licence does not name derived data or maps. The
 University of Auckland's verdict rests on the same kind of condition (RECON.md, "Worked example").
 

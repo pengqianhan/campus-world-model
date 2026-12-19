@@ -15,15 +15,14 @@ Pacific/Auckland.
 
 | Layer | Verdict | What decided it |
 | --- | --- | --- |
-| 1. Footprints and surroundings | usable | OpenStreetMap (ODbL). The Auckland premises are already in the committed `central` snapshot (one building named "Victoria University of Wellington"). Wellington has no area in the repository yet: Kelburn, Pipitea and Te Aro need new areas, fetched by `scripts/fetch-osm.ts` as the repository's other areas are (see "Needs the maintainer", 5) |
+| 1. Footprints and surroundings | usable | OpenStreetMap (ODbL). The Auckland premises are already in the committed `central` snapshot (one building named "Victoria University of Wellington"). Wellington has no area in the repository yet: Kelburn, Pipitea and Te Aro need new areas, fetched by `scripts/fetch-osm.ts` as the repository's other areas are (see "Needs the maintainer", 4) |
 | 2. Indoor: buildings, floors, rooms | usable for a room list; floor and room outlines not published | No indoor-mapping vendor: the campus maps are Google Maps embeds with named points. "Locate a room" lists 48 building codes and their campus; the ITS room report lists 266 rooms with capacity and equipment class, 186 of them in the five classes it names as teaching or learning spaces. Floor plans are PDF pictures only |
 | 3. Timetable | needs the maintainer | Open: the "Academic Timetable" spreadsheets (2026, 2027) give every lecture, tutorial, lab and studio with days, times, weeks and room code, with no sign-in. But they sit under `/tools`, which `www.wgtn.ac.nz/robots.txt` disallows for all agents, so they were not fetched. Without them, lecture days and times are public only to the campus (no room). myTimetable (Scientia Publish) has guest timetables switched off |
-| 4. Academic calendar | needs the maintainer | The dates are in the key-dates app and the 2026 Calendar PDF, both served from `/__data/`. `robots.txt` has `Disallow: /__data/.*`, which reads two ways (see "Needs the maintainer", 2). Only the teaching weeks are on an allowed page |
 | 5. Subjects and courses | usable | The "Printable Course Catalogue" on `service-web.wgtn.ac.nz` (no `robots.txt`): four requests give all 2026 courses, 3,513 course codes in 174 subject codes, with title, points, trimester, CRN, lecture days and times, and campus |
 | 6. Ground heights | usable | AWS Terrain Tiles hold the LINZ 8 m DEM (CC BY 3.0 NZ) under Kelburn, Pipitea and Te Aro. All 35 map points on VUW's three Wellington campus pages lie inside "Wellington - Wellington City LiDAR 1m DEM (2025)" (CC BY 4.0) |
 
 VUW's copyright page allows non-commercial reproduction without asking (see "robots.txt and
-terms"), so layers 3 and 4 are held back by `robots.txt` alone, not by the terms. The usable
+terms"), so layer 3 is held back by `robots.txt` alone, not by the terms. The usable
 verdicts hold while the site is non-commercial: it carries no advertising.
 
 ## Campuses
@@ -127,8 +126,6 @@ tags say so (the Malaghan Institute, #101).
 - **If the maintainer clears `/tools` (or VUW agrees):** every class meeting from the Academic
   Timetable, with its room code. A meeting is then located to a room code, with the building and
   an inferred floor from the code. Rooms still have no outline.
-- **If the maintainer clears `/__data/` (or VUW agrees):** the key dates of 2026 from the
-  Calendar PDF. Today only the teaching weeks are known.
 - **Floor and room outlines:** no source found publishes them. Floors are inferred from room codes
   and labelled so; there are no floor plans to draw.
 
@@ -169,12 +166,16 @@ Without outlines the building view shows floors inferred from room codes, each l
 
 ## Layer 3: timetable
 
+Not used, by the maintainer's decision of 2026-12-19: dates, class times and course lists come only
+from a source the pipeline fetches and parses by code, and a school added from now on shows none of
+them.
+
 | Route | URL | Answer (2026-10-22) | What it holds |
 | --- | --- | --- | --- |
 | Published file: Academic Timetable 2026 | `https://www.wgtn.ac.nz/tools/timetable/2026-Academic-Timetable.xlsx` | not requested: `robots.txt` has `Disallow: /tools` for all agents | The link says 251.8 KB. The page "University timetable" says it "includes the time and location for lectures, tutorials, labs, and studios for every scheduled course offered that year", and gives its columns: Course, CRN, Type, Weeks, Days (M T W R F S U), Start and Finish (24-hour), Room. "Classes that are held online are indicated by an empty cell for the room." It covers two summer periods too |
 | Published file: Academic Timetable 2027 | `https://www.wgtn.ac.nz/tools/timetable/2027-academic-timetable.xlsx` | not requested, as above | The link says 117.1 KB |
 | Published file: exam timetable | `https://www.wgtn.ac.nz/tools/timetable/end-year-exam-and-assessment-timetable.xlsx.xlsx` | not requested, as above | The link says 29.1 KB: "The 2026 end-year examination and final assessment timetable" |
-| The pages that link them | `https://www.wgtn.ac.nz/students/study/timetable`, `…/timetable/academic-timetable` | 200 `text/html` each | The column guide above, and the teaching weeks (layer 4) |
+| The pages that link them | `https://www.wgtn.ac.nz/students/study/timetable`, `…/timetable/academic-timetable` | 200 `text/html` each | The column guide above, and the teaching weeks of each trimester |
 | Public class search: course finder | `https://www.wgtn.ac.nz/courses/COMP/102?year=2026` | 200 `text/html`, 199,599 bytes | A client-side "Courses App". The page carries the data as JSON (`window.restResponse1Parsed`, from the search collection `sqc-all-courses`): 6 records (COMP 102 in 2025 to 2027, Trimesters 1 and 2), 54 field names in all, among them `courseCode`, `courseName`, `courseReferenceNumber`, `courseSubAcademicPeriod`, `courseOfferingStartDate` and `EndDate`, `courseLectureDays`, `courseLectureStartTime`, `courseLectureEndTime`, `courseLectureCampus` ("Kelburn"). No room. It also carries lecturer and coordinator names and staff ids, which a parser would drop |
 | Course records behind it | `https://search.wgtn.ac.nz/s/cache?collection=sqc-all-courses&url=…` (XML, about 4.9 KB each by the page's own `fileSize`) | not requested: `search.wgtn.ac.nz/robots.txt` disallows `/s/` | Unknown |
 | Student timetable: myTimetable | `https://timetable.victoria.ac.nz/` | 200 `text/html`: Scientia Publish, "Web 4.3.0-14 / Api 4.3.0.199"; the page shows "Welcome to Publish" and "Log in" | Closed without a sign-in (next row). "Log in" was not pressed |
@@ -195,20 +196,11 @@ beside `RH819`), is a lecture theatre with a one-digit number (`GBLT1`; Te Aro's
 shows LT1 and LT2), or uses a prefix that "Locate a room" does not list (layer 2), the floor
 stays unknown. Rooms have no outlines.
 
-## Layer 4: academic calendar
-
-| Route | URL | Answer (2026-10-22) | What it holds |
-| --- | --- | --- | --- |
-| Key dates, current students | `https://www.wgtn.ac.nz/students/study/dates` | 200 `text/html`, about 171 KB | No dates in the HTML: a script app (`keydates-app-v2`, audience "Key dates - Current Students") draws them. Its script is at `/__data/assets/git_bridge/…`, which `robots.txt` disallows, so it was not loaded |
-| Key dates, future students | `https://www.wgtn.ac.nz/study/apply-enrol/dates` | 200 `text/html`, about 102 KB | The same app. The static text says "Apply for your Trimester 1 2027 programme of study by 20 January 2027" |
-| Teaching weeks | `https://www.wgtn.ac.nz/students/study/timetable/academic-timetable` | 200 `text/html` | Trimester 1 "Weeks 8-12, mid-trimester break, weeks 15-21"; Trimester 2 "Weeks 27-32, mid-trimester break, 35-40"; Summer "Weeks 46-50", "Weeks 46-50, 1-5", "Weeks 1-5". Weeks, not dates; no exam periods or holidays |
-| University Calendar | `https://www.wgtn.ac.nz/about/governance/university-publications/calendar` | 200 `text/html`, 107,244 bytes | "A yearly publication which includes dates, contact information, statutes, policies, regulations and general University information." Links `https://www.wgtn.ac.nz/__data/assets/pdf_file/0011/2321984/te-herenga-waka-calendar-2026.pdf` (6.7 MB) and the 2025 one (7.8 MB): not requested, under `/__data/` |
-| Wall calendar | `…/__data/assets/pdf_file/0004/1991083/wall-calendar.pdf` (found by web search on a mirror host) | not requested: same path, and the mirror host is not VUW's own | A web search summary says it covers 2024 to early 2026 |
-
-If `/__data/` is cleared: one request for the 2026 Calendar PDF, then transcribe the dates by hand
-into `data/<id>/academic-calendar.json`, as for Auckland.
-
 ## Layer 5: subjects and courses
+
+Not used, by the maintainer's decision of 2026-12-19: dates, class times and course lists come only
+from a source the pipeline fetches and parses by code, and a school added from now on shows none of
+them.
 
 | Route | URL | Answer (2026-10-22) | What it holds |
 | --- | --- | --- | --- |
@@ -236,9 +228,9 @@ descriptions name a teacher, which is one more reason to drop them.
 | LINZ elevation catalogue | `https://nz-elevation.s3.ap-southeast-2.amazonaws.com/catalog.json` | 200 `application/json`, 66,450 bytes | Wellington region DEMs include `wellington-city_2025`, `wellington-city_2019-2020`, `wellington_2013-2014`, `hutt-city_2025`, `hutt-city_2021` |
 | Wellington City LiDAR 1m DEM (2025) | `…/wellington/wellington-city_2025/dem_1m/2193/collection.json` and `capture-area.geojson` | 200 `application/json` (4,281 bytes), 200 `application/geo+json` (2,843 bytes) | Licence `CC-BY-4.0`. Providers: Toitū Te Whenua Land Information New Zealand (host, processor), Aerial Surveys (producer), Wellington City Council (licensor). Capture 2025-01-22 to 2025-02-07 (UTC). 12 items. All 35 points of the Kelburn, Pipitea and Te Aro pages lie inside its capture area |
 | Hutt City LiDAR 1m DEM (2025) | `…/wellington/hutt-city_2025/dem_1m/2193/collection.json` and `capture-area.geojson` | 200 (4,256 bytes), 200 (4,305 bytes) | Same licence and producer; licensor Hutt City Council. The Lower Hutt sites were not checked against it: VUW gives no coordinates for them |
-| LINZ attribution page | not requested | — | AUT's recon of the same day got 403 from it (`www.linz.govt.nz`); see "Needs the maintainer", 6 |
+| LINZ attribution page | not requested | — | AUT's recon of the same day got 403 from it (`www.linz.govt.nz`); see "Needs the maintainer", 5 |
 
-Not checked: two known heights on each campus and pits where land meets sea (RECON.md, layer 6).
+Not checked: two known heights on each campus and pits where land meets sea (RECON.md, "Ground heights").
 The Pipitea tile reaches the harbour (it mixes in SRTM and GMTED), so the pit check matters there.
 
 ## robots.txt and terms
@@ -271,29 +263,25 @@ read literally they match only paths that start `/__data/.`. This recon took the
    for all agents, the pipeline included. Ask VUW whether the site may fetch the two files (2026
    and 2027) when they change, or decide that two linked downloads are not what that line is for.
    With them, classes are located to a room code.
-2. **What `/__data/.*` covers.** The 2026 Calendar PDF, the key-dates app and every PDF that VUW
-   serves from its content system sit under `/__data/`. Read literally (RFC 9309) the line blocks
-   almost nothing; read as written it blocks them all. Decide which reading the pipeline keeps, or
-   ask VUW with item 1.
-3. **The copyright condition.** VUW allows non-commercial reproduction "accurately and without
+2. **The copyright condition.** VUW allows non-commercial reproduction "accurately and without
    modifications", with acknowledgement. The site simplifies what it takes, as it does for
    Auckland, so it stands on being non-commercial, crediting VUW and offering to remove anything
-   on request. One message to VUW can cover items 1 to 4.
-4. **The timetables behind a sign-in.** myTimetable (`timetable.victoria.ac.nz`, Scientia Publish)
+   on request. One message to VUW can cover items 1 to 3.
+3. **The timetables behind a sign-in.** myTimetable (`timetable.victoria.ac.nz`, Scientia Publish)
    shows only "Log in", and its public settings say `"AnyGuestTimetablesEnabled": false` with
    `"ObjectTimetablesFeature": "Full"`: room and course timetables exist there, for signed-in
    users only. Pūaha, the student portal, is a sign-in page and was not requested. Both are
    recorded once and left alone. The way in without a login is VUW turning on guest timetables in
    Publish, which the same message can ask for.
-5. **Overpass for Wellington.** Run `scripts/fetch-osm.ts` for new areas over Kelburn, Pipitea and
+4. **Overpass for Wellington.** Run `scripts/fetch-osm.ts` for new areas over Kelburn, Pipitea and
    Te Aro (and Miramar, Gracefield, Island Bay and Newtown if wanted), as for Auckland. Not
    requested here, for the reasons in AUT's recon. Done for Kelburn (#101), Pipitea and Te Aro
    (#106) on 2026-10-27, on the maintainer's word; Miramar, Gracefield, Island Bay and Newtown are
    not fetched.
-6. **The LINZ attribution page** (`www.linz.govt.nz`) answered 403 to a headless browser in AUT's
+5. **The LINZ attribution page** (`www.linz.govt.nz`) answered 403 to a headless browser in AUT's
    recon. Read it in your own browser to confirm the credit wording for "Wellington City LiDAR 1m
    DEM (2025)", whose licensor is Wellington City Council.
-7. **A tool gap: frames count as documents.** `politePage(…, { types: ["document"] })` lets a
+6. **A tool gap: frames count as documents.** `politePage(…, { types: ["document"] })` lets a
    page's frames through, because a frame's request is a document too. Reading the campus pages
    that way loaded four map frames from `/nestable-content/`, a path `robots.txt` disallows, each
    1.1 s after its page (see "Request log"). Reading a page by an in-page `fetch()` instead avoids

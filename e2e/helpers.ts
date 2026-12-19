@@ -162,7 +162,26 @@ export function fixtureSchedule() {
 }
 
 export async function withFixtureSchedule(page: Page): Promise<void> {
+  await withFixtureCalendar(page);
   await page.route("**/data/schedule.json", (route) => route.fulfill({ json: fixtureSchedule() }));
+}
+
+/**
+ * The University of Auckland's 2026 dates as a test fixture, served only inside the test browser: the
+ * site shows no school's dates (AGENTS.md, Real or absent), and these keep the teaching weeks, breaks
+ * and Preview's teaching day under test.
+ */
+export async function withFixtureCalendar(page: Page): Promise<void> {
+  const calendar = JSON.parse(fs.readFileSync("tests/fixtures/uoa-calendar-2026.json", "utf8")) as unknown;
+  await page.route("**/data/calendar.json", (route) => route.fulfill({ json: calendar }));
+  // With dates of its own the school no longer says it shows none: its meta loses those verdicts.
+  await page.route("**/data/meta.json", async (route) => {
+    const meta = (await (await route.fetch()).json()) as Meta;
+    const layers = { ...meta.layers };
+    delete layers.calendar;
+    delete layers.subjects;
+    await route.fulfill({ json: { ...meta, layers } });
+  });
 }
 
 /**

@@ -35,7 +35,13 @@ listed under "Limits" in its header.
 
 ## Layers
 
-### 1. Footprints and surroundings
+A port researches three layers: footprints, indoor and ground heights. Since the maintainer's
+decision of 2026-12-19, dates, class times and course lists come only from a source the pipeline
+fetches and parses by code, and a school added from now on shows none of them, so recon no longer
+looks for a timetable, an academic calendar or a course list; reports written before then number
+six layers, with those three as 3, 4 and 5 and ground heights as 6.
+
+### Footprints and surroundings
 
 OpenStreetMap through Overpass: `scripts/fetch-osm.ts` with the areas in `scripts/lib/areas.ts`, one
 query each. Usable everywhere under ODbL, with attribution in About. The query also brings building
@@ -44,7 +50,7 @@ the campus buildings carry (`name`, `ref`, `building:levels`, `height`): they ar
 building names and heights when the indoor layer is thin. A campus far from the main one gets an
 area of its own: list every campus the indoor layer names and where its buildings stand.
 
-### 2. Indoor: buildings, floors, rooms
+### Indoor: buildings, floors, rooms
 
 1. **The campus map's own requests.** The school's public campus map has to download buildings and
    rooms to draw them, which makes it the richest source. `node scripts/research/sniff.mjs <map URL>
@@ -64,54 +70,11 @@ spaces that are not rooms too (corridors, stairs, offices), with their types: th
 unnamed shapes of each floor plan, each showing its type, and the types tell which floors to leave
 blank.
 
-With this layer absent, rooms come only from the timetable's location text: the building view shows
-floors without room outlines, and every floor is inferred and labelled so.
+With this layer absent, the school is in the Buildings form of
+[docs/schools/DESIGN.md](../../../docs/schools/DESIGN.md), section 2: its buildings come from
+OpenStreetMap with no floor list and no rooms, and the building card says why.
 
-### 3. Timetable: class times and rooms
-
-The layer most often closed, and the one the site's second question depends on.
-
-1. **A public class search**: "class search", "schedule of classes", "course timetable", "browse
-   classes", or a guest mode of the student system. Platforms that often have a public mode:
-   PeopleSoft guest class search, Banner "Browse Classes", Scientia Syllabus Plus web timetables,
-   CELCAT calendars, MyTimetable, UniTime.
-2. **Published files**: timetable CSV, JSON or ICS on an open-data portal or department pages;
-   per-room or per-course ICS feeds.
-3. **An official API**: read its documentation. A key that needs sign-in or approval makes the layer
-   "needs the user".
-4. **Earlier student projects**: search GitHub for the school's name with "timetable" or "course
-   planner", and for the hostnames found above. Their code shows where the data lived. Test whether
-   that source still answers, because these go stale.
-
-Capture per class meeting: course code and title, class type and section, day, start and end (clock
-times, or period numbers plus the official period table), the dates or weeks it runs, and the
-location text exactly as printed. Prefer listing endpoints, one request per subject or term, over
-one page per class.
-
-### 4. Academic calendar
-
-The official key-dates page or PDF: terms, teaching weeks, breaks, exam periods and public holidays
-for the current and the next year. Snapshot it, then transcribe it by hand into
-`data/<id>/academic-calendar.json` with the source URL and the date checked.
-
-### 5. Subjects and courses
-
-A public list of subject or course codes with names, usually in the calendar or the course catalogue.
-It lets search recognise a course code while the timetable is absent.
-
-1. **Subject codes** from the calendar or a faculty page.
-2. **The course catalogue**: every course's code and title, with the terms and campuses it is offered
-   in. Catalogue apps often load their lists after the page (Oracle APEX, Coursedog, Kuali, Acalog,
-   CourseLeaf): the plain HTML is empty. Watch the page's own requests in a paced browser, then replay
-   them with plain HTTP. One request for the whole list beats one per course: Auckland's APEX app
-   takes the number of rows to return from the request, so one POST inside a session returned all
-   6,982 courses, and a filter on term or campus is a value in the same POST. If a fact such as
-   points is only on each course's own page, count those requests and leave the fact out unless it
-   is worth them. Keep facts (code, title, terms, campuses), not descriptions: those are prose, and
-   a university's terms usually limit its text to private study. A usable timetable names its
-   courses too: where one is coming, compare the two lists before building on the catalogue.
-
-### 6. Ground heights
+### Ground heights
 
 The AWS Open Data Terrain Tiles cover the world with no key: `scripts/fetch-terrain.ts`. Fetch one
 tile over the campus and read its `x-amz-meta-x-imagery-sources` header: it names the national
@@ -135,9 +98,6 @@ is republished only with the owner's permission, which the person asks for.
 | --- | --- | --- |
 | Footprints | usable | One Overpass query per area, seven in all: 9 MB for the centre, 0.1-1.4 MB for each campus away from it |
 | Indoor | usable | The campus map is a MapsIndoors app; four anonymous requests return 209 buildings with per-floor outlines and 26,521 rooms with code, floor, type and polygon |
-| Timetable | needs the user | Official API answers 401 and its key needs approval by the owning team; the legacy API of 2018 drops connections; the guest class search is retired; the student system redirects to login |
-| Calendar | usable | Key-dates PDF, transcribed by hand |
-| Subjects and courses | usable | 251 subject codes from the calendar's "course codes by faculty" page. The Curriculum Catalogue (Oracle APEX, robots.txt 404) gives 6,982 courses with terms and campuses in 29 requests inside one session; held back until the timetable's own course list can be compared with it |
 | Ground heights | usable | AWS Terrain Tiles hold the LINZ 8 m DEM (CC BY 3.0 NZ); 29 tiles at zoom 14; the 1 m LiDAR model is open as LERC GeoTIFFs and was left for later |
 | Weather | usable | Open-Meteo, fetched by the visitor's browser, no key |
 

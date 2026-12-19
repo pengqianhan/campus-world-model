@@ -11,7 +11,12 @@ import type { CampusData, ContextData, FloorPlans, Meta, RoomIndex, Schedule, Su
 const read = <T>(name: string) => JSON.parse(fs.readFileSync(`public/data/uoa/${name}`, "utf8")) as T;
 const campus = read<CampusData>("campus.json");
 const roomIndex = read<RoomIndex>("rooms-index.json");
-const subjects = read<Subject[]>("subjects.json");
+// The site publishes no subject list (subjects.json is empty); search is tested over two of its own.
+const subjects: Subject[] = [
+  { code: "COMPSCI", name: { en: "Computer Science" }, faculty: { en: "Science" } },
+  { code: "MĀORI", name: { en: "Māori Studies" }, faculty: { en: "Arts and Education" } },
+];
+expect(read<Subject[]>("subjects.json")).toEqual([]);
 
 describe("text folding", () => {
   it("ignores macrons, case and punctuation", () => {

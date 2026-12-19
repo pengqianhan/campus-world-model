@@ -506,4 +506,7 @@
 - **The walker knows no doors, gates or fences.** Its walks keep round the buildings, water and
   mapped tree trunks and to OpenStreetMap's paths and streets, and end beside a building's nearest
   wall; it passes barriers the map does not have.
-- **The academic calendar covers 2026 only.**
+- **No semester dates and no course list.** Dates, class times and course lists come only from a
+  public source the pipeline fetches and parses by code; the University of Auckland's key dates are
+  a PDF for each year and a page that fills in its dates in the browser, so since 2026-12-19 no map
+  shows dates or subject codes, and the time panel moves the sun and the light only.

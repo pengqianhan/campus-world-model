@@ -6,9 +6,12 @@ argument-hint: "[university, campus]"
 
 # Port the campus world model
 
-This repo is a working world model of one university: a static site that draws the campus in 3D and
-answers two questions a student has, "which building and floor is my room in" and "what is timetabled
-in this room now". A **port** makes it another school's.
+This repo is a working world model of one university: a static site that draws the campus in 3D on
+its real ground, with Street Walk, and answers the question a student has, "which building and floor
+is my room in". A **port** makes it another school's: its buildings, its ground and Street Walk. By
+the maintainer's decision of 2026-12-19 a port carries no dates, class times or course lists: those
+come only from a source the pipeline fetches and parses by code, and a school added from now on
+shows none of them.
 
 The **contract** is `src/shared/types.ts`, the shape of every file under `public/data/`. Everything
 downstream of it carries over: scene, interface, URL state, tests. Everything upstream is rebuilt for
@@ -30,8 +33,9 @@ repository's `main` and is a gate, since it adds the school to `.github/schools.
 The "Rules" section of [AGENTS.md](../../../AGENTS.md) binds a port as it binds this site; read it
 before recon. Two of the rules carry more in a port:
 
-- **Real or absent.** A layer with no public source ships absent, and `schedule.available: false`
-  already drives the notes that say so.
+- **Real or absent.** A layer with no public source ships absent. The timetable, the calendar and
+  the course list are always absent in a port: it writes their empty forms (SEAMS.md, "Empty
+  forms"), and `schedule.available: false` already drives the notes that say so.
 - **Closed is a verdict.** Recon looks at a route once. Whatever needs a login, a credential, a
   payment, or a message to the school or to anyone else goes under "Needs the user" in the handover,
   and the port continues with the rest.
@@ -65,8 +69,8 @@ resume from `PROGRESS.md`, and delete it after the final report.
    Done when every field has a value.
 
 2. **Recon.** Follow [RECON.md](RECON.md).
-   Done when all six layers have a verdict in `PROGRESS.md`: a usable one names the requests that
-   return its data, and any other is backed by every route RECON.md lists for that layer, each
+   Done when all three layers (footprints, indoor, ground heights) have a verdict in `PROGRESS.md`:
+   a usable one names the requests that return its data, and any other is backed by every route RECON.md lists for that layer, each
    recorded with its URL and what came back. List every campus the indoor layer names, with where
    its buildings stand: each one away from the main campus becomes an area of its own.
 
@@ -74,10 +78,8 @@ resume from `PROGRESS.md`, and delete it after the final report.
    [SEAMS.md](SEAMS.md): one fetch script per usable source, then `scripts/build-data.ts`.
    Done when `npm run data:fetch && npm run data:build` writes every file of the contract from the
    new school's snapshots (the central `context.json`, and `context/` and `terrain/` for every
-   area); with a usable timetable, every class meeting in the snapshot is a session
-   with a precision or an exclusion with a reason, and the two counts add up to the meetings in the
-   snapshot; `npm run typecheck && npm test` pass with every assertion that names an Auckland place
-   or count rewritten from the new data (SEAMS.md, "Tests"); and the coverage block of
+   area), with the calendar, subjects and schedule in their empty forms; `npm run typecheck &&
+   npm test` pass with every assertion that names an Auckland place or count rewritten from the new data (SEAMS.md, "Tests"); and the coverage block of
    `public/data/uoa/meta.json` is copied into `PROGRESS.md`.
 
 4. **Identity.** Make the repo the new school's along the identity seams in [SEAMS.md](SEAMS.md).
@@ -94,7 +96,7 @@ resume from `PROGRESS.md`, and delete it after the final report.
 
 6. **Acceptance.** The numbered tests in `e2e/` are the acceptance criteria; each title says what it
    proves. Re-point them at real places of this school (SEAMS.md, "Tests"), keeping the numbers and
-   what each proves. With the timetable absent, tests 2 and 3 prove rooms and buildings and the
+   what each proves. With no timetable, tests 2 and 3 prove rooms and buildings and the
    fixture test proves the class display. A test without a number proves one behaviour on one real
    place; re-point those the same way.
    Done when every test passes three ways: on the local build, in CI, and with
@@ -109,8 +111,9 @@ resume from `PROGRESS.md`, and delete it after the final report.
    afresh with the first release, and the README's "What's new" with it. Then give the final
    report, as the last message and under "Final report" in `PROGRESS.md`, leading with what was not
    achieved: public URL and repository; each acceptance criterion as met, partly met or not met, with
-   its evidence; coverage numbers and snapshot dates from `meta.json`; each absent layer with the
-   routes tried; "Needs the user".
+   its evidence; coverage numbers and snapshot dates from `meta.json`; each absent layer of the
+   three with the routes tried, and the timetable, calendar and course list as not shown by the
+   decision of 2026-12-19, with no routes; "Needs the user".
    Done when every numbered criterion has a status and its evidence, and every absent layer names
    what would fill it: what the person would have to obtain and from whom, or that nothing is
    published.

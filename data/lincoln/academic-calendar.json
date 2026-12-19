@@ -7,7 +7,7 @@
     "checked": "2026-10-25"
   },
   "notes": [
-    "No dates are shown. Lincoln's key dates are on www.lincoln.ac.nz, whose robots.txt, read on 2026-10-25, has groups for ClaudeBot, anthropic-ai and Claude-Web with \"Disallow: /\". So none of them was requested, and the site does not read them (docs/schools/lincoln.md, layer 4). The address above is from a web search.",
+    "No dates are shown. Lincoln's key dates are on www.lincoln.ac.nz, whose robots.txt, read on 2026-10-25, has groups for ClaudeBot, anthropic-ai and Claude-Web with \"Disallow: /\". So none of them was requested, and the site does not read them (docs/schools/lincoln.md, whose calendar layer went on 2026-12-19, when the site stopped taking any school's dates: PROGRESS.md, Decisions). The address above is from a web search.",
     "Written by hand: there is no snapshot behind this file, and it holds no date of Lincoln's."
   ],
   "holidays": [],

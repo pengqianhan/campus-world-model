@@ -97,7 +97,7 @@ scripts/            data pipeline (Node + TypeScript, run with tsx)
                       script that makes its figure
 data/
   sources.json        provenance of every snapshot
-  uoa/academic-calendar.json   hand-transcribed key dates
+  <school>/academic-calendar.json   empty: no school's dates are shown (PROGRESS.md, Decisions)
   raw/                snapshots (gitignored except OpenStreetMap and the elevation tiles)
 public/data/uoa/    published data: campus, context, rooms-index, subjects, calendar, schedule, meta,
                     and plans/ with one floor-plan file per building
@@ -150,8 +150,9 @@ cached; an honest User-Agent that links to this repository. Raw snapshots of Uni
 of the repository (`data/raw/` is gitignored); OpenStreetMap data and the LINZ elevation tiles are
 openly licensed and are committed.
 
-When a new academic year starts, `data/uoa/academic-calendar.json` has to be re-transcribed by hand from
-the University Calendar's key-dates page (the source URL is in the file).
+No school's dates are shown (PROGRESS.md, Decisions, 2026-12-19): dates, class times and course lists
+come only from a public source the pipeline fetches and parses by code, so nothing is transcribed by
+hand when a new academic year starts.
 
 ## Adding the class timetable
 
