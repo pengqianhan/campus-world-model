@@ -270,7 +270,7 @@ function schoolList(shared: Words, schools: PickerSchool[]): string {
       ...schools.filter((s) => schoolLine(s, shared).country === country).map(card),
       `</ul>`,
     ]),
-    // The pictures are the maps, drawn from OpenStreetMap and LINZ data: their credits are About's.
+    // The pictures are the maps, drawn from OpenStreetMap on LINZ's ground or SRTM's: their credits are About's.
     `<p class="pictures">${e(word(shared, "picker.pictures"))} <a href="/about/#shared">${e(word(shared, "picker.picturesLink"))}</a></p>`,
     `</section>`,
   ].join("\n");

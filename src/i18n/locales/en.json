@@ -854,8 +854,8 @@
     }
   },
   "picker": {
-    "documentTitle": "Campus World Model: 3D maps of New Zealand's university campuses (unofficial student project)",
-    "description": "Unofficial student-made 3D maps of New Zealand's university campuses: walk through a campus, meet the people there, and find its buildings and rooms. Not affiliated with any university.",
+    "documentTitle": "Campus World Model: 3D maps of university campuses in New Zealand and China (unofficial student project)",
+    "description": "Unofficial student-made 3D maps of university campuses in New Zealand and China: walk through a campus, meet the people there, and find its buildings and rooms. Not affiliated with any university.",
     "heading": "Campus World Model",
     "lead": "Each campus is a 3D map you can walk through, and meet the people there. Choose a campus.",
     "notice": "An unofficial student project. Not affiliated with any university.",
@@ -868,7 +868,7 @@
     },
     "snapshot": "Campus snapshot: {date}",
     "timetable": "Class times",
-    "pictures": "Each picture is the campus's own map, drawn from OpenStreetMap and LINZ data.",
+    "pictures": "Each picture is the campus's own map, drawn from OpenStreetMap data on open ground heights (LINZ's in New Zealand, SRTM elsewhere).",
     "picturesLink": "Credits and licences",
     "notFound": {
       "documentTitle": "No page at this address · Campus World Model (unofficial student project)",
