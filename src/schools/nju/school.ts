@@ -32,6 +32,12 @@ export const HOMES: readonly string[] = ["apartments", "barracks", "bungalow", "
 export const HOME_NAME = /宿舍|公寓|\d\s*舍|\d\s*幢|招待所|宾馆/;
 
 /**
+ * A name that says deliveries wait there, as OpenStreetMap names the parcel points inside the grounds:
+ * 快递站 and 快递自提柜 (勇园快递站, 6栋快递自提柜) and 驿站 (菜鸟驿站).
+ */
+export const PARCEL_NAME = /快递|自提柜|驿站/;
+
+/**
  * Matches nothing. The University's rooms are not used in the Buildings form, so no room code is
  * read: the School type asks for a grammar, and this is the least the type and
  * tests/schools.test.ts accept. The timetable's room codes (仙Ⅱ-306, 逸A-117, 新教-204) have a
@@ -42,7 +48,8 @@ const NONE = /(?!)/;
 const SURROUNDINGS =
   "The surroundings draw it as they draw any other building, unless it overlaps one of the University's buildings on the map or covers less than 12 square metres.";
 const HOME = "A building people live or stay in. Floors where people live stay blank: it stays in the surroundings, with no name.";
-const CHILDCARE = "A childcare centre or kindergarten. Childcare centres stay blank: it stays in the surroundings, with no name.";
+const PARCEL = `A parcel locker or parcel collection point, by its name (快递, 自提柜, 驿站): a place where deliveries wait, not one of the University's buildings. ${SURROUNDINGS}`;
+const CHILDCARE ="A childcare centre or kindergarten. Childcare centres stay blank: it stays in the surroundings, with no name.";
 
 export const school: School = {
   id: "nju",
@@ -97,6 +104,7 @@ export const school: School = {
       { when: { building: new RegExp(`^(${HOMES.join("|")})$`) }, take: false, reason: HOME },
       { when: { tourism: /^(hotel|guest_house|hostel|motel|apartment)$/ }, take: false, reason: HOME },
       { when: { name: HOME_NAME }, take: false, reason: HOME },
+      { when: { name: PARCEL_NAME }, take: false, reason: PARCEL },
       {
         when: { building: /^ruins$/ },
         take: false,

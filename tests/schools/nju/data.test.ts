@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { makeProjector, pointInRing, ringArea, ringCentroid, type Ring } from "../../../src/shared/geo.ts";
 import type { AcademicCalendar, CampusData, Meta, Schedule } from "../../../src/shared/types.ts";
 import type { Words } from "../../../src/shared/school.ts";
-import { HOMES, HOME_NAME, school } from "../../../src/schools/nju/school.ts";
+import { HOMES, HOME_NAME, PARCEL_NAME, school } from "../../../src/schools/nju/school.ts";
 import { DEFAULT_HEIGHT, decide } from "../../../scripts/lib/osm-buildings.ts";
 import { outerRings, type OsmElement } from "../../../scripts/lib/context.ts";
 import { loadSchoolAbout } from "../../../scripts/lib/about.ts";
@@ -74,9 +74,9 @@ describe("Nanjing University's buildings", () => {
     ]);
     for (const c of campus.campuses) expect(c.buildingCount, c.id).toBe(campus.buildings.filter((b) => b.campus === c.id).length);
     expect(campus.buildings.filter((b) => b.offMap).map((b) => b.id)).toEqual([]);
-    expect(meta.coverage).toMatchObject({ buildings: 174, buildingsOnMap: 174, buildingsExcluded: 162, rooms: 0, indexedRooms: 0, subjects: 0, sessions: 0 });
-    expect(campus.buildings.filter((b) => b.campus === "xianlin").length).toBe(86);
-    expect(campus.buildings.filter((b) => b.campus === "gulou").length).toBe(78);
+    expect(meta.coverage).toMatchObject({ buildings: 169, buildingsOnMap: 169, buildingsExcluded: 167, rooms: 0, indexedRooms: 0, subjects: 0, sessions: 0 });
+    expect(campus.buildings.filter((b) => b.campus === "xianlin").length).toBe(82);
+    expect(campus.buildings.filter((b) => b.campus === "gulou").length).toBe(77);
     expect(campus.buildings.filter((b) => b.campus === "pukou").length).toBe(10);
   });
 
@@ -137,6 +137,15 @@ describe("Nanjing University's buildings", () => {
     for (const name of ["南秀村", "华龙楼"]) expect(campus.buildings.some((b) => b.name.en.includes(name)), name).toBe(false);
   });
 
+  it("leave the parcel lockers and collection points to the surroundings, with no name", () => {
+    const parcels = [...elements.values()].filter((e) => e.tags?.building && PARCEL_NAME.test(e.tags.name ?? "") && groundsOf(e));
+    expect(parcels.map((e) => e.tags!.name).sort()).toEqual(["15栋快递自提柜", "6栋快递自提柜", "勇园快递站", "菜根谭快递站", "菜鸟驿站"].sort());
+    for (const e of parcels) {
+      expect(decide(rule, e.tags ?? {})?.take, `${e.type}/${e.id}`).toBe(false);
+      expect(campus.buildings.some((b) => b.osm === `${e.type}/${e.id}`), e.tags!.name).toBe(false);
+    }
+  });
+
   it("stand at the height the rule gives, with its source, and have no floors or rooms", () => {
     for (const b of campus.buildings) {
       const tags = elements.get(b.osm!)!.tags ?? {};
@@ -154,8 +163,8 @@ describe("Nanjing University's buildings", () => {
       expect(b.roomCount, b.id).toBe(0);
     }
     expect(campus.buildings.filter((b) => b.heightSource === "osm-height").length).toBe(2);
-    expect(campus.buildings.filter((b) => b.heightSource === "osm-levels").length).toBe(42);
-    expect(campus.buildings.filter((b) => b.heightSource === "estimated").length).toBe(130);
+    expect(campus.buildings.filter((b) => b.heightSource === "osm-levels").length).toBe(41);
+    expect(campus.buildings.filter((b) => b.heightSource === "estimated").length).toBe(126);
     expect(campus.rooms).toEqual([]);
   });
 
