@@ -11,7 +11,10 @@ These bind every change, whoever or whatever wrote it.
 - **Real or absent.** Every published record traces to a snapshot of a source anyone can open
   without signing in. Where no such source exists the site shows nothing and says so in plain
   words. One invented class makes every real one untrustworthy. Test fixtures are served only
-  inside the test browser.
+  inside the test browser. Dates, class times and course lists come only from a public source the
+  pipeline fetches and parses by code, so a rebuild follows the school's changes; a file copied by
+  hand or a one-off document (a PDF) is not used. A school added from now on shows buildings, the
+  ground and Street Walk, and none of these.
 - **Snapshot once.** Every fetch goes through `scripts/lib/snapshot.ts`, which caches, paces to one
   request a second, names the project in its User-Agent, and logs URL, date and hash to
   `data/sources.json`. Raw snapshots stay in gitignored `data/raw/`; openly licensed raw data

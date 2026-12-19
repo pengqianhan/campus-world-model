@@ -135,8 +135,8 @@ VUW's open items, from `docs/schools/vuw.md`, "Needs the maintainer" (each is th
 1. The Academic Timetable spreadsheets under `/tools`, which `robots.txt` disallows: ask VUW, or
    decide that two linked downloads are not what that line is for. With them, classes are located
    to a room code.
-2. What `/__data/.*` in VUW's `robots.txt` covers: the key dates and the 2026 Calendar PDF are under
-   it.
+2. Moot since 2026-12-19 (Decisions: no school's dates are taken): what `/__data/.*` in VUW's
+   `robots.txt` covers, where the key dates and the 2026 Calendar PDF are.
 3. VUW's copyright condition, "accurately and without modifications": decide whether the site may
    show the room list (the Rooms by code form) and the course list on that reading, or ask VUW.
    Until then both are absent, and the site says so.
@@ -390,9 +390,11 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
 
 ### Other sources
 
-- Academic calendar: hand-transcribed into `data/uoa/academic-calendar.json` from the official 2026
-  key-dates PDF (snapshot `data/raw/uoa-calendar/2026-key-dates.pdf`). 2027 only had start dates.
-- Subject list: parsed from the Calendar's "course codes by faculty" page (251 subjects).
+- Academic calendar and subject list: none since 2026-12-19 (Decisions, "Dates, class times and
+  course lists only from a source parsed by code"). Until then the 2026 dates were transcribed by
+  hand from the key-dates PDF and 251 subject codes parsed from the Calendar's "course codes by
+  faculty" page; the snapshots stay in `data/raw/uoa-calendar/` and their records in
+  `data/sources.json`.
 - Campuses away from the centre, since 2026-10-15 (the user asked for every remaining item that has
   a public source): `scripts/lib/areas.ts` lists the areas the map draws, the central one and one
   box with 400 m of margin round each of Tai Tokerau, Ardmore, Leigh, Waiheke, Tai Tonga and
@@ -492,6 +494,21 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
     to keep Street View as the references.
 
 ## Decisions (and why) — do not re-litigate without new information
+
+- **Dates, class times and course lists only from a source parsed by code (the user,
+  2026-12-19).** They come only from a public source the pipeline fetches and parses by code, so a
+  rebuild follows the school's changes; a file copied by hand or a one-off document (a PDF) is not
+  used, and a rebuild by hand on the maintainer's machine is enough (no scheduled refresh is
+  required until a timetable comes). Why: the University of Auckland's dates were transcribed by
+  hand from its 2026 key-dates PDF, whose address has the year in it, and its key-dates page fills
+  in its dates in the browser; Nanjing University's came from a calendar PDF of images. Neither
+  would follow a change the school makes, and the 2026 academic year is over. So both calendars
+  are gone, and the University of Auckland's list of 251 subject codes with them (the user's
+  choice, although its page could be parsed by code). A school added from now on shows buildings,
+  the ground and Street Walk only: a port no longer researches the timetable, the calendar or the
+  course list (the campus-world-model skill). The layers say `not-used`, and About says why. The
+  app's calendar and timetable code stays for now, fed by a test fixture
+  (`tests/fixtures/uoa-calendar-2026.json`) in the tests only; removing it is a change of its own.
 
 - **One source for a University building (the user, 2026-10-13; amended 2026-10-21).** Its data
   (outline, floors, rooms) comes from the campus map alone. OpenStreetMap's copy stays dropped,
