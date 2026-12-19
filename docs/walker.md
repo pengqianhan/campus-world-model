@@ -4,7 +4,7 @@
 or `?walk=1` in the address, puts a small made-up person near the Clock Tower. The button gives the
 view from behind it the whole screen, as in a game, with small panels in the corners: where it is,
 its speed, the views, and how it gets about. W A S D or the arrow keys walk it, and Shift breaks
-into a run. Scooter (2) puts it on a made-up electric scooter, on the same ways at up to 25 km/h;
+into a run. Scooter (2) puts it on a made-up electric scooter, on the same ways at up to 43 km/h;
 Fly (3) sends a made-up drone up in its place, which Space or E climbs and Q or C brings down, over
 the roofs and no higher than 120 m above the ground, and Walk (1) lands it. On a phone or tablet it
 is steered as in a game: a stick under the left thumb walks and turns it, and the other thumb drags

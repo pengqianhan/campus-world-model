@@ -169,6 +169,8 @@ const EYES_FOV = 64;
 const EYES_NEAR = 0.2;
 const FOLLOW_FOV = 55;
 const FOLLOW_NEAR = 0.3;
+/** Metres at most the view from behind falls back from its place as the walker goes on: what a car at 15 m/s left it. */
+const FOLLOW_LAG = 2.2;
 /** Where the view from behind starts, for each way of getting about: degrees up, and metres back. */
 const FOLLOW: Record<Ride, { yaw: number; elevation: number; distance: number }> = {
   walk: { yaw: 0, elevation: 16, distance: 7.5 },
@@ -2658,7 +2660,8 @@ export class CampusScene {
       // Never under the ground behind a walker on a slope, nor in a roof behind a drone.
       cy = Math.max(cy, this.groundAt(cx, cn) + 0.8, (roofs?.at([cx, cn]) ?? -Infinity) + 0.8);
       // It glides after the walker, but out from behind a wall at once.
-      const k = dt >= 1 || blocked ? 1 : 1 - Math.exp(-dt * (pushed ? 18 : 7));
+      // The faster the walker or its ride goes, the quicker the glide: it is never left more than FOLLOW_LAG metres behind.
+      const k = dt >= 1 || blocked ? 1 : 1 - Math.exp(-dt * (pushed ? 18 : Math.max(7, pose.pace / FOLLOW_LAG)));
       const want = this._camPoint.set(cx, cy, -cn);
       const p = this.persp.position;
       if (k >= 1) p.copy(want);

@@ -12,6 +12,9 @@ import {
   DRONE_TOP,
   MAX_SPEED,
   MECHA_CLIMB,
+  FOOT_BACK,
+  FOOT_JOG,
+  FOOT_SPRINT,
   MECHA_TOP,
   SCOOTER_TOP,
   WALK_SPEED,
@@ -38,12 +41,12 @@ import { data, defaultFloor, floorByName, goHome, night, openBuilding, openRoom,
 
 /** The visitor's own walker. Agents name theirs. */
 export const MY_WALKER = "Walker";
-/** Metres a second for a walk an agent asks for without a speed: brisk, time a little sped up. */
-export const AGENT_SPEED = 4;
+/** Metres a second for a walk an agent asks for without a speed: a jog, as the visitor's own walker goes. */
+export const AGENT_SPEED = FOOT_JOG;
 /** Metres: a walk further than this goes to another part of the map, where a walker is started instead. */
 const MAX_WALK = 4000;
-/** Metres a second for a walk a visitor starts with a click. */
-export const CLICK_SPEED = 3;
+/** Metres a second for a walk a visitor starts with a click: the pace the keys give. */
+export const CLICK_SPEED = FOOT_JOG;
 /** The University of Auckland's site, whose rides stand on its City Campus. */
 const UOA = school.id === "uoa";
 /** Where Street Walk starts on the campus the map opens on, from the school's social places (src/schools/<id>/social.ts):
@@ -85,12 +88,27 @@ export const walkerGauge = signal<{ ride: Ride; speed: number; altitude?: number
 
 /** Metres a second the keys and the stick ask for: on foot, on the scooter, driving, in the Exo-Suit, and flying. */
 export const PACE = {
-  walk: { forward: WALK_SPEED, fast: WALK_SPEED * 2.5, back: WALK_SPEED * 0.6, turn: 100 },
-  scooter: { forward: 16 / 3.6, fast: SCOOTER_TOP, back: 1, turn: 90 },
-  car: { forward: 10, fast: CAR_TOP, back: 4.5, turn: 95 },
-  mecha: { forward: 7.5, fast: MECHA_TOP, back: 4, turn: 110, climb: MECHA_CLIMB },
-  fly: { forward: 8, fast: DRONE_TOP, back: 4, turn: 90, climb: 4 },
+  walk: { forward: FOOT_JOG, fast: FOOT_SPRINT, back: FOOT_BACK, turn: 100 },
+  scooter: { forward: 7.2, fast: SCOOTER_TOP, back: 1.7, turn: 90 },
+  car: { forward: 18, fast: CAR_TOP, back: 9, turn: 95 },
+  mecha: { forward: 12, fast: MECHA_TOP, back: 6.5, turn: 110, climb: MECHA_CLIMB },
+  fly: { forward: 14, fast: DRONE_TOP, back: 6.5, turn: 90, climb: 8 },
 } as const;
+/**
+ * The paces Study Quest keeps on foot and on the scooter (?game=1): a walk, a run of 3.5 m/s and a
+ * scooter of 25 km/h. Its foes, its jump and its steering (src/shared/game.ts, locomotion.ts) are
+ * made for these.
+ */
+const GAME_PACE = {
+  walk: { forward: WALK_SPEED, fast: WALK_SPEED * 2.5, back: WALK_SPEED * 0.6, turn: 100 },
+  scooter: { forward: 16 / 3.6, fast: 25 / 3.6, back: 1, turn: 90 },
+} as const;
+/** Metres a second for a walk started with a click in Study Quest: under its run. */
+const GAME_CLICK_SPEED = 3;
+/** The paces for a way of getting about now: Street Walk's, or in Study Quest the game's own. */
+export function paceOf(ride: Ride): (typeof PACE)[Ride] | (typeof GAME_PACE)["walk" | "scooter"] {
+  return gameOn.peek() && (ride === "walk" || ride === "scooter") ? GAME_PACE[ride] : PACE[ride];
+}
 /** What the panel shows about the visitor's walker, refreshed a few times a second. */
 export const walkerStatus = signal<
   { near?: string; nearId?: string; nearMetres?: number; walking: boolean; indoor?: string; floor?: string } | undefined
@@ -701,7 +719,7 @@ export async function ride(args: { name?: unknown; ride?: unknown; height?: unkn
       want === "fly"
         ? `A made-up drone flies in the walker's place, up to ${DRONE_CEILING} m above the ground and over the roofs; the walker stands down again where it lands.`
         : want === "scooter"
-          ? "A made-up scooter, on the same paths as a walk, at up to 25 km/h."
+          ? `A made-up scooter, on the same paths as a walk, at up to ${Math.round(SCOOTER_TOP * 3.6)} km/h.`
           : want === "car"
             ? "A made-up campus vehicle on the map's paths and streets."
             : want === "mecha"
@@ -1066,8 +1084,10 @@ export function bindWalkerScene(s: CampusScene | undefined): void {
         : st.ride === "mecha"
           ? PACE.mecha.forward
           : st.ride === "scooter"
-            ? PACE.scooter.forward
-            : CLICK_SPEED;
+            ? paceOf("scooter").forward
+            : gameOn.peek()
+              ? GAME_CLICK_SPEED
+              : CLICK_SPEED;
     if (pick.building) {
       if (!gameOn.peek()) {
         const b = data.value?.buildingById.get(pick.building);
@@ -1266,7 +1286,7 @@ export function stickByHand(x: number, y: number, top: number): void {
 // A game pad's left stick steers as the thumb stick does: forward to a run, round at its turn; in
 // the game, the way it points on the screen, a walk at a little tilt and a run at all of it.
 setPadSteer((forward, turn, run) => {
-  const pace = PACE[walkerRide.peek()];
+  const pace = paceOf(walkerRide.peek());
   if (stickSteers()) {
     // B held: a run the way the stick points, however little it is pushed.
     const n = run ? Math.hypot(turn, forward) : 0;
@@ -1315,7 +1335,7 @@ export function nextView(): void {
 export function startWalkerKeys(): () => void {
   const held = new Set<string>();
   const apply = () => {
-    const pace = PACE[walkerRide.value];
+    const pace = paceOf(walkerRide.value);
     const fast = held.has("shift");
     const forward = (held.has("w") || held.has("arrowup") ? 1 : 0) - (held.has("s") || held.has("arrowdown") ? 1 : 0);
     const turnDir = (held.has("d") || held.has("arrowright") ? 1 : 0) - (held.has("a") || held.has("arrowleft") ? 1 : 0);

@@ -10,6 +10,7 @@ import {
   ENTER_REACH,
   MY_WALKER,
   PACE,
+  paceOf,
   boardOrExitCampusRide,
   hudHidden,
   legacyGameRequested,
@@ -165,13 +166,7 @@ const KEY = { hud: "H" } as const;
 /** How far the stick must be pushed, as a share of its reach, before it does anything. */
 const DEAD_ZONE = 0.18;
 /** Metres a second with the stick pushed all the way up: on foot a run, as Shift gives; on the scooter and flying, flat out. */
-const STICK_TOP: Record<Ride, number> = {
-  walk: PACE.walk.fast,
-  scooter: PACE.scooter.fast,
-  car: PACE.car.fast,
-  mecha: PACE.mecha.fast,
-  fly: PACE.fly.fast,
-};
+const stickTop = (ride: Ride): number => paceOf(ride).fast;
 /** Degrees a second with the stick pushed all the way to one side. */
 const STICK_TURN = 120;
 /** Share of the stick's reach that its knob travels. */
@@ -195,11 +190,11 @@ function steerHand(part: Partial<typeof hand>): void {
   const f = hand.forward;
   // In the game, on foot: the way it points on the screen, a walk at a little tilt and a run at all of it.
   if (stickSteers()) {
-    stickByHand(hand.turn, hand.forward, STICK_TOP[ride]);
+    stickByHand(hand.turn, hand.forward, stickTop(ride));
     return;
   }
   // Squared, so that a little push to the side turns a little and the stick can hold a line.
-  steerByHand(f > 0 ? f * STICK_TOP[ride] : f * PACE[ride].back, hand.turn * Math.abs(hand.turn) * STICK_TURN, hand.climb);
+  steerByHand(f > 0 ? f * stickTop(ride) : f * paceOf(ride).back, hand.turn * Math.abs(hand.turn) * STICK_TURN, hand.climb);
 }
 
 /**
@@ -366,7 +361,7 @@ export function WalkerPanel() {
     setMore(false);
     const flyingNow = ride === "fly" || (ride === "mecha" && (walkerGauge.peek()?.altitude ?? 0) > 0.35);
     setMessage(t(flyingNow ? "walker.flying" : ride === "scooter" || ride === "car" ? "walker.riding" : "walker.walking"));
-    const speed = ride === "walk" ? 3 : PACE[ride].forward;
+    const speed = ride === "walk" ? CLICK_SPEED : PACE[ride].forward;
     const r = await run("walk", { name: MY_WALKER, to: where, speed });
     if (r.error) setMessage(String(r.error));
     else setMessage(r.arrived ? t("walker.arrived", { place: String(r.to) }) : t("walker.stopped"));
