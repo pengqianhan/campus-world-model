@@ -6,16 +6,12 @@
 //
 //   UOA_CLIENT_ID + UOA_CLIENT_SECRET [+ UOA_SCOPE]   OAuth2 client-credentials flow, or
 //   UOA_API_KEY                                       sent as an `apikey` header
-//   UOA_TERMS=1265,1263                               optional; defaults to the current terms
+//   UOA_TERMS=1265,1263                               the term codes to fetch (required)
 //
 // The request shape follows the published OpenAPI document. It has NOT been run against the live
 // API, because the project was built without credentials; expect to adjust the scope or the paging
 // parameters on first use. Raw pages are cached under data/raw/uoa-classes (gitignored) and each
 // page is fetched once, at most one request per second.
-import fs from "node:fs";
-import path from "node:path";
-import { aucklandWallTime } from "../../../src/shared/time.ts";
-import type { AcademicCalendar } from "../../../src/shared/types.ts";
 import { snapshot, USER_AGENT } from "../../lib/snapshot.ts";
 
 const BASE = "https://apis.auckland.ac.nz/classes/v2";
@@ -40,18 +36,10 @@ async function authHeaders(): Promise<Record<string, string>> {
   );
 }
 
-/** Terms whose teaching has not finished yet, or failing that the most recent one. */
-function defaultTerms(): string[] {
-  const cal = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "..", "..", "..", "data", "uoa", "academic-calendar.json"), "utf8")) as AcademicCalendar;
-  const today = aucklandWallTime().date;
-  const current = cal.terms.filter((t) => t.end >= today).map((t) => t.code);
-  if (current.length) return current;
-  const last = [...cal.terms].sort((a, b) => b.end.localeCompare(a.end))[0];
-  return last ? [last.code] : [];
-}
-
-const terms = (process.env.UOA_TERMS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-const wanted = terms.length ? terms : defaultTerms();
+// The terms to ask for. The calendar holds no date of the University's since 2026-12-19
+// (data/uoa/academic-calendar.json), so they are named in the environment, e.g. UOA_TERMS=1265.
+const wanted = (process.env.UOA_TERMS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+if (!wanted.length) throw new Error("Name the terms to fetch in UOA_TERMS (term codes, comma-separated, e.g. 1265).");
 const headers = await authHeaders();
 
 for (const term of wanted) {

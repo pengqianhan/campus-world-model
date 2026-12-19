@@ -1,7 +1,7 @@
 // End-to-end checks of the acceptance criteria, numbered as in the project brief.
 // They run against a local build by default and against the deployed site when E2E_BASE_URL is set.
 import { expect, test } from "@playwright/test";
-import { expectRealRender, open, openAbout, openStrip, params, settle, shot, withFixtureSchedule } from "./helpers.ts";
+import { expectRealRender, open, openAbout, openStrip, params, settle, shot, withFixtureCalendar, withFixtureSchedule } from "./helpers.ts";
 
 /** What the clocks in Auckland show right now, computed independently of the app. */
 function aucklandNow(): { hhmm: string; minutes: number } {
@@ -100,7 +100,7 @@ test("2. click a building, switch floors, pick a room, and see what is timetable
   expect(params(page).get("building")).toBeNull();
 });
 
-test("3. search finds real room codes, buildings and course codes, and moves the camera there", async ({ page }) => {
+test("3. search finds real room codes and buildings, and moves the camera there", async ({ page }) => {
   await open(page, "?light=day");
   const home = await page.evaluate(() => window.__scene!.cameraState());
 
@@ -134,15 +134,11 @@ test("3. search finds real room codes, buildings and course codes, and moves the
   await page.locator("#search-button").click();
   await input.fill("te putahi tangata");
   await expect(page.locator(".result-main").first()).toContainText("Te Pūtahi Tangata");
-  await input.fill("maori");
-  await expect(page.locator(".results")).toContainText("Māori Studies");
 
-  // A real course code: with no public timetable the site says so instead of guessing a room.
+  // The site publishes no course list, so a course code finds no subject.
   await input.fill("COMPSCI 101");
-  const subject = page.locator(".result.type-subject").first();
-  await expect(subject).toContainText("COMPSCI 101");
-  await expect(subject).toContainText("Computer Science");
-  await expect(subject).toContainText("timetable is not public");
+  await expect(page.locator(".count")).toBeVisible();
+  await expect(page.locator(".result.type-subject")).toHaveCount(0);
 
   // A room the campus map knows but that is not named on the floor: found and pinned.
   await input.fill("104-G53");
@@ -172,7 +168,18 @@ test("3. search finds real room codes, buildings and course codes, and moves the
   await expect(page.locator(".count")).toContainText("Nothing matches");
 });
 
-test("4. Now follows Auckland time; Preview takes any day and time; non-teaching periods are explained", async ({ page }) => {
+test("4a. the University of Auckland's map shows no semester dates, and says why", async ({ page }) => {
+  await open(page, "?light=day");
+  await page.locator("#settings-button").click();
+  await page.locator("#settings-menu .chip").click();
+  const panel = page.locator(".time-panel");
+  await expect(panel.locator(".status-line")).toContainText("No semester dates are shown");
+  await expect(panel.locator("#no-calendar-note")).toContainText("No semester dates.");
+  await expect(panel.locator("#preview-teaching-day")).toHaveCount(0);
+});
+
+test("4. Now follows Auckland time; Preview takes any day and time; non-teaching periods are explained (2026 dates, a fixture)", async ({ page }) => {
+  await withFixtureCalendar(page);
   await open(page, "?light=day");
   await page.locator("#settings-button").click();
   const chip = page.locator("#settings-menu .chip");

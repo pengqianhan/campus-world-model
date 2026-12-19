@@ -69,10 +69,9 @@ and what each school publishes and what is closed is recorded in [docs/schools/]
   surrounding buildings, over the real ground.
 - **A cut-away view of every building.** Pick a floor and see its lecture theatres, teaching rooms,
   labs, studios and study spaces set in the rest of the floor plan.
-- **Search** over 786 learning spaces, 4,573 further rooms, 194 buildings and 251 subject codes.
+- **Search** over 786 learning spaces, 4,573 further rooms and 194 buildings.
   Māori names match with or without macrons.
-- **Now and Preview.** Auckland time or any day and time, with the academic calendar, the sun where
-  it stands, the current weather from Open-Meteo and trees that turn with the seasons.
+- **Now and Preview.** Auckland time or any day and time, with the sun where it stands, the current weather from Open-Meteo and trees that turn with the seasons.
 - **A walker.** A small made-up person to walk, scoot or fly round the campus, seen from above,
   from behind or through its eyes. Coding agents can steer it from the command line or over MCP.
 - **Landmarks drawn from code.** Some buildings are drawn in detail in three.js from code alone,
@@ -144,6 +143,7 @@ The three latest days are below; everything, with its pull request, is in the
 <details>
 <summary><strong>Latest changes</strong></summary>
 
+- **2026-12-19:** No map shows semester dates or a course list any more: they come only from a source the site can fetch and read by code.
 - **2026-12-19:** Nanjing University joins as the first campus outside New Zealand: its Xianlin, Gulou and Pukou buildings from OpenStreetMap, under a new "China" heading in "All schools".
 - **2026-12-19:** Street Walk is faster: the walker jogs and sprints, and the scooter, the car, the Exo-Suit and the drone all go faster and speed up harder.
 - **2026-12-18:** Street Walk shows each ride's keys beside it and aboard (with ascend and descend for the drone and the Exo-Suit), a minimap of the way you have come, an Esc menu with Map, Settings and Controls, and a loading cover until the buildings are in.
@@ -170,7 +170,7 @@ The three latest days are below; everything, with its pull request, is in the
 
 | Source | Used for | Terms |
 | --- | --- | --- |
-| [University of Auckland campus maps](https://maps.auckland.ac.nz/) and [Calendar](https://www.auckland.ac.nz/en/about-us/about-the-university/the-university/official-publications/university-calendar/current-calendar.html) | Buildings, floors and rooms; semester dates and subject codes | © University of Auckland. Only derived facts are published |
+| [University of Auckland campus maps](https://maps.auckland.ac.nz/) | Buildings, floors and rooms | © University of Auckland. Only derived facts are published |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Surroundings of every campus; the buildings of every other school | © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | [LINZ 8 m Digital Elevation Model](https://data.linz.govt.nz/layer/51768-nz-8m-digital-elevation-model-2012/) | The height of the ground | [CC BY 3.0 NZ](https://creativecommons.org/licenses/by/3.0/nz/) |
 | SRTM and GMTED2010 of the U.S. Geological Survey, via the [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) | The height of the ground at Nanjing University | Public domain |
@@ -197,7 +197,9 @@ an issue.
 - **Only learning spaces are named and can be selected.** Floors where people live and childcare
   centres stay blank.
 - **Every school but the University of Auckland shows buildings only,** from OpenStreetMap.
-- **The walker knows no doors, gates or fences,** and the academic calendar covers 2026 only.
+- **The walker knows no doors, gates or fences.**
+- **No semester dates, class times or course lists** on any map: they come only from a source the
+  site fetches and reads by code, and no school has one.
 
 The full list is in [docs/limitations.md](docs/limitations.md).
 
