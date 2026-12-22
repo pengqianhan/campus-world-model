@@ -27,6 +27,7 @@ import {
   disconnect,
   mcpEndpointUrl,
   sendSay,
+  sendSayTo,
   skillEndpointUrl,
   venueMessages,
   venueName,
@@ -102,7 +103,8 @@ const BUILTIN_ENTITIES: readonly SocialEntity[] = [
     id: VIBE_CODING_CLUB_ID,
     name: "Vibe Coding Club",
     role: "org",
-    presence: "agent-online",
+    // Nobody runs this booth: the page itself answers (repliesAutomatically).
+    presence: "offline-anchor",
     movable: false,
     at: [-32, 206],
     heading: 1.9,
@@ -256,7 +258,7 @@ const BUILTIN_POSTS: readonly SocialPost[] = [
     ts: SEED_NOW - 12 * 60_000,
     at: [-32, 206],
     placeLabel: "Campus Quad",
-    likes: 18,
+    likes: 0,
   },
 ];
 
@@ -526,26 +528,16 @@ export const socialThreads = computed<Record<string, SocialThreadMessage[]>>(() 
     for (const m of msgs) add(tid, m);
   }
 
-  const remotes = venueRemoteParticipants.value;
   const localId = selfEntityId.peek();
   for (const vm of venueMessages.value) {
     if (vm.kind !== "say" || !vm.from) continue;
-    let threadId = vm.from.id;
-    if (vm.self) {
-      const target = vm.to
-        ? remotes.find((p) => p.name.toLowerCase() === vm.to!.toLowerCase())
-        : undefined;
-      if (!target) continue;
-      threadId = target.id;
-    }
-    const cleanVmText = vm.to
-      ? vm.text.replace(new RegExp(`^@${vm.to.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+`, "i"), "")
-      : vm.text;
+    const threadId = vm.self ? vm.to : vm.from.id;
+    if (!threadId) continue;
     const senderId = vm.self ? (localId ?? vm.from.id) : vm.from.id;
     const existing = out[threadId] ?? [];
     const dup = existing.some(
       (x) =>
-        (x.text === cleanVmText || x.text === vm.text) &&
+        x.text === vm.text &&
         Math.abs(x.ts - vm.ts) < 5000 &&
         (vm.self
           ? x.fromId === localId || x.fromId === "local-self" || x.fromId === vm.from!.id
@@ -559,7 +551,7 @@ export const socialThreads = computed<Record<string, SocialThreadMessage[]>>(() 
       fromName: vm.from.name,
       fromRole: vm.from.kind === "agent" ? "personal-agent" : "human",
       toId: vm.to,
-      text: cleanVmText,
+      text: vm.text,
       ts: vm.ts,
       kind: "chat",
       ...(vm.untrusted ? { untrusted: true as const } : {}),
@@ -573,9 +565,9 @@ export const socialThreads = computed<Record<string, SocialThreadMessage[]>>(() 
 });
 
 // ---- Unread messages ---------------------------------------------------------------------------
-// A message counts as unread when someone else sent it to this visitor (by id, or by name over the
-// Venue) after they last opened that conversation. What is said aloud to the whole plaza is not
-// counted. When each conversation was last read is kept in this browser only.
+// A message counts as unread when someone else sent it to this visitor (by id) after they last opened
+// that conversation. What is said aloud to the whole plaza is not counted. When each conversation was
+// last read is kept in this browser only.
 const READ_STORAGE_KEY = "campus.social.read.v1";
 
 function loadReadAt(): Record<string, number> | null {
@@ -611,14 +603,12 @@ export const unreadByThread = computed<Record<string, number>>(() => {
   const readAt = threadReadAt.value;
   const selfIds = new Set<string>(["local-self"]);
   for (const id of [selfEntityId.value, venueSelf.value?.id]) if (id) selfIds.add(id);
-  const myName = (myIdentity.value?.name || venueSelf.value?.name || venueName.value || "").trim().toLowerCase();
   const out: Record<string, number> = {};
   for (const [threadId, list] of Object.entries(threads)) {
     const since = readAt[threadId] ?? 0;
     let n = 0;
     for (const m of list) {
-      if (m.ts <= since || selfIds.has(m.fromId) || !m.toId) continue;
-      if (selfIds.has(m.toId) || (myName !== "" && m.toId.trim().toLowerCase() === myName)) n++;
+      if (m.ts > since && !selfIds.has(m.fromId) && m.toId && selfIds.has(m.toId)) n++;
     }
     if (n > 0) out[threadId] = n;
   }
@@ -657,6 +647,15 @@ function appendThreadMessage(threadId: string, msg: SocialThreadMessage): void {
     ...cur,
     [threadId]: [...prev, msg],
   };
+}
+
+function markUndelivered(threadId: string, msgId: string): void {
+  const cur = customThreads.peek();
+  customThreads.value = {
+    ...cur,
+    [threadId]: (cur[threadId] ?? []).map((m) => (m.id === msgId ? { ...m, undelivered: true as const } : m)),
+  };
+  persistState();
 }
 
 function selfActor(): { id: string; name: string; role: ActorRole } {
@@ -868,7 +867,20 @@ function buildBoothAutoReply(target: SocialEntity): string {
   return `[${target.name}] ${target.bio}`;
 }
 
-/** Sends a message to an entity: relays live via Venue when online, answers club booths, or stores in offline inbox. */
+/** Whether the page itself answers for this entity, with a fixed text: no person and no Agent reads what is sent to it. */
+export function repliesAutomatically(entity: SocialEntity): boolean {
+  return Boolean(entity.isDemo || entity.id === VIBE_CODING_CLUB_ID);
+}
+
+/** A page's own answer, with the words that say it is one. */
+export function autoReplyText(text: string): string {
+  return t("social.inbox.autoReplyText", { text });
+}
+
+/**
+ * Sends a message to an entity: to someone on the Venue, to them alone; to a club's booth, whose answer the page gives
+ * itself; to anyone offline, nowhere but this browser.
+ */
 export function sendEntityMessage(
   entityId: string,
   text: string,
@@ -881,8 +893,9 @@ export function sendEntityMessage(
   const msgKind: SocialThreadMessage["kind"] =
     kind ?? (target?.presence === "offline-anchor" ? "inbox" : "chat");
 
+  const msgId = nextId("msg");
   appendThreadMessage(entityId, {
-    id: nextId("msg"),
+    id: msgId,
     threadId: entityId,
     fromId: me.id,
     fromName: me.name,
@@ -894,11 +907,11 @@ export function sendEntityMessage(
     kind: msgKind,
   });
 
-  const autoRespond = Boolean(target?.isDemo || target?.id === VIBE_CODING_CLUB_ID);
+  const autoRespond = target ? repliesAutomatically(target) : false;
 
-  if (target && !autoRespond && target.presence !== "offline-anchor" && venueStatus.peek() === "connected") {
-    const relay = sanitizeSayText(`@${target.name} ${clean}`);
-    if (relay) sendSay(relay, target.name);
+  if (!autoRespond && target?.presence !== "offline-anchor") {
+    const undelivered = () => markUndelivered(entityId, msgId);
+    if (!target || !sendSayTo(target.id, clean, undelivered)) undelivered();
   }
 
   if (target && autoRespond) {
@@ -915,7 +928,7 @@ export function sendEntityMessage(
       ts: Date.now() + 1,
       kind: msgKind === "inbox" ? "inbox" : "chat",
     });
-    boundScene?.venueAvatars.showSpeech(target.id, replyText);
+    boundScene?.venueAvatars.showSpeech(target.id, autoReplyText(replyText));
   }
 
   persistState();

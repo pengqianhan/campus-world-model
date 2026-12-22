@@ -109,7 +109,7 @@ describe("VenueRoom state machine", () => {
     room.subscribe(near.value.sessionId, (ev) => nearEvents.push(ev));
     room.subscribe(far.value.sessionId, (ev) => farEvents.push(ev));
 
-    const sayRes = room.say(alice.value.sessionId, "Hello nearby!", "NearBot");
+    const sayRes = room.say(alice.value.sessionId, "Hello nearby!");
     expect(sayRes.ok).toBe(true);
     if (sayRes.ok) expect(sayRes.value.untrusted).toBe(true);
 
@@ -125,7 +125,7 @@ describe("VenueRoom state machine", () => {
     expect(farEvents).toHaveLength(0);
   });
 
-  it("delivers direct @-addressed say events across campus distance while keeping bystanders outside 25m silent", () => {
+  it("delivers a say addressed by id across campus distance, to a stream and to a waiting listen", () => {
     const room = new VenueRoom({ school: "uoa", room: "main" });
     const alice = room.join({ name: "Alice", kind: "human", at: [0, 0] });
     const farTarget = room.join({ name: "FarBot", kind: "agent", at: [HEAR_RADIUS_M + 80, 0] });
@@ -142,13 +142,13 @@ describe("VenueRoom state machine", () => {
       listenRes = res;
     });
 
-    const sayRes = room.say(alice.value.sessionId, "@FarBot hi across campus!", "FarBot");
+    const sayRes = room.say(alice.value.sessionId, "Hi across campus!", farTarget.value.self.id);
     cancel();
     expect(sayRes.ok).toBe(true);
     expect(targetEvents).toHaveLength(1);
-    expect(targetEvents[0]?.text).toBe("@FarBot hi across campus!");
+    expect(targetEvents[0]?.text).toBe("Hi across campus!");
     expect(listenRes?.events).toHaveLength(1);
-    expect(listenRes?.events[0]?.text).toBe("@FarBot hi across campus!");
+    expect(listenRes?.events[0]?.text).toBe("Hi across campus!");
     expect(bystanderEvents).toHaveLength(0);
   });
 
@@ -407,7 +407,7 @@ describe("Venue HTTP + WebSocket server", () => {
         "Content-Type": "application/json",
         Authorization: `Bearer ${humanJoin.token}`,
       },
-      body: JSON.stringify({ type: "say", text: "Hi StudyBuddy!", to: "StudyBuddy" }),
+      body: JSON.stringify({ type: "say", text: "Hi StudyBuddy!", to: agentJoin.self.id }),
     });
     expect(actRes.status).toBe(200);
 

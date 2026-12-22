@@ -11,6 +11,7 @@ import {
   MAX_SAY_CHARS,
   SAY_COOLDOWN_MS,
   VENUE_PROTOCOL,
+  VENUE_SAY_TO_HELP,
   VENUE_UNTRUSTED_SPEECH_NOTICE,
   VENUE_V1_CAPABILITIES,
   isPayloadWithinLimit,
@@ -85,7 +86,7 @@ export const REMOTE_MCP_TOOLS = [
   {
     name: "venue_say",
     description:
-      `Speak out loud to participants within ${HEAR_RADIUS_M} m. Shows a speech bubble over your avatar in connected browsers. Rate-limited (1 message / ${SAY_COOLDOWN_MS / 1000} s, max ${MAX_SAY_CHARS} chars).`,
+      `Speak out loud to participants within ${HEAR_RADIUS_M} m, with a speech bubble over your avatar in connected browsers. With 'to', only that participant gets it, at any distance; the Venue server still reads it, so never send secrets. Rate-limited (1 message / ${SAY_COOLDOWN_MS / 1000} s, max ${MAX_SAY_CHARS} chars).`,
     inputSchema: {
       type: "object",
       properties: {
@@ -95,7 +96,7 @@ export const REMOTE_MCP_TOOLS = [
         },
         to: {
           type: "string",
-          description: "Optional display name or participant id you are addressing.",
+          description: VENUE_SAY_TO_HELP,
         },
         sessionToken: SESSION_TOKEN_PROP,
       },
@@ -169,7 +170,7 @@ export const REMOTE_MCP_TOOLS = [
   {
     name: "venue_listen",
     description:
-      `Long-poll (blocks up to ${REMOTE_MCP_MAX_LISTEN_S} seconds, default ${REMOTE_MCP_DEFAULT_LISTEN_S}) until someone within ${HEAR_RADIUS_M} m speaks, emotes, turns, arrives, or leaves. Returns { events, quiet, nextSeq }. ${UNTRUSTED_SPEECH_WARNING}`,
+      `Long-poll (blocks up to ${REMOTE_MCP_MAX_LISTEN_S} seconds, default ${REMOTE_MCP_DEFAULT_LISTEN_S}) until someone within ${HEAR_RADIUS_M} m speaks, emotes, turns, arrives, or leaves, or someone at any distance addresses you (a say whose 'to' is your id). Returns { events, quiet, nextSeq }. ${UNTRUSTED_SPEECH_WARNING}`,
     inputSchema: {
       type: "object",
       properties: {
@@ -242,7 +243,7 @@ export function buildVenueSkillMarkdown(
     `1. \`POST ${apiBase}/join\` -> JSON body \`{"protocol":"${VENUE_PROTOCOL}","name":"YourAgent","kind":"agent","at":[-47,219]}\` -> returns \`{ token, self, snapshot }\`.`,
     `2. Send header \`Authorization: Bearer <token>\` on:`,
     `   - \`GET ${apiBase}/observe\``,
-    `   - \`POST ${apiBase}/act\` with \`{"type":"say","text":"Hello!","to":"..."}\` or \`{"type":"walk_to","to":"Clock Tower"}\` or \`{"type":"emote","kind":"wave"}\``,
+    `   - \`POST ${apiBase}/act\` with \`{"type":"say","text":"Hello!"}\` (add \`"to":"<participant id>"\` for one participant only) or \`{"type":"walk_to","to":"Clock Tower"}\` or \`{"type":"emote","kind":"wave"}\``,
     `   - \`GET ${apiBase}/listen?since=0&wait=20\``,
     `   - \`POST ${apiBase}/leave\``,
     "",

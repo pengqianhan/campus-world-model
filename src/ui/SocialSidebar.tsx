@@ -3,11 +3,13 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { t, tn } from "../app/i18n.ts";
 import {
   VIBE_CODING_CLUB_ID,
+  autoReplyText,
   connectModalOpen,
   myIdentity,
   onlineSummary,
   plazaEntities,
   publishPost,
+  repliesAutomatically,
   selectEntity,
   selectedEntityId,
   sidebarOpen,
@@ -286,7 +288,8 @@ export function SocialSidebar() {
                 {booths.map((shop) => {
                   const list = threads[shop.id] ?? [];
                   const last = list[list.length - 1];
-                  const subtitle = last?.text || shop.bio;
+                  const answered = last?.fromId === shop.id && repliesAutomatically(shop);
+                  const subtitle = last?.text ? (answered ? autoReplyText(last.text) : last.text) : shop.bio;
                   return (
                     <div
                       key={shop.id}

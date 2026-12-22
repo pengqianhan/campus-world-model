@@ -2,6 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { t } from "../app/i18n.ts";
 import {
   markThreadRead,
+  repliesAutomatically,
   selfEntityId,
   sendEntityMessage,
   sidebarOpen,
@@ -45,6 +46,7 @@ export function EntityCard({ entity, onBack }: { entity: SocialEntity; onBack: (
   const liveSelf = venueSelf.value;
   const isSelf = !!selfId && selfId === entity.id;
   const isOnline = entity.presence !== "offline-anchor";
+  const automatic = repliesAutomatically(entity);
   const thread = socialThreads.value[entity.id] ?? [];
   const latest = thread[thread.length - 1]?.ts ?? 0;
   const shown = sidebarOpen.value;
@@ -138,6 +140,8 @@ export function EntityCard({ entity, onBack }: { entity: SocialEntity; onBack: (
                 <div key={msg.id} class={`thread-msg${isMine ? " is-mine" : ""}`}>
                   <div class="thread-msg-meta">
                     <span>{msg.fromName}</span>
+                    {automatic && !isMine && <span class="thread-msg-note">{t("social.inbox.autoReply")}</span>}
+                    {msg.undelivered && <span class="thread-msg-note">{t("social.inbox.undelivered")}</span>}
                     <span>{formatClock(msg.ts)}</span>
                   </div>
                   <div>{msg.text}</div>

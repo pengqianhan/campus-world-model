@@ -76,6 +76,11 @@ test("zero-gate campus landing, 1-screen Booth Studio with residential exclusion
   await page.locator(".entity-reply-form input").fill("Where can I see member projects?");
   await page.locator('.entity-reply-form button[type="submit"]').click();
   await expect(page.locator(".entity-thread-list")).toContainText("vibecoding-app-store");
+  // Nobody runs the booth: it is not online, the note says a message goes nowhere, and the answer is marked as automatic.
+  await expect(page.locator(".entity-presence-line")).toHaveText("Offline");
+  await expect(page.locator(".entity-immobile-note")).toContainText("not delivered");
+  await expect(page.locator(".thread-msg:not(.is-mine) .thread-msg-note")).toHaveText("Automatic reply");
+  await expect(page.locator(".thread-msg.is-mine .thread-msg-note")).toHaveCount(0);
   await shot(page, "social-vibe-coding-club");
 });
 
@@ -470,6 +475,7 @@ test("two browser tabs auto-connect on load, sync live appearance/name changes, 
     await pageB.locator('.entity-reply-form button[type="submit"]').click();
     await expect(pageB.locator(".entity-thread-list .thread-msg")).toHaveCount(1);
     await expect(pageB.locator(".entity-thread-list")).toContainText("你好 Alex！");
+    await expect(pageB.locator(".thread-msg-note")).toHaveCount(0);
 
     await pageA.locator("#social-sidebar").getByText("Visitor 2").first().click();
     await expect(pageA.locator(".entity-thread-list")).toContainText("你好 Alex！", { timeout: 10_000 });

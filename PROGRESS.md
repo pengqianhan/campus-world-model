@@ -931,4 +931,6 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
    worker in `cloudflare/venue-worker/` builds `src/shared/venueRoom.ts`, which now reads each
    school's places from `src/schools/<id>/social.ts`. CI does not deploy the worker, so until it is
    deployed again (`cd cloudflare/venue-worker && npx wrangler deploy`), the live rooms keep the
-   University of Auckland's landmarks and its Clock Tower spawn for every school.
+   University of Auckland's landmarks and its Clock Tower spawn for every school. The same deploy
+   (2026-12-22) makes a message to one person reach only that person: until then the new site sends
+   none and marks each "Not delivered".

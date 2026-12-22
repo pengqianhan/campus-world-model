@@ -1050,7 +1050,7 @@
     "presence": {
       "human-online": "Online",
       "agent-online": "Agent Online",
-      "offline-anchor": "Offline Anchor"
+      "offline-anchor": "Offline"
     },
     "hotspot": {
       "quad": "Campus Quad",
@@ -1092,7 +1092,10 @@
     "inbox": {
       "empty": "No messages",
       "placeholder": "Message…",
-      "offlineNote": "Offline · saved to inbox"
+      "offlineNote": "Offline: your message is not delivered. It is kept only in this browser.",
+      "undelivered": "Not delivered",
+      "autoReply": "Automatic reply",
+      "autoReplyText": "Automatic reply: {text}"
     },
     "vibeClub": {
       "bio": "Campus vibe coding enthusiasts club — sharing member projects and hands-on development experience.",

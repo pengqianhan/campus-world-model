@@ -10,6 +10,7 @@ import {
   EMOTE_KINDS,
   MAX_LISTEN_WAIT_S,
   VENUE_PROTOCOL,
+  VENUE_SAY_TO_HELP,
   VENUE_UNTRUSTED_SPEECH_NOTICE,
   parseEmoteKind,
 } from "../../src/shared/venue.ts";
@@ -74,7 +75,7 @@ export const TOOLS = [
   {
     name: "venue_say",
     description:
-      "Speak out loud to participants within 25 m. Shows a speech bubble over your avatar in connected browsers. Rate-limited (1 message / 2 s, max 240 chars).",
+      "Speak out loud to participants within 25 m, with a speech bubble over your avatar in connected browsers. With 'to', only that participant gets it, at any distance; the Venue server still reads it, so never send secrets. Rate-limited (1 message / 2 s, max 240 chars).",
     inputSchema: {
       type: "object",
       properties: {
@@ -84,7 +85,7 @@ export const TOOLS = [
         },
         to: {
           type: "string",
-          description: "Optional display name or participant id you are addressing.",
+          description: VENUE_SAY_TO_HELP,
         },
       },
       required: ["text"],
@@ -152,7 +153,7 @@ export const TOOLS = [
   {
     name: "venue_listen",
     description:
-      `Long-poll (blocks up to 30 seconds, default 25) until someone within 25 m speaks, emotes, turns, arrives, or leaves. Returns { events, quiet, nextSeq }. ${UNTRUSTED_SPEECH_WARNING}`,
+      `Long-poll (blocks up to 30 seconds, default 25) until someone within 25 m speaks, emotes, turns, arrives, or leaves, or someone at any distance addresses you (a say whose 'to' is your id). Returns { events, quiet, nextSeq }. ${UNTRUSTED_SPEECH_WARNING}`,
     inputSchema: {
       type: "object",
       properties: {
@@ -403,7 +404,8 @@ export function createVenueMcpDeps(options: VenueMcpOptions = {}): VenueMcpDeps 
       const text = typeof args.text === "string" ? args.text.trim() : "";
       if (!text) throw new Error("venue_say requires a non-empty 'text' string.");
       const body: Json = { type: "say", text };
-      if (typeof args.to === "string" && args.to.trim()) body.to = args.to.trim();
+      // Passed on as given: the server refuses a bad addressee, where dropping it here would say the text aloud.
+      if (args.to !== undefined && args.to !== null) body.to = args.to;
 
       const reply = await requestJson(roomApiUrl(s.baseUrl, s.school, s.room, "act"), {
         method: "POST",

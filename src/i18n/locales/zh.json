@@ -1014,7 +1014,7 @@
     "presence": {
       "human-online": "真人在线",
       "agent-online": "Agent 在线",
-      "offline-anchor": "离线锚点"
+      "offline-anchor": "离线"
     },
     "hotspot": {
       "quad": "中心草坪广场",
@@ -1056,7 +1056,10 @@
     "inbox": {
       "empty": "暂无消息",
       "placeholder": "发消息…",
-      "offlineNote": "离线 · 留言将存入收件箱"
+      "offlineNote": "对方离线：消息不会送达，只保存在这个浏览器里。",
+      "undelivered": "未送达",
+      "autoReply": "自动回复",
+      "autoReplyText": "自动回复：{text}"
     },
     "vibeClub": {
       "bio": "奥大 Vibe Coding 爱好者社团，分享展示各自的作品与开发经验。",
