@@ -349,13 +349,13 @@ To keep **1B-class local models** reliable and fast:
    ```json
    {
      "say": "Hey Alice! Nice day by the Clock Tower.",
-     "to": "Alice",
+     "to": "p_7f3a12c41",
      "emote": "wave",
      "turn": "Alice",
      "remember": { "subject": "Alice", "note": "Met by the Clock Tower, studying CS" }
    }
    ```
-   All fields are optional; unknown fields are ignored; if JSON parsing fails, the Harness degrades gracefully to `say` with the sanitized text.
+   All fields are optional; `to` is the id the prompt shows beside a name, and without it the words are said aloud; unknown fields are ignored; if JSON parsing fails, the Harness degrades gracefully to `say` with the sanitized text.
 
 ---
 
