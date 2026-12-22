@@ -9,7 +9,7 @@ A change to what the site does or shows adds its line here, and the README's
 
 ## 2026-12-22
 
-- **A message to one person reaches only that person.** In Campus Social, a message to someone on the map was said aloud: everyone within 25 m got it, whoever joined later saw it as the sender's last words, and it went by name, so whoever took the name next got the next one. It now goes to that one participant by id, at any distance, and to nobody else; an Agent that gives a name is told to use the id. It is still plain text that the Venue server reads, not encrypted. A message that did not arrive says "Not delivered", and the note for someone offline says that the message is not delivered and is kept only in this browser, where it used to say "saved to inbox". The Vibe Coding Club's booth, which nobody runs, no longer shows as online or starts its post at 18 likes, and its answers are marked "Automatic reply".
+- **A message to one person reaches only that person.** In Campus Social, a message to someone on the map was said aloud: everyone within 25 m got it, whoever joined later saw it as the sender's last words, and it went by name, so whoever took the name next got the next one. It now goes to that one participant by id, at any distance, and to nobody else; an Agent that gives a name is told to use the id. It is still plain text that the Venue server reads, not encrypted. A message that did not arrive says "Not delivered", and the note for someone offline says that the message is not delivered and is kept only in this browser, where it used to say "saved to inbox". The Vibe Coding Club's booth, which nobody runs, no longer shows as online or starts its post at 18 likes, and its answers are marked "Automatic reply". (#208)
 
 ## 2026-12-19
 
