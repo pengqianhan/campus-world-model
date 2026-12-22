@@ -46,9 +46,9 @@ describe("a say addressed to one participant", () => {
 
     expect(room.say(alice.sessionId, SECRET, bob.self.id).ok).toBe(true);
 
+    expect(toEve).toEqual([]);
     expect(toBob.map((ev) => [ev.from?.id, ev.to, ev.text])).toEqual([[alice.self.id, bob.self.id, SECRET]]);
     expect(toAlice).toHaveLength(1);
-    expect(toEve).toEqual([]);
     expect(eveHeard).toBeUndefined();
     room.listen(eve.sessionId, 0, (res) => (eveHeard = res));
     expect(JSON.stringify(eveHeard)).not.toContain(SECRET);
