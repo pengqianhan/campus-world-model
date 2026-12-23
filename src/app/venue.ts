@@ -42,6 +42,7 @@ export interface VenueChatMessage {
   kind: "say" | "join" | "leave" | "emote" | "guardrail" | "system";
   from?: { id: string; name: string; kind: ActorKind };
   text: string;
+  /** The id of the one participant a say was addressed to; absent for what was said aloud. */
   to?: string;
   distanceM?: number;
   untrusted?: true;
@@ -189,6 +190,11 @@ let lastPoseSentMs = 0;
 let lastPoseAt: Pt | null = null;
 let lastPoseHeading: number | null = null;
 let localMsgSeq = 0;
+/**
+ * What to do if the server refuses each addressed say it has not answered yet, oldest first. It answers them in order:
+ * the sender's own event for one it delivered, an error with `to` for one it did not.
+ */
+let unanswered: (() => void)[] = [];
 
 /** Connects the Venue client to the active 3D scene. Called by CampusScene. */
 export function bindVenueScene(scene: CampusScene | undefined): void {
@@ -277,6 +283,7 @@ function clearReconnectTimer(): void {
 function closeActiveSocket(sendLeave: boolean): void {
   const socket = ws;
   ws = null;
+  unanswered = [];
   clearHeartbeat();
   lastPoseAt = null;
   lastPoseHeading = null;
@@ -404,6 +411,7 @@ function handleEvent(ev: VenueEvent): void {
     }
     case "say": {
       if (ev.text && ev.from) {
+        if (ev.from.id === selfId && ev.to) unanswered.shift();
         if (ev.from.id !== selfId) {
           boundScene?.venueAvatars.showSpeech(ev.from.id, ev.text);
         }
@@ -469,6 +477,7 @@ function handleServerMessage(msg: ServerMessage): void {
       break;
     }
     case "error": {
+      if (msg.to) unanswered.shift()?.();
       venueError.value = msg.message;
       appendMessage({
         id: `err-${++localMsgSeq}`,
@@ -579,6 +588,7 @@ export function connect(
   socket.addEventListener("close", () => {
     if (ws !== socket) return;
     ws = null;
+    unanswered = [];
     clearHeartbeat();
     lastPoseAt = null;
     lastPoseHeading = null;
@@ -615,20 +625,28 @@ export function disconnect(): void {
   });
 }
 
-/** Sends a spatial chat message (`say`, heard within 25 m). Extracts leading `@Name` into `to` if omitted. */
-export function sendSay(text: string, to?: string): boolean {
+/** Says something aloud: everyone within 25 m hears it. */
+export function sendSay(text: string): boolean {
   const clean = sanitizeSayText(text);
   if (!clean) return false;
-  let target = to;
-  if (!target) {
-    const m = /^@([^\s,.:;!?]{1,24})\b/.exec(clean);
-    if (m) target = m[1];
-  }
-  const ok = sendRaw({ type: "say", text: clean, to: target });
+  const ok = sendRaw({ type: "say", text: clean });
   if (ok && boundScene?.walkers.has(MY_WALKER)) {
     boundScene.walkers.say(MY_WALKER, clean);
   }
   return ok;
+}
+
+/**
+ * Says something to one participant only, by id, with no bubble over this visitor's own walker. False when it was not
+ * sent; `onRefused` runs if the server then refuses it. A server that does not list `say_to_id` finds the addressee by
+ * name and lets everyone near hear, so nothing is sent to one.
+ */
+export function sendSayTo(participantId: string, text: string, onRefused: () => void): boolean {
+  const clean = sanitizeSayText(text);
+  if (!clean || !venueSelf.peek()?.capabilities.includes("say_to_id")) return false;
+  if (!sendRaw({ type: "say", text: clean, to: participantId })) return false;
+  unanswered.push(onRefused);
+  return true;
 }
 
 /** Triggers a short procedural emote (`wave`, `nod`, `cheer`, `think`, `shrug`). */

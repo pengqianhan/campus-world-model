@@ -263,9 +263,9 @@ describe("Campus Venue MCP server", () => {
     expect(calls[1]?.headers.authorization).toBe("Bearer tok_abc");
 
     // Say.
-    const sayRes = await callTool(deps, "venue_say", { text: "Kia ora Alice!", to: "Alice" });
+    const sayRes = await callTool(deps, "venue_say", { text: "Kia ora Alice!", to: "p_alice" });
     expect(sayRes.isError).toBeUndefined();
-    expect(calls[2]?.body).toEqual({ type: "say", text: "Kia ora Alice!", to: "Alice" });
+    expect(calls[2]?.body).toEqual({ type: "say", text: "Kia ora Alice!", to: "p_alice" });
 
     // Emote (valid + invalid).
     const emoteRes = await callTool(deps, "venue_emote", { kind: "wave" });
@@ -452,8 +452,9 @@ describe("Streamable HTTP Remote MCP (/mcp) & Discovery", () => {
       ),
     );
     const obsJson = (await obsRes.json()) as { result: { content: { text: string }[] } };
-    const obsData = JSON.parse(obsJson.result.content[0]!.text) as { nearby: { name: string }[] };
-    expect(obsData.nearby.some((p) => p.name === "Alice")).toBe(true);
+    const obsData = JSON.parse(obsJson.result.content[0]!.text) as { nearby: { id: string; name: string }[] };
+    const aliceId = obsData.nearby.find((p) => p.name === "Alice")?.id;
+    expect(aliceId).toBeTruthy();
 
     // 6. venue_say + venue_emote + venue_turn
     const sayRes = await handleMcpRequest(
@@ -463,7 +464,7 @@ describe("Streamable HTTP Remote MCP (/mcp) & Discovery", () => {
           jsonrpc: "2.0",
           id: 5,
           method: "tools/call",
-          params: { name: "venue_say", arguments: { text: "Kia ora Alice!", to: "Alice" } },
+          params: { name: "venue_say", arguments: { text: "Kia ora Alice!", to: aliceId } },
         },
         sessionId!,
       ),

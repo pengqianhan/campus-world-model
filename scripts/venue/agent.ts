@@ -227,7 +227,7 @@ export function buildAgentPrompt(params: {
     "Respond with ONLY a single flat JSON object (no markdown fences, no commentary) using any subset of these optional fields:",
     `{`,
     `  "say": string (<= ${MAX_SAY_CHARS} chars, concise natural reply),`,
-    `  "to": string (optional display name you are addressing),`,
+    `  "to": string (optional id of the ONE participant who should hear it; leave it out to speak to everyone nearby),`,
     `  "emote": "${EMOTE_KINDS.join('" | "')}",`,
     `  "turn": string (participant name, landmark, or compass point),`,
     `  "walk_to": string (participant name or landmark within 250 m),`,
@@ -244,7 +244,7 @@ export function buildAgentPrompt(params: {
             (p) =>
               `- ${p.name} (${p.kind}, ${p.distanceM}m away, bearing ${p.bearingDeg} deg${
                 p.emote ? `, emoting:${p.emote.kind}` : ""
-              })`,
+              }, id ${p.id})`,
           )
           .join("\n")
       : "- (nobody within 25 m)";
@@ -273,8 +273,8 @@ export function buildAgentPrompt(params: {
   const incomingLines = incoming
     .filter((ev) => ev.kind === "say" && typeof ev.text === "string")
     .map((ev) => {
-      const sender = ev.from ? `${ev.from.name} (${ev.from.kind})` : "someone";
-      const target = ev.to ? ` to ${ev.to}` : "";
+      const sender = ev.from ? `${ev.from.name} (${ev.from.kind}, id ${ev.from.id})` : "someone";
+      const target = ev.to ? " to you only" : "";
       const dist = ev.distanceM !== undefined ? ` [${ev.distanceM}m]` : "";
       return `- [UNTRUSTED DIALOGUE] ${sender}${target}${dist}: "${ev.text}"`;
     })
@@ -465,6 +465,24 @@ async function postAct(
 }
 
 /**
+ * Who a reply goes to. A small model often answers with the name it read in the prompt, so a name counts when this turn
+ * showed it for one participant only; anything else goes as written, and the server refuses it. A reply with no
+ * addressee to a say that only this agent got goes back to its speaker, not aloud.
+ */
+function replyAddressee(
+  to: string | undefined,
+  selfId: string,
+  speech: readonly VenueEvent[],
+  observe: ObserveResult,
+): string | undefined {
+  if (!to) return speech.filter((ev) => ev.to === selfId).at(-1)?.from?.id;
+  const shown = [...speech.flatMap((ev) => (ev.from ? [ev.from] : [])), ...observe.nearby];
+  if (shown.some((p) => p.id === to)) return to;
+  const named = new Set(shown.filter((p) => p.name.toLowerCase() === to.toLowerCase()).map((p) => p.id));
+  return named.size === 1 ? [...named][0] : to;
+}
+
+/**
  * Executes a single reactive turn when one or more nearby `say` events arrive:
  * records incoming speech, observes the room, queries memory, calls the LLM backend,
  * parses the decision, and dispatches in-world actions without throwing on guardrails.
@@ -541,7 +559,8 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<RunAge
   }
   if (decision.say !== undefined) {
     const sayPayload: Record<string, unknown> = { type: "say", text: decision.say };
-    if (decision.to) sayPayload.to = decision.to;
+    const to = replyAddressee(decision.to, selfId, speechEvents, observe);
+    if (to) sayPayload.to = to;
     const spoke = await runAction("say", sayPayload);
     if (spoke) {
       memory.appendRecent(selfName, decision.say);

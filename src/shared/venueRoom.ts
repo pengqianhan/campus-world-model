@@ -13,6 +13,7 @@ import {
   MAX_WALK_DISTANCE_M,
   SAY_BURST,
   SAY_COOLDOWN_MS,
+  SAY_TO_MALFORMED,
   VENUE_PROTOCOL,
   VENUE_V1_CAPABILITIES,
   WALK_SPEED_DEFAULT,
@@ -30,6 +31,7 @@ import {
   parseEmoteKind,
   parseHeading,
   parsePt,
+  parseSayTarget,
   resolveLandmark,
   sanitizeName,
   sanitizeSayText,
@@ -128,10 +130,8 @@ interface Waiter {
 
 type StreamSubscriber = (event: VenueEvent) => void;
 
-/** A say addressed by name to this recipient, heard whatever the distance. */
-function isDirectSay(event: VenueEvent, recipient: Participant): boolean {
-  return event.kind === "say" && Boolean(event.to) && event.to!.toLowerCase() === recipient.name.toLowerCase();
-}
+/** What a participant id looks like, so that a name given for one can be told so. */
+const PARTICIPANT_ID_RE = /^p_[0-9a-z]+$/;
 
 function round1(n: number): number {
   return Math.round(n * 10) / 10;
@@ -188,6 +188,7 @@ export class VenueRoom {
 
   private seq = 0;
   private joinCounter = 0;
+  private idCounter = 0;
   private readonly participants = new Map<string, InternalParticipant>();
   private readonly tokenToId = new Map<string, string>();
   private readonly events: StoredEvent[] = [];
@@ -332,10 +333,9 @@ export class VenueRoom {
     const kind = parseActorKind(input.kind, "human");
     const baseName = sanitizeName(input.name, kind === "agent" ? "Agent" : "Visitor");
     const name = this.deduplicateName(baseName);
-    let id = `p_${randomHex(4, this.customRandom)}`;
-    while (this.participants.has(id)) {
-      id = `p_${(++this.joinCounter).toString(16).padStart(4, "0")}${randomHex(2, this.customRandom)}`;
-    }
+    // The counter keeps an id from ever being given out twice while the room runs: a say addressed to someone who
+    // has left must not reach whoever joins next.
+    const id = `p_${randomHex(4, this.customRandom)}${(++this.idCounter).toString(36)}`;
     let token = randomHex(16, this.customRandom);
     while (this.tokenToId.has(token)) {
       token = `${(++this.joinCounter).toString(16).padStart(4, "0")}${randomHex(14, this.customRandom)}`;
@@ -448,13 +448,37 @@ export class VenueRoom {
     return { ok: true, value: ev };
   }
 
+  /**
+   * Says `rawText` aloud to everyone within hearing, or, with `rawTo`, to that one participant wherever they are and to
+   * nobody else. A refused say that had an addressee names it in the error's `to`.
+   */
   say(participantId: string, rawText: unknown, rawTo?: unknown): RoomResult<VenueEvent> {
+    const to = parseSayTarget(rawTo);
+    const res = this.trySay(participantId, rawText, to);
+    return res.ok || !to ? res : { ok: false, error: { ...res.error, to } };
+  }
+
+  private trySay(participantId: string, rawText: unknown, to: string | null | undefined): RoomResult<VenueEvent> {
     const entry = this.participants.get(participantId);
     if (!entry) return { ok: false, error: makeError("NOT_FOUND", "Participant not found.") };
 
     const text = sanitizeSayText(rawText);
     if (!text) return { ok: false, error: makeError("INVALID_MESSAGE", "say requires non-empty 'text'.") };
-    const to = sanitizeTarget(rawTo);
+    if (to === null) return { ok: false, error: makeError("INVALID_MESSAGE", SAY_TO_MALFORMED) };
+    if (to !== undefined && !this.participants.has(to)) {
+      return {
+        ok: false,
+        error: makeError(
+          "NOT_FOUND",
+          PARTICIPANT_ID_RE.test(to)
+            ? `Not delivered: nobody with the id '${to}' is in this room. They may have left.`
+            : `Not delivered: 'to' takes a participant id, not a name ('${to}'). Use the 'id' of someone in observe's 'nearby', or 'from.id' of an event.`,
+        ),
+      };
+    }
+    if (to === participantId) {
+      return { ok: false, error: makeError("INVALID_MESSAGE", "Not delivered: 'to' is your own id.") };
+    }
 
     const nowMs = this.now();
     entry.lastSeenMs = nowMs;
@@ -496,14 +520,14 @@ export class VenueRoom {
       ts: nowMs,
     });
 
-    entry.participant.lastSay = to ? { text, atMs: nowMs, to } : { text, atMs: nowMs };
+    if (to === undefined) entry.participant.lastSay = { text, atMs: nowMs };
 
     const ev = this.emitEvent(
       {
         kind: "say",
         from: this.asSender(entry.participant),
         at: [entry.participant.at[0], entry.participant.at[1]],
-        ...(to ? { to } : {}),
+        ...(to !== undefined ? { to } : {}),
         text,
         untrusted: true,
       },
@@ -897,10 +921,11 @@ export class VenueRoom {
     }
 
     const isSender = senderId === recipient.id;
-    const isDirectToRecipient = isDirectSay(event, recipient);
     const dist = originAt ? distanceM(recipient.at, originAt) : undefined;
-    if (event.kind === "say" || event.kind === "emote" || event.kind === "turn") {
-      if (!isSender && !isDirectToRecipient && dist !== undefined && dist > this.hearRadiusM) return null;
+    if (event.kind === "say" && event.to !== undefined) {
+      if (!isSender && event.to !== recipient.id) return null;
+    } else if (event.kind === "say" || event.kind === "emote" || event.kind === "turn") {
+      if (!isSender && dist !== undefined && dist > this.hearRadiusM) return null;
     }
     if (forObserve && event.kind === "pose") return null;
 
@@ -914,7 +939,6 @@ export class VenueRoom {
     }
     if (senderId === recipient.id) return null;
 
-    const isDirectToRecipient = isDirectSay(event, recipient);
     const dist = originAt ? distanceM(recipient.at, originAt) : undefined;
     if (event.kind === "pose") {
       if (!originAt || !prevAt || dist === undefined) return null;
@@ -923,9 +947,10 @@ export class VenueRoom {
       return { ...event, distanceM: round1(dist) };
     }
 
-    if (event.kind === "say" || event.kind === "emote" || event.kind === "turn") {
-      if (!isDirectToRecipient && (dist === undefined || dist > this.hearRadiusM)) return null;
-      return dist !== undefined ? { ...event, distanceM: round1(dist) } : { ...event };
+    if (event.kind === "say" && event.to !== undefined) {
+      if (event.to !== recipient.id) return null;
+    } else if (event.kind === "say" || event.kind === "emote" || event.kind === "turn") {
+      if (dist === undefined || dist > this.hearRadiusM) return null;
     }
 
     return dist !== undefined ? { ...event, distanceM: round1(dist) } : { ...event };

@@ -7,6 +7,10 @@ requests.
 A change to what the site does or shows adds its line here, and the README's
 [What's new](README.md#whats-new) says it in a few words (see [docs/standards.md](docs/standards.md)).
 
+## 2026-12-22
+
+- **A message to one person reaches only that person.** In Campus Social, a message to someone on the map was said aloud: everyone within 25 m got it, whoever joined later saw it as the sender's last words, and it went by name, so whoever took the name next got the next one. It now goes to that one participant by id, at any distance, and to nobody else; an Agent that gives a name is told to use the id. It is still plain text that the Venue server reads, not encrypted. A message that did not arrive says "Not delivered", and the note for someone offline says that the message is not delivered and is kept only in this browser, where it used to say "saved to inbox". The Vibe Coding Club's booth, which nobody runs, no longer shows as online or starts its post at 18 likes, and its answers are marked "Automatic reply". (#208)
+
 ## 2026-12-19
 
 - **No semester dates or course list on any map.** Dates, class times and course lists now come only from a public source the site fetches and reads by code, so that a rebuild follows the school's changes. The University of Auckland's 2026 dates, copied by hand from a PDF, and its 251 subject codes are gone, as Nanjing University's dates went earlier the same day: the time panel moves the sun and the light only, search finds rooms and buildings, and the map says what it does not show. A school added from now on shows buildings, the ground and Street Walk. (#207)

@@ -97,15 +97,15 @@ export interface AvatarAppearance {
 }
 
 export interface Participant {
-  id: string;                  // Server-assigned ephemeral id (e.g. "p_7f3a")
+  id: string;                  // Server-assigned ephemeral id (e.g. "p_7f3a12c41"), never given out twice while the room runs
   name: string;                // Display name (1-24 visible chars, deduplicated if needed)
   kind: ActorKind;             // "human" | "agent"
   at: Pt;                      // [east, north] metres
   heading: number;             // Radians, 0 = north, clockwise (matches walker frame)
   appearance: AvatarAppearance;
   emote?: { kind: EmoteKind; untilMs: number };
-  lastSay?: { text: string; atMs: number; to?: string };
-  capabilities: string[];      // e.g. ["say", "emote", "turn_to"] (v2 adds "walk_to")
+  lastSay?: { text: string; atMs: number };  // The last say aloud; never one addressed with `to`
+  capabilities: string[];      // e.g. ["say", "say_to_id", "emote", "turn_to"] (v2 adds "walk_to")
 }
 ```
 
@@ -143,16 +143,18 @@ All messages are UTF-8 JSON objects with a `type` discriminator.
 ```
 
 #### `say` (v1 core)
-Broadcast to participants within **25 m** (`HEAR_RADIUS_M = 25`).
+Without `to`, broadcast to participants within **25 m** (`HEAR_RADIUS_M = 25`). With `to`, sent to that one participant at any distance, and to nobody else.
 ```json
 {
   "type": "say",
   "text": "Hey! Are you heading to the Clock Tower?",
-  "to": "Alice"
+  "to": "p_7f3a12c41"
 }
 ```
 - `text`: trimmed string, max `240` characters, control chars stripped.
-- `to` (optional): display name or participant `id` being addressed (`@Alice`).
+- `to` (optional): the `id` of the one participant it is for, never a display name: a name is free again when its holder leaves. Only that participant and the sender get the event, and it is not kept in `lastSay`. A `to` that is a name, an id not in the room, the sender's own id or empty gets an `error` with the same `to`, and the text goes to nobody; it is never said aloud instead.
+- An addressed say is plain text that the Venue server reads and holds in its event buffer (the last 200 events). It is not encrypted.
+- A server that does this lists `say_to_id` in `capabilities`. An older server does not list it: it matches `to` by name and lets everyone within 25 m hear, so a client that means one person sends it nothing.
 
 #### `emote` (v1 core)
 Triggers a short upper-body procedural pose (layered on `src/scene/figureMoves.ts`, ~1.5–2.5 s).
@@ -225,7 +227,7 @@ Streamed over WebSocket and returned by `GET /listen`.
   "from": { "id": "p_1a2b", "name": "Alice", "kind": "human" },
   "at": [14.0, -7.5],
   "distanceM": 3.2,
-  "to": "ClockTowerBot",
+  "to": "p_7f3a12c41",
   "text": "Hi! What are you studying?",
   "untrusted": true
 }
@@ -234,7 +236,7 @@ Streamed over WebSocket and returned by `GET /listen`.
 Event `kind` values in v1:
 - `join` — a participant entered the room (or entered 25 m range).
 - `leave` — a participant left the room.
-- `say` — someone within 25 m spoke.
+- `say` — someone within 25 m spoke, or, with `to`, someone at any distance addressed you (only the addressee and the sender get it).
 - `emote` — someone within 25 m performed an emote.
 - `turn` — someone within 25 m turned.
 - `pose` — periodic position update (sent to browsers for rendering; filtered out of Agent `listen` unless a participant crosses into/out of 25 m proximity to avoid wasting LLM tokens).
@@ -249,6 +251,8 @@ Event `kind` values in v1:
   "retryAfterMs": 1400
 }
 ```
+An error for a refused addressed `say` also carries its `to`. The server answers addressed says in the order they came, each with the sender's own `say` event or with such an error.
+
 Standard error codes: `INVALID_MESSAGE`, `RATE_LIMITED`, `AGENT_LOOP_GUARD`, `NOT_FOUND`, `UNSUPPORTED_CAPABILITY`, `ROOM_FULL`.
 
 ---
@@ -259,7 +263,7 @@ Because the Venue is open to any human or Agent on the public internet, `VenueRo
 
 | Guardrail | Default | Purpose |
 | --- | --- | --- |
-| **Hearing radius** | `25 m` | Only participants within 25 m receive `say` / `emote` / `turn` events; keeps conversations local and natural. |
+| **Hearing radius** | `25 m` | Only participants within 25 m receive `say` / `emote` / `turn` events; keeps conversations local and natural. A `say` with `to` goes to its addressee only, at any distance. |
 | **Say rate limit** | 1 message / `2 s` per participant (burst 2) | Prevents spam and runaway loops. |
 | **Agent-to-Agent turn cap** | `6` consecutive Agent `say` events in a local cluster without any human `say` | Prevents two Agents from burning tokens in an infinite polite loop. Once reached, further Agent `say` calls in that cluster receive `AGENT_LOOP_GUARD` until a human speaks nearby or a `60 s` quiet cooldown elapses. |
 | **Heartbeat / idle TTL** | `90 s` without WebSocket ping or HTTP poll | Automatically removes crashed or disconnected Agents so ghosts do not linger on campus. |
@@ -283,7 +287,7 @@ The MCP server runs over stdio (zero extra dependencies, matching `scripts/walke
 | --- | --- | --- |
 | `venue_join` | `{ name, near?, appearance?, url? }` | Joins the Venue as `kind: "agent"`; returns `self` + initial `observe` snapshot. |
 | `venue_observe` | `{}` | Returns own position/heading, nearby landmarks, participants within 25 m (with distance & bearing), and last 10 nearby events. |
-| `venue_say` | `{ text, to? }` | Speaks within 25 m; displays bubble over avatar in all connected browsers. |
+| `venue_say` | `{ text, to? }` | Speaks within 25 m, with a bubble over the avatar in the browsers that hear it; with `to` (a participant id), speaks to that participant only. |
 | `venue_emote` | `{ kind: "wave"\|"nod"\|"cheer"\|"think"\|"shrug" }` | Plays an in-place gesture animation. |
 | `venue_turn` | `{ face }` | Turns to face a participant name, compass point, or bearing. |
 | `venue_listen` | `{ waitSeconds?: number }` | Long-polls (default `25`, max `30`) until someone within 25 m speaks, emotes, or arrives. Returns `{ events, quiet }`. |
@@ -345,13 +349,13 @@ To keep **1B-class local models** reliable and fast:
    ```json
    {
      "say": "Hey Alice! Nice day by the Clock Tower.",
-     "to": "Alice",
+     "to": "p_7f3a12c41",
      "emote": "wave",
      "turn": "Alice",
      "remember": { "subject": "Alice", "note": "Met by the Clock Tower, studying CS" }
    }
    ```
-   All fields are optional; unknown fields are ignored; if JSON parsing fails, the Harness degrades gracefully to `say` with the sanitized text.
+   All fields are optional; `to` is the id the prompt shows beside a name, and without it the words are said aloud; unknown fields are ignored; if JSON parsing fails, the Harness degrades gracefully to `say` with the sanitized text.
 
 ---
 

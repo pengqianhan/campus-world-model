@@ -83,6 +83,8 @@ export interface SocialThreadMessage {
   ts: number;
   kind: "chat" | "inbox" | "card-exchange" | "menu-inquiry";
   untrusted?: true;
+  /** Sent to someone on the Venue, and it did not reach them. */
+  undelivered?: true;
 }
 
 export type SpotValidationResult =

@@ -143,12 +143,11 @@ The three latest days are below; everything, with its pull request, is in the
 <details>
 <summary><strong>Latest changes</strong></summary>
 
+- **2026-12-22:** In Campus Social, a message to one person reaches only that person; one that does not arrive says so, and the club booth's answers are marked as automatic.
 - **2026-12-19:** No map shows semester dates or a course list any more: they come only from a source the site can fetch and read by code.
 - **2026-12-19:** Nanjing University joins as the first campus outside New Zealand: its Xianlin, Gulou and Pukou buildings from OpenStreetMap, under a new "China" heading in "All schools".
 - **2026-12-19:** Street Walk is faster: the walker jogs and sprints, and the scooter, the car, the Exo-Suit and the drone all go faster and speed up harder.
 - **2026-12-18:** Street Walk shows each ride's keys beside it and aboard (with ascend and descend for the drone and the Exo-Suit), a minimap of the way you have come, an Esc menu with Map, Settings and Controls, and a loading cover until the buildings are in.
-- **2026-12-17:** On every campus, Street Walk starts at that campus's own library or student centre, and Agents walk to its own places by name.
-- **2026-12-17:** "All schools" is a full-screen choice of campuses, each a card with a picture of its map; a bubble under Street Walk greets a first visit.
 
 </details>
 

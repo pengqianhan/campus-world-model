@@ -1417,6 +1417,11 @@
   color: var(--soc-muted);
 }
 
+/* What the reader must know about a message, beside its time: an automatic reply, or one that did not arrive. */
+.thread-msg-note {
+  margin-left: auto;
+}
+
 .entity-reply-form {
   display: flex;
   gap: 6px;
