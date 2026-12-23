@@ -36,9 +36,11 @@ These bind every change, whoever or whatever wrote it.
   record that cannot be used goes to `exclusions` with its reason.
 - **Unofficial, visibly.** Its own name, palette and favicon, free of any university's logo or brand
   colours; the unofficial notice in the page title, About and README.
-- **Secrets stay outside.** Keys and tokens live in the environment or in repository secrets. What
-  goes into a commit, a log line, an issue or a pull request is free of them, and of paths that
-  name a person.
+- **Secrets and private data stay outside.** Keys and tokens live in the environment or in
+  repository secrets. What goes into a commit, a log line, an issue or a pull request is free of
+  them, and of the private data of the person at the computer: the computer's user name and the paths
+  that hold it, their location, their network, and the files that tools keep for themselves, such as
+  `.wrangler/`.
 
 ## How a change lands
 
