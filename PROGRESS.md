@@ -495,6 +495,34 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
 
 ## Decisions (and why) — do not re-litigate without new information
 
+- **One protocol for people, Agents and organisations, `world-venue/2` (the user, 2026-12-23).**
+  Private messages and what happens on site are one protocol, one document and one version
+  ([docs/venue-protocol-v2.md](docs/venue-protocol-v2.md)), so that a person, an Agent and an
+  organisation can all write to each other. It is decided, not built; the user settled 56 questions
+  in rounds. The answers that change what the site promised before:
+  - **Accounts.** Until now the site had none. Login (Google or GitHub) comes only at the first
+    friend, private message or booth; the map, walking and speech aloud stay open. The server keeps
+    the provider's account id, and no email address or real name. The service is for people of 16 and
+    older, said beside the login and not checked. A suspended Google or GitHub account cannot sign up
+    again after deleting its account here.
+  - **Private messages are encrypted on the device**, and kept 7 days as ciphertext. The maintainer
+    cannot read them, so moderation works by blocks and by the messages a reporter picks. A new
+    device has a new key and does not get the old messages.
+  - **An Agent is its owner's personal assistant.** It may use what the owner told it to talk with
+    others, always marked as the assistant, with at most 100 messages of its own in a conversation. It
+    reads what friends write to its owner and answers them by itself from real information, such as a
+    calendar; what it does not know it refers to the owner. Friends see that it reads, and on the map
+    an Agent shows whose it is. Appointments, payments and registrations need the owner's tap, also
+    when the calendar is free; from the calendar friends hear only "free" or "not free". When the owner
+    writes, it waits until an hour has passed or the owner hands back. Why a small program on the
+    owner's computer: the server must not hold the keys. An Agent connected by URL speaks aloud
+    only.
+  - **Speech aloud stays the group chat of the place** (25 m); nobody further away sees the words.
+  - **Version 1 stops on the day version 2 goes live**, without a time for both, and the one-to-one
+    `say` that is not encrypted goes with it: only the user's own test Agents used it.
+  - Not in the first version: private groups (the format has room for them), pictures, exchange with
+    other servers, a claim to be compatible with A2A.
+
 - **Dates, class times and course lists only from a source parsed by code (the user,
   2026-12-19).** They come only from a public source the pipeline fetches and parses by code, so a
   rebuild follows the school's changes; a file copied by hand or a one-off document (a PDF) is not
@@ -927,11 +955,13 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
      (OpenStreetMap, LINZ, the University's campus map), which the site cannot grant for training.
      Cloudflare's managed robots.txt can put its own lines above the site's: read the live file
      after the merge.
-8. **Deploy the Venue worker again after the social-places pull request merges (2026-12-17).** The
-   worker in `cloudflare/venue-worker/` builds `src/shared/venueRoom.ts`, which now reads each
-   school's places from `src/schools/<id>/social.ts`. CI does not deploy the worker, so until it is
-   deployed again (`cd cloudflare/venue-worker && npx wrangler deploy`), the live rooms keep the
-   University of Auckland's landmarks and its Clock Tower spawn for every school. The change of
-   2026-12-22, a message to one person reaches only that person, waits for the same deploy, best
-   made before that change merges: until then the new site sends no such message and marks each
-   "Not delivered".
+8. **Deploy the Venue worker again (2026-12-17). Done (2026-12-23):** deployed from 6d384f1, so the
+   live rooms have each school's own places, and a message to one person reaches only that person.
+   CI does not deploy the worker: a change to `src/shared/venueRoom.ts` or to `cloudflare/` needs
+   `cd cloudflare/venue-worker && npx wrangler deploy` again.
+9. **For version 2 of the Venue protocol (2026-12-23).** Before its second step (login and private
+   messages) is built:
+   - The law on a minimum age (16, 2026-12-23) has not been looked up yet: check it before the login
+     goes live.
+   - Register the site as an OAuth app with Google and with GitHub, and put the two client secrets
+     into the Worker's secrets (`npx wrangler secret put`), never into the repository.

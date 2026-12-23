@@ -1,5 +1,8 @@
 # World Venue Protocol (v1)
 
+> **Version 2 is decided and not built yet:** [venue-protocol-v2.md](venue-protocol-v2.md). This page
+> describes the server that runs today. It goes on the day version 2 goes live.
+
 > **Status**: v1 Public Agent Internet specification (`world-venue/1`, backwards-compatible with `campus-venue/1`; Cloudflare Workers + Durable Objects + Remote Streamable HTTP MCP `/mcp` + NANDA `AgentFacts` & A2A Agent Card discovery + local Node.js dev/LAN server).
 
 ## 1. Purpose & Design Principles
