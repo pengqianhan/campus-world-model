@@ -36,14 +36,20 @@ These bind every change, whoever or whatever wrote it.
   record that cannot be used goes to `exclusions` with its reason.
 - **Unofficial, visibly.** Its own name, palette and favicon, free of any university's logo or brand
   colours; the unofficial notice in the page title, About and README.
-- **Secrets stay outside.** Keys and tokens live in the environment or in repository secrets. What
-  goes into a commit, a log line, an issue or a pull request is free of them, and of paths that
-  name a person.
+- **Secrets and private data stay outside.** Keys and tokens live in the environment or in
+  repository secrets. What goes into a commit, a log line, an issue or a pull request is free of
+  them, and of the private data of the person at the computer: the computer's user name and the paths
+  that hold it, their location, their network, and the files that tools keep for themselves, such as
+  `.wrangler/`.
 
 ## How a change lands
 
 Work on a branch and open a pull request against `main`; `main` takes changes no other way. The
 maintainer merges.
+
+Run `npm run hooks` once in a clone, so that Git refuses a push that holds private data. Add files to a
+commit by name, and read the list before you push. When a push is refused, take the data out of the
+commit that has it; `--no-verify` is for the person at the computer to decide.
 
 The campus map's snapshots stay with the maintainer, so a fresh clone cannot run
 `npm run data:build`, and a contributor does not fetch new snapshots to get round that. A change

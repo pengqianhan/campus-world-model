@@ -31,6 +31,14 @@ Some kinds of change wait for the maintainer's decision however well they are ch
 source, anything about deployment or secrets, a new dependency, and the rules themselves. Say so at
 the top of the pull request if yours is one of them.
 
+Run `npm run hooks` once in your clone. From then on Git checks each push for the private data of the
+person at the computer, and refuses it before anything leaves: a path to your home folder, a user name
+with a digit in it, the postcode or the operator of your internet connection, and files that tools keep
+for themselves, such as `.wrangler/` and `.env`. It reads every commit that is new, because a file that
+a later commit deletes is published with the earlier one. It knows only these kinds
+([scripts/lib/private-data.ts](scripts/lib/private-data.ts)), so read what you push too. Run the command
+again when that file or `scripts/check-push.ts` has changed.
+
 Working with a coding agent is fine. `AGENTS.md` is written for it, and the same checks apply. You
 do not have to understand each line the agent writes, but you know what the change does. A change
 that can make the page slower says which device measured it, because smooth on a GPU does not mean
