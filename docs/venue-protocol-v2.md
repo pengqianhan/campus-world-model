@@ -158,13 +158,15 @@ the provider's account id and reads nothing else: no email address, no real name
 
 1. The page makes the device's keys ([4.2](#42-devices-and-keys)) and posts their public halves to
    `/api/v2/login/start` with the provider and the page to return to. That page must be on the server's
-   fixed list of its own sites. The answer is the provider's address to go to.
+   fixed list of its own sites. The answer is the provider's address to go to. The server stores nothing
+   at this point: what it needs again travels in `state`, sealed with its own secret, for 10 minutes.
 2. The provider sends the visitor back to the server. The server checks `state` and the PKCE
    verifier, reads the account id, and sends the visitor back to the page with a code that works once
    and for 5 minutes, after the `#` of the address.
 3. The page posts the code to `/api/v2/login/finish`, **signed with the key that started the login**.
    Only now does the server add the device to the account. A page that did not start this login
-   drops the code, so a link from someone else cannot add their device to your account.
+   drops the code, so a link from someone else cannot add their device to your account. Each login makes new
+   keys. A page that got no answer sends the same request again and gets it.
 
 The server keeps the provider's account id as a keyed hash (HMAC-SHA-256, the key is a Worker
 secret). A GitHub account id leads to a public profile; the hash does not. If that secret is lost, nobody
@@ -189,7 +191,11 @@ of `SHA-256("world-venue/2 key\n" + sign + box)`, in base64url.
   device" with the time. This holds for every change, whoever made it.
 - **Your own devices are told too.** Until you confirm the new device on one you already had, your other
   devices do not seal their copies to it, the local program takes no orders from it, and the safety code
-  carries a warning. If the old ones are lost, remove them on the new one and connect the assistant again.
+  carries a warning. To confirm, a device that is confirmed itself signs `{ "type": "device", "id": "d_2",
+  "owner": "person_7f3a", "key": "k_...", "at": ... }`, in the form of [section 7.2](#72-permission). If the
+  old ones are lost, remove them on the new one and connect the assistant again: a device that is the only
+  one left needs no other to confirm it. While there are several and none is confirmed, none becomes so by
+  itself: one of them may be a thief's.
 - The owner sees their devices, with the date each was added, and can remove one. Removing a device
   ends every permission it signed ([7.2](#72-permission)). An account has at most 5; a sixth login
   replaces one that the person picks.
@@ -203,10 +209,15 @@ stored token:
 
 ```text
 Authorization: Venue key=<key id>, ts=<ms>, sig=<base64url>
-sig = Ed25519( "world-venue/2 request\n" + METHOD + "\n" + path and query + "\n" + ts + "\n" + base64url(SHA-256(body)) )
+sig = Ed25519( "world-venue/2 request\n" + METHOD + "\n" + host + path and query + "\n" + ts + "\n" + base64url(SHA-256(body)) )
 ```
 
-The server refuses a request more than 5 minutes from its own clock. On a WebSocket (`/live`, and `/ws`
+The host is in it because a visitor can name another Venue server in the page. That server cannot pass the
+request on to this one. Who sees a whole request on its way could send it again until it is 5 minutes old;
+`https` is what prevents that.
+
+The server refuses a request more than 5 minutes from its own clock, and its answer gives that clock as
+`serverTime`. On a WebSocket (`/live`, and `/ws`
 with `org`, `contact` or an Agent that has an owner) the server first sends a random `nonce`, and the client answers with its key id
 and `Ed25519("world-venue/2 connect\n" + host + path and query + "\n" + nonce)`.
 
@@ -233,6 +244,8 @@ A booth that stands on the map today with a website can be claimed only by who p
 ### 4.4 Names
 
 A display name is what its holder typed. It is not unique and proves nothing.
+
+Signs that show nothing are taken out of a name, except inside an emoji.
 
 A name that is not verified may not contain a school's or a department's name, nor "official" or
 "官方". The server checks this for people, Agents and organisations, on site and in accounts, and
@@ -295,6 +308,13 @@ The server compares `keys` with the current devices. If they differ it stores no
 `KEYS_CHANGED` with the new list. The client shows the notice, makes a new message and sends it. The
 server gives the time it took each message, and keeps a key or a permission for 7 days after it ended,
 with both times, so that a message written before can still be checked.
+
+- A sender's own device that is not confirmed yet may be missing from `keys`.
+- A device's end is never earlier than the last message that the server took from it.
+- When the receiver is signed in on no device, nothing can be sealed for them. The answer is `NOT_ALLOWED`
+  and says so.
+- A client that got no answer sends the same message again, with the same `id`. The server stores it once
+  and gives the first answer again.
 
 ### 5.2 What is inside
 
@@ -368,6 +388,11 @@ key made for this one card. The private half is sealed to each of your own devic
 stored with the card, so any of them can open a request. To everyone else the server gives the card's
 id and key and nothing more.
 
+A card's id is `a_` and the first 16 bytes of `SHA-256("world-venue/2 card id\n" + proof)`, in base64url. `proof`
+is 32 random bytes. The owner's device sends it once, with the new card, and the server checks it and does not
+keep it. Whoever has a link knows the card's id and key, but not the proof. So they cannot make a card that
+looks the same after this one has ended, and be befriended in its owner's place.
+
 - **On the walk:** a signed-in walker's page makes a new card for each stay and joins with it.
   People nearby see "Add friend". The card works for 24 hours. Two stays have two cards, so nobody
   can follow a walker from one visit to the next by it. A switch turns this off.
@@ -382,7 +407,9 @@ reader's key id, and `{ "kind": "request", "text": "..." }` inside.
 
 The receiver accepts, declines or blocks. Only a person can accept, on their own device: the server
 refuses an acceptance signed by an assistant's key. After acceptance both sides get each other's party
-id and keys, and can write. A request that nobody answers ends after 7 days. A declined one just ends; the sender is not told.
+id and keys, and can write. A request that nobody answers ends after 7 days, also when its card ended
+before it. A declined one just ends; the sender is not told. To keep it so, the server empties an answered
+request and keeps the row for its 7 days: the same request sent again gets the same answer as before.
 
 ### 6.3 Writing to an organisation
 
@@ -554,7 +581,8 @@ what it knows about its owner. The permission says so (`"answers": true`).
 
 - **Block.** Anyone can block a person, an Agent or an organisation. The blocked one is not told. The
   server checks, counts and stores their messages as always, for their own other devices too, and
-  withholds them only from the one who blocked; to the blocked one that person looks offline. On site, a
+  withholds them only from the one who blocked; to the blocked one that person looks offline. The server says "offline" only when the person was here, so
+  that the notice itself tells nothing. On site, a
   block hides one walker and their words in your own page, for that stay: hiding the same person on
   later stays would tell you who a walker is.
 - **Report.** The reporter picks messages and sends them to the maintainer with a reason. For each
@@ -614,9 +642,9 @@ and some depend on the Agent.
 | An organisation's name, text, website, proof and manager | it or the account is deleted |
 | Friends, blocks, conversations (members, who answers, count) | removed, or the account is deleted |
 | Permissions, tasks, hand-overs, reading switched off | 7 days after they end |
-| Contact cards, each with the account it belongs to | 24 hours on the walk, 7 days for a link |
-| A login that was started | 10 minutes |
-| Friend requests | answered, or 7 days |
+| Contact cards, each with the account it belongs to | 24 hours on the walk, 7 days for a link; longer while a request to it waits |
+| A login that Google or GitHub has answered: the keyed hash and the device's public keys | the page finishes it, or 5 minutes |
+| Friend requests | 7 days; once answered, only from whom, to whom and when |
 | Sealed messages with their envelope | 7 days |
 | Today's counters | the end of the day (UTC) |
 | Reported messages | 30 days after the maintainer has dealt with them |
@@ -638,13 +666,16 @@ All under `/api/v2`. All are signed except `login/*` and `GET /orgs`.
 | --- | --- | --- |
 | `POST /login/start`, `GET /login/callback/:provider`, `POST /login/finish` | login | |
 | `GET`, `PATCH`, `DELETE /me` | own record and copy of it, name and switches, deletion | device |
-| `DELETE /devices/:key` | removes a device | device |
+| `PUT /devices/:key/confirm` | confirms a new device with a signed statement | device that is confirmed |
+| `DELETE /devices/:key` | removes a device, or signs this one out | device |
 | `POST /contacts`, `GET`, `DELETE /contacts/:id` | contact cards | device; `GET` also assistant |
+| `GET /requests` | requests that wait for an answer, each with its card | device |
 | `POST /requests` | friend request | device; assistant with a task |
 | `POST /requests/:id/accept`, `/decline` | answers a request | device |
 | `GET /friends`, `DELETE /friends/:party` | friends and their presence | device; `GET` also assistant |
+| `GET /conversations` | own conversations and who is on the other side | device or assistant |
 | `POST /conversations` | opens a conversation with a friend or an organisation | device or assistant |
-| `GET /conversations/:id/keys` | current keys and statements of both sides | its members |
+| `GET /conversations/:id/keys` | current keys and statements of both sides | its members; a former friend until its last message is deleted |
 | `POST /messages`, `GET /messages?after=` | send, fetch | device or assistant |
 | `GET /live` | "something arrived", presence | device or assistant |
 | `PUT`, `DELETE /agent` | permission | device; the assistant may end its own |
@@ -655,12 +686,41 @@ All under `/api/v2`. All are signed except `login/*` and `GET /orgs`.
 | `GET /orgs`, `POST /orgs`, `PATCH /orgs/:id`, `POST /orgs/:id/check` | list, make, change, check the file | device |
 
 A pair of friends can have more than one conversation. The assistant opens its own, so it does not
-need the owner's.
+need the owner's. Until there are assistants ([section 12](#12-order-of-work)) two friends have one, and
+`POST /conversations` gives the same one each time.
+
+### 9.1 Errors
 
 Errors are `{ "code", "message", "retryAfterMs"? }`. From version 1: `INVALID_MESSAGE`,
 `RATE_LIMITED`, `AGENT_LOOP_GUARD`, `NOT_FOUND`, `UNSUPPORTED_CAPABILITY`, `ROOM_FULL`,
 `UNAUTHORIZED`. New: `UPGRADE_REQUIRED`, `NOT_ALLOWED`, `NAME_REFUSED`, `KEYS_CHANGED`,
 `HANDOVER_ENDED`, `QUOTA` (this account's limit) and `BUSY` (the server's own limit for the day).
+Some carry what the client needs next: `KEYS_CHANGED` the new list as `parties`, and `QUOTA` at a sixth
+login the five `devices` to choose from.
+
+A server without accounts answers `UNSUPPORTED_CAPABILITY` to all of `/api/v2`, and `accounts` in
+`GET /health` is empty. Then the page shows no login. Otherwise `accounts` names the providers.
+
+### 9.2 Live
+
+After the signed answer to the nonce ([4.2](#42-devices-and-keys)) the server sends `ready`, and then one
+line for each thing that happened. A line never has the content: the client fetches that with a signed
+request. So a line that got lost costs a delay and no message.
+
+| The server sends | The client then |
+| --- | --- |
+| `{ "type": "ready" }` | fetches what it missed |
+| `{ "type": "message", "seq": 812 }` | fetches messages after the last `seq` it has |
+| `{ "type": "request" }` | fetches friend requests: one came or was answered |
+| `{ "type": "friends" }` | fetches the friends again: one came, left or has a new name |
+| `{ "type": "me" }` | fetches its own record again: the name, a contact card or a block changed |
+| `{ "type": "devices", "party": "person_7f3a" }` | fetches the keys again, and shows the notice |
+| `{ "type": "presence", "party": "person_7f3a", "state": "here" }` | shows it |
+
+The device that did something is not told about it; the person's other devices are. The client may send
+`ping` as plain text and gets `pong`. A connection that says who it is later than after 30 seconds, or
+wrongly, is closed with code 4401. So is one whose device was removed or whose account was suspended, and the
+oldest of more than 10 from one device. Code 4503 means that the server could not look: try again.
 
 ## 10. Limits
 
@@ -675,6 +735,11 @@ Errors are `{ "code", "message", "retryAfterMs"? }`. From version 1: `INVALID_ME
 | Private message | 2,000 characters; 16 KB sealed |
 | Private messages | 500 a day for each party, its assistant's included |
 | Friend requests | 20 a day, 80 characters each |
+| Contact cards | 50 at once for each account |
+| Reports | 10 a day, 20 messages each |
+| Logins | 12 a minute for each IP address |
+| Signed requests | 1,000 at once for each account, then one every 9 seconds |
+| Live connections | 10 for each device |
 | To an organisation before it answers | 3 |
 | An assistant's own messages in one conversation | 100, then a hand-over or a new conversation |
 | Task | 5 requests, 7 days |
@@ -684,10 +749,14 @@ Errors are `{ "code", "message", "retryAfterMs"? }`. From version 1: `INVALID_ME
 | Devices | 5 for each account |
 | Organisations | 1 for each account |
 
+The counts of logins and of signed requests are kept in memory. They start again when nobody has used the server
+for some ten seconds and it slept. So they slow a flood and do not end it.
+
 **What the free plan carries.** Cloudflare's free database plan allows 100,000 written rows a day,
-and counts an index entry and a deletion as rows too. With about six rows for each message over its
-life (an estimate until it is built), that is some 16,000 messages a day for the whole site, or 33
-parties that each use up their 500. Above it the server answers `BUSY` until midnight UTC, and the
+and counts an index entry and a deletion as rows too. One message takes six over its life: five when it is
+stored and one when it is deleted (measured in Cloudflare's runtime on a local machine, 2026-12-24; not on
+the live service). That is some 16,000 messages a day for the whole site, or 33 parties that each use up
+their 500. Fetching new messages reads a few rows, however many are stored. Above it the server answers `BUSY` until midnight UTC, and the
 page says that the message was not sent.
 
 ## 11. From version 1 to version 2
@@ -724,8 +793,11 @@ Each step goes live on its own, by its own pull requests.
 4. **Organisations** (sections 4.3 and 6.3). Until then a booth that nobody runs shows as offline.
 
 Step 2 starts with `src/shared/venue2/`: the sealing, the signatures and the formats of sections 4.2,
-5.1, 5.2, 6.1 and 8. No page and no server uses it yet. `vectors.json` beside it has test data with its
-keys, so that a second implementation can check itself. It includes the RFC authors' own.
+5.1, 5.2, 6.1 and 8. `vectors.json` beside it has test data with its keys, so that a second implementation
+can check itself. It includes the RFC authors' own. `server/` in the same folder answers section 9 as far as
+people need it: the assistant's and the organisations' addresses are not there yet. The Worker offers it once
+the maintainer has set up the database and the logins (`cloudflare/venue-worker/README.md`). No page uses it
+yet, and the rooms still speak version 1.
 
 **Checked for this document** (2026-12-23, a throwaway script that is not in the repository). The
 sealing gives the published result of the RFC authors' test data for this exact set of algorithms. The

@@ -51,20 +51,21 @@
   },
   "card": {
     "card": {
-      "id": "a_zW_KVdfxVOok64LwAEVqTg",
-      "box": "y6SSV8dzauIDMXsW877sOOVTPEExPunbvGVqkZnisSQ",
+      "id": "a_w5XCKFWA3SYF1Ch9nTozVQ",
+      "box": "DihkZl_3ajzFbQsxMctnkwuizXzc93Lg20jAgHzcMmc",
       "sealed": [
         {
           "key": "k_UKc_Rf0Lxa1lR-vUKn5o4A",
-          "enc": "9MPr4WHqgVhYq06IUcHo-MpMBrCQ8baZjoGdGkL8WC4",
-          "ct": "KHEgkUiy17PrvULZo68t-R7p4icgksR-Y3nQdcNr9md0fULbj8gg4DM5UrcEzuVp"
+          "enc": "AKqgk5FVRndeOq0q20yawxFki3Y726y9uOH4GxCyXX4",
+          "ct": "QSo3m4oVkeTusp22ToDXjGLh5yA25LKepXk5QSV7AF8RKmIRXl9V-JPQixHF5VpV"
         }
       ]
     },
+    "proof": "PlzMITly4QDwXSlfsRwbFNOorhXnpH2DdJqfDZbiiIs",
     "request": {
-      "head": "eyJ2Ijoid29ybGQtdmVudWUvMiIsImlkIjoibV8tQ3A5aWpFRVpSM0xrOENpMVppYXhRIiwiY29udiI6ImFfeldfS1ZkZnhWT29rNjRMd0FFVnFUZyIsImZyb20iOiJwZXJzb25fYWxpY2UiLCJrZXkiOiJrX1lBdmYzUHNEUFQ2aEF5Y3ZmX2RqaHciLCJ0byI6WyJhX3pXX0tWZGZ4Vk9vazY0THdBRVZxVGciXSwic2VudEF0IjoxNzk4MTEwMDAwMDAwLCJjb21taXQiOiJUUS1ydUpzNU5sVlp6NWpLZ0tGNGxydXI3MllqOGlScEpZd3VSWnktQ3RzIiwia2V5cyI6W3sia2V5IjoiYV96V19LVmRmeFZPb2s2NEx3QUVWcVRnIiwiZW5jIjoiWlZzZW9iTG5fWFpWNkUxVmVnZWQ1LUtLOFF5RVJkcTByN1FfLVMzR0d3RSIsImN0IjoiTlFEemR0QktaRjFnXzFoeUg4Vk40YS1RRTZ4X3R6d3AtMURXU0RGcFNqMS1zVzg0TlQ4dnBnajRDOWRmcTZaUiJ9XX0",
-      "box": "XoiMdkZO14U7LaVENFGAM8TBntat7Km1_PfW7ehotNdV7iHcWrelhacEx4DamoBGZvBIAl1BZA5tWUBTbmU",
-      "sig": "7exv2CRVHOV-FECFUCQ9sa0MbpJYmDt6rf-k4PVSA1NHfXvke4JxjzR2u8wO_C8xKUb5Uc_mxVmq7Zgrg7XFAQ"
+      "head": "eyJ2Ijoid29ybGQtdmVudWUvMiIsImlkIjoibV9qRFY4N1lTV19rMV84Sl96eG56RVJRIiwiY29udiI6ImFfdzVYQ0tGV0EzU1lGMUNoOW5Ub3pWUSIsImZyb20iOiJwZXJzb25fYWxpY2UiLCJrZXkiOiJrX1lBdmYzUHNEUFQ2aEF5Y3ZmX2RqaHciLCJ0byI6WyJhX3c1WENLRldBM1NZRjFDaDluVG96VlEiXSwic2VudEF0IjoxNzk4MTEwMDAwMDAwLCJjb21taXQiOiJRM2x1SFIzMzhvUlNMeWI3NmlfdEJtUHB5cGNnUjFOZ1ZMcFpLSGxSRGlFIiwia2V5cyI6W3sia2V5IjoiYV93NVhDS0ZXQTNTWUYxQ2g5blRvelZRIiwiZW5jIjoiVUdsMWpDVk0zTXYtSTdoZHNJR2RoOUpMRkpKcmJBWnFkckNPRGRJc2hGWSIsImN0IjoicjJqai1ic0JTTEEtalFDdW5hNFhrcVpod0tOaTVMNDBfcXpER3FvRmM4VmJyNmZPeFktb1hKWVJHYkM3eWdQTSJ9XX0",
+      "box": "Rxu3_TH1YFnXGdM0fiSMCWspRrraHKn7SGYOVu7zoIkDuB60DusM3MbegeZ1-_ybRtwgug3bSr9SU898UPc",
+      "sig": "hvyC61UHItm-5ySFOS27uxU8CUsk5swyZl9engGksj_smOj9BiauXmUyT5mAqk8ZKe5qzoWvOJWr-FXA2A6fCA"
     },
     "content": {
       "kind": "request",
@@ -74,10 +75,10 @@
   "request": {
     "by": "alice",
     "method": "PATCH",
-    "path": "/api/v2/me?x=1",
+    "address": "venue.example/api/v2/me?x=1",
     "body": "{\"name\":\"Alice\"}",
     "ts": 1798110000000,
-    "authorization": "Venue key=k_YAvf3PsDPT6hAycvf_djhw, ts=1798110000000, sig=n_6mVSqYvQl4er6uPIgLs2cIjB9Zga_73TsIS_1P7dWl7MaVbdsDayvzsHTi-YYx5X6EN4cDc56137BknlK7Aw"
+    "authorization": "Venue key=k_YAvf3PsDPT6hAycvf_djhw, ts=1798110000000, sig=LqM6iCkw0EL1Szf2F4afxLSW3yWWeRYMxP3ADL-3qbymSmK1jaqvqHHmG8GI3BhnNDJ1bainwfXRLge0nl7EAg"
   },
   "connect": {
     "by": "alice",

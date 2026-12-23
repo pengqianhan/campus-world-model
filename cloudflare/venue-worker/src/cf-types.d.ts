@@ -42,9 +42,20 @@ export interface DurableObjectStorage {
   getAlarm(): Promise<number | null>;
 }
 
+/** A socket that a Durable Object can sleep beside. Its attachment, at most 2 KB, is what survives the sleep. */
+export interface HibernatingWebSocket {
+  send(message: string): void;
+  close(code?: number, reason?: string): void;
+  serializeAttachment(value: unknown): void;
+  deserializeAttachment(): unknown;
+}
+
 export interface DurableObjectState {
   readonly id: DurableObjectId;
   readonly storage: DurableObjectStorage;
+  acceptWebSocket(ws: HibernatingWebSocket): void;
+  getWebSockets(): HibernatingWebSocket[];
+  setWebSocketAutoResponse(pair: object): void;
   waitUntil(promise: Promise<unknown>): void;
   blockConcurrencyWhile<T>(callback: () => Promise<T>): Promise<T>;
 }
@@ -54,12 +65,33 @@ export interface ExecutionContext {
   passThroughOnException(): void;
 }
 
+export interface D1PreparedStatement {
+  bind(...values: (string | number | null)[]): D1PreparedStatement;
+}
+
+export interface D1Database {
+  prepare(sql: string): D1PreparedStatement;
+  /** Runs the statements in order, as one transaction. */
+  batch(statements: D1PreparedStatement[]): Promise<{ results?: Record<string, string | number | null>[] }[]>;
+}
+
 export interface VenueWorkerEnv {
   VENUE_ROOM: DurableObjectNamespace;
+  VENUE_ACCOUNTS?: DurableObjectNamespace;
+  /** The rest is set by the maintainer (README). Without it the server offers no accounts, and the rooms work. */
+  DB?: D1Database;
+  VENUE_SECRET?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  GITHUB_CLIENT_ID?: string;
+  GITHUB_CLIENT_SECRET?: string;
 }
 
 declare global {
   const WebSocketPair: {
     new (): CFWebSocketPair;
+  };
+  const WebSocketRequestResponsePair: {
+    new (request: string, response: string): object;
   };
 }
