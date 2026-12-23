@@ -9,7 +9,7 @@ import type { Building, CampusData, Layer, Meta } from "../../src/shared/types.t
 import { createVenueServer } from "../../scripts/venue/server.ts";
 import { socialOf } from "../../src/shared/socialPlaces.ts";
 import { lookupWords, overlayWords } from "../../src/shared/words.ts";
-import { bodyRequests, expectRealRender, open, openStrip, params, roomSockets, settle, shot } from "../helpers.ts";
+import { bodyRequests, expectRealRender, holdRoomNotice, open, openStrip, params, roomSockets, settle, shot } from "../helpers.ts";
 
 const SCHOOL = process.env.SCHOOL || "uoa";
 const DAY = "?light=day&time=preview&date=2026-03-20&t=15:00";
@@ -127,6 +127,7 @@ test(`${SCHOOL}: the map joins no live room; Street Walk joins this school's, sa
     await page.addInitScript((u) => {
       if (location.origin.startsWith("http")) localStorage.setItem("campus-venue:url", u);
     }, url);
+    await holdRoomNotice(page);
     const sockets = roomSockets(page);
     await open(page, DAY);
     await page.waitForTimeout(1000);

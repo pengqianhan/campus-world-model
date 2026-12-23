@@ -1,6 +1,7 @@
-import { expect, type Page, type WebSocket } from "@playwright/test";
+import { type BrowserContext, expect, type Page, type WebSocket } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
+import { ROOM_NOTICE_MS } from "../src/shared/social.ts";
 import type { Meta } from "../src/shared/types.ts";
 import type { Words } from "../src/shared/school.ts";
 import { loadSchoolAbout } from "../scripts/lib/about.ts";
@@ -100,6 +101,18 @@ export async function awayFromVisitors(page: Page): Promise<void> {
   await page.addInitScript(() => {
     if (location.origin.startsWith("http") && !localStorage.getItem("campus-venue:url")) localStorage.setItem("campus-venue:url", "https://venue.invalid");
   });
+}
+
+/**
+ * Keeps the live room's notice on the screen until OK is pressed or the page leaves the room. By itself it goes after
+ * 16 s, and software WebGL on CI's two cores can take longer than that to draw the first frames after it: the test
+ * then looked for a notice that had come and gone.
+ */
+export async function holdRoomNotice(target: Page | BrowserContext): Promise<void> {
+  await target.addInitScript((stay) => {
+    const real = window.setTimeout;
+    window.setTimeout = ((run: TimerHandler, ms?: number, ...args: unknown[]) => (ms === stay ? 0 : real(run, ms, ...args))) as typeof window.setTimeout;
+  }, ROOM_NOTICE_MS);
 }
 
 /** The live room's sockets the page has opened from this call on, and how many of them are open now. */

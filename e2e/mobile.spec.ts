@@ -1,7 +1,7 @@
 // Criterion 6: on a 390 px wide phone the campus is visible and search leads to building and room details.
 import { expect, test, type Page } from "@playwright/test";
 import { createVenueServer } from "../scripts/venue/server.ts";
-import { expectRealRender, open, openAbout, params, roomSockets, settle, shot } from "./helpers.ts";
+import { expectRealRender, holdRoomNotice, open, openAbout, params, roomSockets, settle, shot } from "./helpers.ts";
 
 test("6. phone: search for a room and see the building and class information", async ({ page }) => {
   await open(page, "?light=day");
@@ -343,6 +343,7 @@ test("phone: the Social sheet on the map leads into Street Walk, where a notice 
     await page.addInitScript((u) => {
       if (location.origin.startsWith("http")) localStorage.setItem("campus-venue:url", u);
     }, url);
+    await holdRoomNotice(page);
     const sockets = roomSockets(page);
     await open(page, "?light=day&time=preview&date=2026-03-20&t=15:00");
     await page.locator("#social-toggle").tap();

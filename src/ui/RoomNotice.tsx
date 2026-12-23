@@ -6,9 +6,7 @@ import { t } from "../app/i18n.ts";
 import { inRoom, myIdentity } from "../app/social.ts";
 import { venueSelf, venueStatus } from "../app/venue.ts";
 import { walkLoading } from "../app/walker.ts";
-
-/** Milliseconds the notice stays: twice as long as its 32 words take to read. */
-const STAY = 16_000;
+import { ROOM_NOTICE_MS } from "../shared/social.ts";
 
 export function RoomNotice() {
   const here = inRoom.value;
@@ -21,7 +19,7 @@ export function RoomNotice() {
   const show = here && !seen && !!name && venueStatus.value === "connected" && !walkLoading.value;
   useEffect(() => {
     if (!show) return;
-    const timer = window.setTimeout(() => setSeen(true), STAY);
+    const timer = window.setTimeout(() => setSeen(true), ROOM_NOTICE_MS);
     return () => window.clearTimeout(timer);
   }, [show]);
   if (!show) return null;
