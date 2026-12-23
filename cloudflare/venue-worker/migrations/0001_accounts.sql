@@ -19,6 +19,15 @@ CREATE TABLE suspended (
   PRIMARY KEY (provider, sub_hash)
 ) STRICT, WITHOUT ROWID;
 
+-- Logins whose account was deleted today. They make no new account until `until`, midnight UTC, when the day's limits
+-- start again for everybody.
+CREATE TABLE deleted (
+  provider TEXT NOT NULL,
+  sub_hash TEXT NOT NULL,
+  until INTEGER NOT NULL,
+  PRIMARY KEY (provider, sub_hash)
+) STRICT, WITHOUT ROWID;
+
 -- Between the provider's answer and the page's signed one. The code itself is kept as a hash.
 CREATE TABLE logins (
   code_hash TEXT PRIMARY KEY,

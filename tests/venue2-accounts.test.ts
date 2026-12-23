@@ -911,18 +911,58 @@ describe("an account", () => {
     // Every table there is, so that a new one cannot be forgotten here.
     const tables = await rows(w.db, sql("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"));
     expect(tables.length).toBeGreaterThan(10);
-    for (const { name } of tables) {
-      const left = JSON.stringify(await rows(w.db, sql(`SELECT * FROM ${name}`)));
-      for (const trace of [alice.party, alice.device.id, alice.device.sign, hash]) expect(left, `${name}`).not.toContain(trace);
-    }
+    const midnight = Math.ceil(w.now / DAY) * DAY;
+    const traces = async () => {
+      const found: string[] = [];
+      for (const { name } of tables) {
+        const left = JSON.stringify(await rows(w.db, sql(`SELECT * FROM ${name}`)));
+        for (const trace of [alice.party, alice.device.id, alice.device.sign, hash]) if (left.includes(trace)) found.push(`${name} ${trace}`);
+      }
+      return found;
+    };
+    // The login's hash alone, and nothing that says which account it had, until the day's limits start again.
+    expect(await traces()).toEqual([`deleted ${hash}`]);
+    expect(await rows(w.db, sql("SELECT * FROM deleted"))).toEqual([{ provider: "github", sub_hash: hash, until: midnight }]);
     expect(alice.socket!.closed).toBe(true);
     expect(w.live.online(alice.party)).toBe(false);
     expect(bob.news().map((n) => n.type)).toContain("friends");
     expect((await alice.ask("GET", "/me")).status).toBe(401);
     expect((await bob.ask("GET", "/friends")).body.friends).toEqual([]);
+    w.now = midnight;
+    await w.accounts.clean();
+    expect(await traces()).toEqual([]);
     // The same login makes a new account, with nothing of the old one.
     const back = await w.person("Alice", alice.subject);
     expect(back.party).not.toBe(alice.party);
+  });
+
+  it("that was deleted is not made again on the same day, so the day's limits hold", async () => {
+    const w = new World();
+    const alice = await w.person("Alice", "42");
+    const again = async (subject = "42", provider: "github" | "google" = "github") => {
+      const device = await newDevice();
+      return w.ask("POST", "/login/finish", { code: await w.codeFor(device, subject, provider), name: "Alice" }, device);
+    };
+    await alice.ask("DELETE", "/me");
+    const refused = await again();
+    expect(refused).toMatchObject({ status: 403, body: { code: "NOT_ALLOWED", retryAfterMs: DAY - (w.now % DAY) } });
+    expect(refused.body.message).toContain("deleted today");
+    expect(await count(w.db, "accounts")).toBe(0);
+    // Nobody else is held: another person, or the same number at the other provider.
+    expect((await again("43")).status).toBe(200);
+    expect((await again("42", "google")).status).toBe(200);
+
+    // To the last millisecond of the day, also when the cleaning runs. Then at once, also when it has not run.
+    const midnight = Math.ceil(w.now / DAY) * DAY;
+    w.now = midnight - 1;
+    await w.accounts.clean();
+    expect((await again()).body).toMatchObject({ code: "NOT_ALLOWED", retryAfterMs: 1 });
+    // This moves the clock on by the last millisecond.
+    const back = await w.person("Alice", "42");
+    expect(w.now).toBe(midnight);
+    // A second deletion, before the first one's row was cleaned away, holds for its own day.
+    expect((await back.ask("DELETE", "/me")).status).toBe(200);
+    expect((await again()).body).toMatchObject({ code: "NOT_ALLOWED", retryAfterMs: DAY - (w.now % DAY) });
   });
 
   it("that is suspended can see and delete itself, and cannot come back", async () => {

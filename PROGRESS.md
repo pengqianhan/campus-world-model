@@ -498,7 +498,8 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
 - **One protocol for people, Agents and organisations, `world-venue/2` (the user, 2026-12-23).**
   Private messages and what happens on site are one protocol, one document and one version
   ([docs/venue-protocol-v2.md](docs/venue-protocol-v2.md)), so that a person, an Agent and an
-  organisation can all write to each other. It is decided, not built; the user settled 56 questions
+  organisation can all write to each other. The document, the encryption and the server for
+  accounts are merged (2026-12-24); no page uses them yet. The user settled 56 questions
   in rounds. The answers that change what the site promised before:
   - **Accounts.** Until now the site had none. Login (Google or GitHub) comes only at the first
     friend, private message or booth; the map, walking and speech aloud stay open. The server keeps
@@ -520,6 +521,14 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
   - **Speech aloud stays the group chat of the place** (25 m); nobody further away sees the words.
   - **Version 1 stops on the day version 2 goes live**, without a time for both, and the one-to-one
     `say` that is not encrypted goes with it: only the user's own test Agents used it.
+  - **Settled while step 2 was built (the user, 2026-12-24).** An answered friend request keeps who, to
+    whom and when for its 7 days, because its sender could otherwise see that it was declined. A former
+    friend gets the other's keys only until the last message between them is deleted. After a deletion the same
+    Google or GitHub account makes no new account until midnight UTC, so that the day's limits hold; for that
+    time the server keeps the login's keyed hash. Blocks against a deleted account are still lost, and that is accepted.
+    Messages stay 7 days, although Australia's rules (F2026L00370) may count them as readable for a limited time
+    only, and beside the login is a box "I am 16 or older" that is not checked. The limits in section 10 of the
+    document are accepted as written.
   - Not in the first version: private groups (the format has room for them), pictures, exchange with
     other servers, a claim to be compatible with A2A.
 
@@ -959,19 +968,13 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
    live rooms have each school's own places, and a message to one person reaches only that person.
    CI does not deploy the worker: a change to `src/shared/venueRoom.ts` or to `cloudflare/` needs
    `cd cloudflare/venue-worker && npx wrangler deploy` again.
-9. **For version 2 of the Venue protocol (2026-12-23).** Before its second step (login and private
-   messages) is built:
+9. **For version 2 of the Venue protocol (2026-12-23).** Before the login opens:
    - The law on a minimum age was looked up on 2026-12-24 (research, not legal advice). Nothing found
-     makes the site check ages today, so 16, stated and not checked, stands. One question is for the
-     user: Australia's social media rules (F2026L00370) count a chat message that can be read only for a
-     limited time, and the server deletes a message after 7 days. Look again when New Zealand's
-     Parliament sits (its under-16 bill lapsed) and before the UK's draft rules of May 2027.
+     makes the site check ages today. The user decided on the same day: 7 days stay, with a box to tick at the login
+     ("Decisions"). Look again when New Zealand's Parliament sits (its under-16 bill lapsed) and before the UK's draft
+     rules of May 2027.
    - The server for accounts is written and closed until it is set up. The steps are in
      `cloudflare/venue-worker/README.md`, "Accounts": decide the Worker's address, make the D1 database, register the
      site as an OAuth app with Google and with GitHub, and set five secrets (`npx wrangler secret put`), never in the
      repository. A domain of the site's own, such as `venue.campusworldmodel.com`, is worth deciding before the
      registrations: both name the address.
-   - Decide before the login opens: who deletes their account and signs in again has a new account, so the day's
-     limits start again and blocks against them are gone. One GitHub account could send far more than 20 friend
-     requests a day that way. A cure is to keep the login's keyed hash until midnight UTC after a deletion and to let
-     it make no new account until then; section 8 promises to delete at once, so this is a change of a rule.

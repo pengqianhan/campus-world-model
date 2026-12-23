@@ -172,8 +172,12 @@ The server keeps the provider's account id as a keyed hash (HMAC-SHA-256, the ke
 secret). A GitHub account id leads to a public profile; the hash does not. If that secret is lost, nobody
 can sign in to an old account.
 
-**The service is for people of 16 and older.** The page says so beside the login; it does not check, and
-it does not ask for a date of birth.
+**The service is for people of 16 and older.** Beside the login is a box, "I am 16 or older", which the person
+ticks; without the tick the page starts no login. The site takes the person's word: it does not check, does not ask for a
+date of birth, and the tick does not go to the server.
+
+After a deletion the same Google or GitHub account makes no new account here until midnight UTC
+([section 8](#8-safety)). The server answers `NOT_ALLOWED` with the time to wait.
 
 An account uses one provider. A person who signs in with Google one day and GitHub the next has two
 accounts. Whoever controls the Google or GitHub account can sign in here as that person;
@@ -603,8 +607,11 @@ what it knows about its owner. The permission says so (`"answers": true`).
   a person's state. Everyone sees an organisation's. There is no "last seen".
 - **Deletion.** One tap deletes the account at once: its keys, friends, requests, permissions, counters,
   the organisation it manages, and every sealed message it sent or has waiting. What others' devices
-  already fetched stays with them. Two records stay for safety: a message that was reported, and the hash
-  of a suspended account ([8.2](#82-what-the-server-keeps)). The database service can restore any minute of the last 7 days (30
+  already fetched stays with them. Three records stay for safety: a message that was reported, the hash
+  of a suspended account, and until midnight UTC the hash of the deleted one, with nothing that says which account
+  it had ([8.2](#82-what-the-server-keeps)). A new account at once would start the day's limits again, so one
+  person could send any number of friend requests. The page says before the tap that the same login makes no new account
+  until then. Blocks against a deleted account end with it: who comes back the next day is a new party. The database service can restore any minute of the last 7 days (30
   on a paid plan) and this cannot be switched off, so a deleted record is gone for good after that
   time.
 
@@ -649,6 +656,7 @@ and some depend on the Agent.
 | Today's counters | the end of the day (UTC) |
 | Reported messages | 30 days after the maintainer has dealt with them |
 | A suspended account's keyed hash | the suspension ends |
+| A deleted account's keyed hash, without the account's id | midnight UTC |
 
 A room keeps its last 200 events in memory, speech aloud among them, and stores none. While a signed-in
 walker with a card, or an Agent with an owner, is on site, the server can tell which account it is. The IP address serves the
@@ -695,8 +703,9 @@ Errors are `{ "code", "message", "retryAfterMs"? }`. From version 1: `INVALID_ME
 `RATE_LIMITED`, `AGENT_LOOP_GUARD`, `NOT_FOUND`, `UNSUPPORTED_CAPABILITY`, `ROOM_FULL`,
 `UNAUTHORIZED`. New: `UPGRADE_REQUIRED`, `NOT_ALLOWED`, `NAME_REFUSED`, `KEYS_CHANGED`,
 `HANDOVER_ENDED`, `QUOTA` (this account's limit) and `BUSY` (the server's own limit for the day).
-Some carry what the client needs next: `KEYS_CHANGED` the new list as `parties`, and `QUOTA` at a sixth
-login the five `devices` to choose from.
+Some carry what the client needs next: `KEYS_CHANGED` the new list as `parties`, `QUOTA` at a sixth
+login the five `devices` to choose from, and `NOT_ALLOWED` at a login on the day of a deletion `retryAfterMs`. For a
+suspended account `NOT_ALLOWED` has none.
 
 A server without accounts answers `UNSUPPORTED_CAPABILITY` to all of `/api/v2`, and `accounts` in
 `GET /health` is empty. Then the page shows no login. Otherwise `accounts` names the providers.
