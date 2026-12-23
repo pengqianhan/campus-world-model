@@ -1984,6 +1984,13 @@
   }
 }
 
+/* Held upright there is room to stand over the button that takes a ride, too: a walk can start beside a scooter. */
+@media (max-width: 960px) and (orientation: portrait) {
+  .room-notice {
+    bottom: calc(var(--edge-b) + 120px);
+  }
+}
+
 @media (max-width: 768px) {
   .has-social-sidebar .room-notice {
     top: calc(var(--top) + 12px);
