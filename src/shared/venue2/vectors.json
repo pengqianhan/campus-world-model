@@ -1,0 +1,113 @@
+{
+  "about": "Test data for world-venue/2 (docs/venue-protocol-v2.md), so that another implementation can check itself. The private keys are published here: never use them. Binary values are base64url. tests/venue2-crypto.test.ts reads this file.",
+  "hpke": {
+    "about": "RFC 9180, X25519, HKDF-SHA256, AES-256-GCM, base mode, sequence number 0, in hexadecimal, from the RFC authors' test-vectors.json: https://github.com/cfrg/draft-irtf-cfrg-hpke/blob/5f503c564da00b0687b3de75f1dfbdfc4079ad31/test-vectors.json",
+    "info": "4f6465206f6e2061204772656369616e2055726e",
+    "skEm": "179d4b53b6365c45b600c4163b61d95cbc2f4d9e36f1695558dce265ab8bab11",
+    "pkEm": "6c93e09869df3402d7bf231bf540fadd35cd56be14f97178f0954db94b7fc256",
+    "skRm": "497b4502664cfea5d5af0b39934dac72242a74f8480451e1aee7d6a53320333d",
+    "pkRm": "430f4b9859665145a6b1ba274024487bd66f03a2dd577d7753c68d7d7d00c00c",
+    "aad": "436f756e742d30",
+    "pt": "4265617574792069732074727574682c20747275746820626561757479",
+    "ct": "e5d84cd531cfb583096e7cfa9641bd3079cf3a91cda813c52deb5f512be9931980a41de125a925cdad859d5b7a"
+  },
+  "devices": {
+    "alice": {
+      "id": "k_YAvf3PsDPT6hAycvf_djhw",
+      "sign": "55OG_tVBIhUPHK3N2ik5hPl4V_sc5o-0HBWhOWif21o",
+      "box": "P9n0zhmn3ynEs0_IwIbTXrXbR5Y4ZwsLu8y0HxeHCwk",
+      "signPrivate": "O7IlydlXa3DiIul8Vi_Miny3Jn874lILNL3BC596zkE",
+      "boxPrivate": "kG_EhpHIlSkJ_FLrugosIkJW51hEqWLdnYrCKIlsZ2c"
+    },
+    "alicePhone": {
+      "id": "k_yEf1i1oT5qP672_EB8RLyw",
+      "sign": "tPhp6HWLCQ9XO2b_wiQsp_fhRQ_NS0kr8WmPtcJgHvU",
+      "box": "4G0pfJ74VRNoB58E6lRNUwommZ-yXRtZ303wyXCOfmE",
+      "signPrivate": "CM0TSY4MIEv5mVKOqCGCDIvQiYcXKJL94ABlHqJl0hU",
+      "boxPrivate": "WBAjIn6RZd4MkgqErEnQJIyhCtL0PR7Blels8JUnkn0"
+    },
+    "bob": {
+      "id": "k_UKc_Rf0Lxa1lR-vUKn5o4A",
+      "sign": "ilfaH0q6_G5oceB_GxFmAIWPeT8r3Ffxcfo8r_tXwpQ",
+      "box": "HT95wirMvTqgMzdrMinLZzA2vDXyHdgeBpksIm3DTCs",
+      "signPrivate": "CXra62psd8dt665VKXiA-qc7LDU8T-Haam1mrPHHPyw",
+      "boxPrivate": "kApIlCirdScKbXOixNhEBiZ7Uo16OLH-SBhzvlMOl30"
+    }
+  },
+  "message": {
+    "sealed": {
+      "head": "eyJ2Ijoid29ybGQtdmVudWUvMiIsImlkIjoibV9QdElQZ2xYNEMzMnBkLXJqVHg5RUV3IiwiY29udiI6ImNfMSIsImZyb20iOiJwZXJzb25fYWxpY2UiLCJrZXkiOiJrX1lBdmYzUHNEUFQ2aEF5Y3ZmX2RqaHciLCJ0byI6WyJwZXJzb25fYm9iIl0sInNlbnRBdCI6MTc5ODExMDAwMDAwMCwiY29tbWl0IjoiUnJCZ3oxX0dxOVlnRGxjVUVwd0M2V1RVZGNlX0gzeE5xenNxVjJQM2dMVSIsImtleXMiOlt7ImtleSI6ImtfeUVmMWkxb1Q1cVA2NzJfRUI4Ukx5dyIsImVuYyI6IjJSeUE0eW1hb3Y5Y25hZ1N2Yk9kUVpyaVVleGQwOWtvdF9Ga3pvbzF5VUUiLCJjdCI6Ii05YmVOaEZaYjl2cW5zWFFQQldjd3d0SGw1aUFpcS1Fc1UzSkIyTkhkd0hBalk2Uk11UDZnUVBHQ1Z6U1BzMHIifSx7ImtleSI6ImtfVUtjX1JmMEx4YTFsUi12VUtuNW80QSIsImVuYyI6IjlnM2QxYUlvbFc2aG5XcTRrM2NiOGEyZnRVdE5YWnAyNFFoWFlLX0t0RVkiLCJjdCI6Imx5LVBuZmVzY1RWUWxmcW9Jemx1V1hMY0c2UHhhbmRQcjJIcEJzMTN6U0s0dmRGWnc4QWRiTVhJS20zcHFyV0QifV19",
+      "box": "08jQX22bucngda9ZuH-sNKxsw4D_tKK8r3-XyOThQNtDDbpeqSrtBk56_a4-ity-DjqFlRX9Y-AcDtbm68vV9nZcqCiJhQsgkwYwqnz3YgXFNZ8V09Uzi0IWY3QtC1_IBlSAqrUlbYVcQt_vQfN_7GDd",
+      "sig": "pwxYtLDNDwehHo8iK6NzwcVhVFSqYNY-J4XcNmA5eXm4JqjM91x49eUJopsCDIfS3US2FlCBHPyqrWwwQqaWBQ"
+    },
+    "hash": "GDIhdO_KCof5zdD_EJEp9FNbL98Q10zN-8kDgkgDhuA",
+    "content": {
+      "kind": "text",
+      "text": "周四下午三点，图书馆门口见？",
+      "needs": [
+        "哪个图书馆？"
+      ]
+    }
+  },
+  "card": {
+    "card": {
+      "id": "a_zW_KVdfxVOok64LwAEVqTg",
+      "box": "y6SSV8dzauIDMXsW877sOOVTPEExPunbvGVqkZnisSQ",
+      "sealed": [
+        {
+          "key": "k_UKc_Rf0Lxa1lR-vUKn5o4A",
+          "enc": "9MPr4WHqgVhYq06IUcHo-MpMBrCQ8baZjoGdGkL8WC4",
+          "ct": "KHEgkUiy17PrvULZo68t-R7p4icgksR-Y3nQdcNr9md0fULbj8gg4DM5UrcEzuVp"
+        }
+      ]
+    },
+    "request": {
+      "head": "eyJ2Ijoid29ybGQtdmVudWUvMiIsImlkIjoibV8tQ3A5aWpFRVpSM0xrOENpMVppYXhRIiwiY29udiI6ImFfeldfS1ZkZnhWT29rNjRMd0FFVnFUZyIsImZyb20iOiJwZXJzb25fYWxpY2UiLCJrZXkiOiJrX1lBdmYzUHNEUFQ2aEF5Y3ZmX2RqaHciLCJ0byI6WyJhX3pXX0tWZGZ4Vk9vazY0THdBRVZxVGciXSwic2VudEF0IjoxNzk4MTEwMDAwMDAwLCJjb21taXQiOiJUUS1ydUpzNU5sVlp6NWpLZ0tGNGxydXI3MllqOGlScEpZd3VSWnktQ3RzIiwia2V5cyI6W3sia2V5IjoiYV96V19LVmRmeFZPb2s2NEx3QUVWcVRnIiwiZW5jIjoiWlZzZW9iTG5fWFpWNkUxVmVnZWQ1LUtLOFF5RVJkcTByN1FfLVMzR0d3RSIsImN0IjoiTlFEemR0QktaRjFnXzFoeUg4Vk40YS1RRTZ4X3R6d3AtMURXU0RGcFNqMS1zVzg0TlQ4dnBnajRDOWRmcTZaUiJ9XX0",
+      "box": "XoiMdkZO14U7LaVENFGAM8TBntat7Km1_PfW7ehotNdV7iHcWrelhacEx4DamoBGZvBIAl1BZA5tWUBTbmU",
+      "sig": "7exv2CRVHOV-FECFUCQ9sa0MbpJYmDt6rf-k4PVSA1NHfXvke4JxjzR2u8wO_C8xKUb5Uc_mxVmq7Zgrg7XFAQ"
+    },
+    "content": {
+      "kind": "request",
+      "text": "一起学日语？"
+    }
+  },
+  "request": {
+    "by": "alice",
+    "method": "PATCH",
+    "path": "/api/v2/me?x=1",
+    "body": "{\"name\":\"Alice\"}",
+    "ts": 1798110000000,
+    "authorization": "Venue key=k_YAvf3PsDPT6hAycvf_djhw, ts=1798110000000, sig=n_6mVSqYvQl4er6uPIgLs2cIjB9Zga_73TsIS_1P7dWl7MaVbdsDayvzsHTi-YYx5X6EN4cDc56137BknlK7Aw"
+  },
+  "connect": {
+    "by": "alice",
+    "host": "venue.example",
+    "path": "/api/v2/live",
+    "nonce": "bm9uY2U",
+    "sig": "5xytADbOvmEF03A59tAdBuy1aBhCUKCQNiAy4eKQvdouXbXsCGP8h9qWkOIZIoEWqKDh9xCDTOtpwn7KzINLBg"
+  },
+  "statement": {
+    "by": "alice",
+    "type": "device",
+    "signed": {
+      "head": "eyJ0eXBlIjoiZGV2aWNlIiwiaWQiOiJkXzEiLCJvd25lciI6InBlcnNvbl9hbGljZSIsImtleSI6ImtfeUVmMWkxb1Q1cVA2NzJfRUI4Ukx5dyIsImF0IjoxNzk4MTEwMDAwMDAwfQ",
+      "sig": "l_pyitSgwe3ZZY9ybuWyT1cPXQ-WfQN16oBj2FCmIIPBIVRexacKRw0IUVW2sxtT1_n8E0vKnqXAJqUYm_fpDA"
+    }
+  },
+  "safety": {
+    "a": {
+      "party": "person_alice",
+      "keys": [
+        "k_YAvf3PsDPT6hAycvf_djhw",
+        "k_yEf1i1oT5qP672_EB8RLyw"
+      ]
+    },
+    "b": {
+      "party": "person_bob",
+      "keys": [
+        "k_UKc_Rf0Lxa1lR-vUKn5o4A"
+      ]
+    },
+    "code": "07711 27076 58234 32808 16128 50301 51471 75421 35674 52986 30413 34150"
+  }
+}

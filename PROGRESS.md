@@ -961,7 +961,10 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
    `cd cloudflare/venue-worker && npx wrangler deploy` again.
 9. **For version 2 of the Venue protocol (2026-12-23).** Before its second step (login and private
    messages) is built:
-   - The law on a minimum age (16, 2026-12-23) has not been looked up yet: check it before the login
-     goes live.
+   - The law on a minimum age was looked up on 2026-12-24 (research, not legal advice). Nothing found
+     makes the site check ages today, so 16, stated and not checked, stands. One question is for the
+     user: Australia's social media rules (F2026L00370) count a chat message that can be read only for a
+     limited time, and the server deletes a message after 7 days. Look again when New Zealand's
+     Parliament sits (its under-16 bill lapsed) and before the UK's draft rules of May 2027.
    - Register the site as an OAuth app with Google and with GitHub, and put the two client secrets
      into the Worker's secrets (`npx wrangler secret put`), never into the repository.
