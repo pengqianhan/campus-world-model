@@ -971,3 +971,7 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
      site as an OAuth app with Google and with GitHub, and set five secrets (`npx wrangler secret put`), never in the
      repository. A domain of the site's own, such as `venue.campusworldmodel.com`, is worth deciding before the
      registrations: both name the address.
+   - Decide before the login opens: who deletes their account and signs in again has a new account, so the day's
+     limits start again and blocks against them are gone. One GitHub account could send far more than 20 friend
+     requests a day that way. A cure is to keep the login's keyed hash until midnight UTC after a deletion and to let
+     it make no new account until then; section 8 promises to delete at once, so this is a change of a rule.

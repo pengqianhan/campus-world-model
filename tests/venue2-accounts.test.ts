@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sha256, toBase64Url, utf8 } from "../src/shared/venue2/bytes.ts";
-import { openCard, type ContactCard } from "../src/shared/venue2/card.ts";
+import { newCard, openCard, type ContactCard } from "../src/shared/venue2/card.ts";
 import { connectText, newDevice, openStatement, signStatement, signText } from "../src/shared/venue2/device.ts";
 import { openMessage, openReported, parseHead } from "../src/shared/venue2/message.ts";
 import { LIMITS } from "../src/shared/venue2/server/accounts.ts";
@@ -13,6 +13,12 @@ const DAY = 24 * 60 * 60_000;
 const count = async (db: Db, table: string) => (await rows(db, sql(`SELECT count(*) AS n FROM ${table}`)))[0]!.n;
 
 afterEach(() => vi.restoreAllMocks());
+
+async function twoFriends() {
+  const w = new World();
+  const [alice, bob] = [await w.person("Alice"), await w.person("Bob")];
+  return { w, alice, bob, conv: await w.friends(alice, bob) };
+}
 
 describe("login", () => {
   for (const provider of ["github", "google"] as const) {
@@ -93,7 +99,8 @@ describe("login", () => {
     expect(both.map((r) => r.status)).toContain(200);
     expect(await count(w.db, "accounts")).toBe(1);
     expect(await count(w.db, "devices")).toBe(1);
-    expect((await finish()).status).toBe(401);
+    expect(await count(w.db, "logins")).toBe(0);
+    expect((await w.ask("POST", "/login/finish", { code, name: "Eve" }, await newDevice())).status).toBe(401);
     const late = await newDevice();
     const old = await w.codeFor(late, "43");
     w.now += 5 * 60_000 + 1;
@@ -150,7 +157,56 @@ describe("login", () => {
   });
 });
 
+describe("a login that is finished again", () => {
+  it("gives the answer again when the first one was lost", async () => {
+    const w = new World();
+    const device = await newDevice();
+    const code = await w.codeFor(device, "42");
+    const finish = (d = device) => w.ask("POST", "/login/finish", { code, name: "Alice" }, d);
+    const first = await finish();
+    expect(first.status).toBe(200);
+    expect(await finish()).toMatchObject({ status: 200, body: { party: first.body.party, device: { id: device.id } } });
+    expect((await finish({ ...(await newDevice()), id: device.id })).status).toBe(401);
+    expect(await count(w.db, "devices")).toBe(1);
+  });
+
+  it("takes no keys that a device has already", async () => {
+    const w = new World();
+    const alice = await w.person("Alice");
+    const finish = async (subject: string, more = {}) => w.ask("POST", "/login/finish", { code: await w.codeFor(alice.device, subject), name: "Bob", ...more }, alice.device);
+    expect((await finish("9001")).status).toBe(400);
+    expect(await count(w.db, "accounts")).toBe(1);
+    const carol = await w.person("Carol", "9002");
+    await carol.connect();
+    expect((await finish("9002", { replace: carol.device.id })).status).toBe(400);
+    expect((await carol.ask("GET", "/me")).status).toBe(200);
+    expect(carol.socket!.closed).toBe(false);
+  });
+});
+
 describe("signed requests", () => {
+  it("are for one server: another one cannot pass them on", async () => {
+    const w = new World();
+    const alice = await w.person("Alice");
+    expect((await w.ask("DELETE", "/me", undefined, alice.device, { host: "venue.evil.example" })).status).toBe(401);
+    expect((await alice.ask("GET", "/me")).status).toBe(200);
+  });
+
+  it("are at most 1,000 at once and 10,000 a day for an account, however many devices ask", async () => {
+    const w = new World();
+    const [alice, phone, bob] = [await w.person("Alice", "42"), await w.person("Alice", "42"), await w.person("Bob")];
+    // The clock stands still: all of these come at once.
+    for (let i = 0; i < LIMITS.callsAtOnce / 2; i++) await Promise.all([alice.ask("GET", "/nothing-here"), phone.ask("GET", "/friends")]);
+    for (let i = 0; i < LIMITS.callsAtOnce / 2; i++) await alice.ask("GET", "/friends");
+    const over = await alice.ask("GET", "/friends");
+    expect(over).toMatchObject({ status: 429, body: { code: "RATE_LIMITED" } });
+    expect((await phone.ask("GET", "/friends")).status).toBe(429);
+    expect((await bob.ask("GET", "/friends")).status).toBe(200);
+    w.now += over.body.retryAfterMs;
+    expect((await alice.ask("GET", "/friends")).status).toBe(200);
+    expect((await alice.ask("GET", "/friends")).status).toBe(429);
+  });
+
   it("are refused without a right signature, or from a clock that is far off", async () => {
     const w = new World();
     const alice = await w.person("Alice");
@@ -234,6 +290,39 @@ describe("devices", () => {
     expect((await old.confirm(stranger.device.id)).status).toBe(404);
   });
 
+  it("are not confirmed by themselves while there are several", async () => {
+    const w = new World();
+    const [phone, laptop, thief] = [await w.person("Alice", "42"), await w.person("Alice", "42"), await w.person("Alice", "42")];
+    const bob = await w.person("Bob");
+    const conv = await w.friends(laptop, bob);
+    expect((await thief.ask("DELETE", `/devices/${phone.device.id}`)).status).toBe(200);
+    const devices = (await laptop.ask("GET", "/me")).body.devices.filter((d: { endedAt?: number }) => d.endedAt === undefined);
+    expect(devices.map((d: { id: string; confirmed: boolean }) => [d.id, d.confirmed])).toEqual([
+      [laptop.device.id, false],
+      [thief.device.id, false],
+    ]);
+    // So the laptop need not seal a copy for it.
+    const onlyBob = [{ id: bob.device.id, box: bob.device.box }];
+    expect((await laptop.ask("POST", "/messages", await laptop.seal(conv, bob.party, onlyBob, { kind: "text", text: "x" }))).status).toBe(200);
+    expect((await thief.confirm(laptop.device.id)).status).toBe(403);
+    expect((await laptop.ask("DELETE", `/devices/${thief.device.id}`)).status).toBe(200);
+    expect((await laptop.ask("GET", "/me")).body.devices.find((d: { id: string }) => d.id === laptop.device.id).confirmed).toBe(true);
+  });
+
+  it("end no earlier than the last message they sent", async () => {
+    const { w, alice, bob, conv } = await twoFriends();
+    const phone = await w.person("Alice", alice.subject);
+    let at = 0;
+    w.justBefore("UPDATE devices SET ended_at", async () => {
+      w.now += 20;
+      at = (await phone.write(conv, bob, "on its way")).body.at;
+    });
+    await alice.ask("DELETE", `/devices/${phone.device.id}`);
+    const list = (await bob.ask("GET", `/conversations/${conv}/keys`)).body.parties.flatMap((p: { devices: object[] }) => p.devices);
+    expect(at).toBe(w.now);
+    expect(list.find((d: { id: string }) => d.id === phone.device.id).endedAt).toBeGreaterThanOrEqual(at);
+  });
+
   it("can be removed, and the last one left needs nobody to confirm it", async () => {
     const w = new World();
     const lost = await w.person("Alice", "42");
@@ -310,6 +399,67 @@ describe("contact cards and friend requests", () => {
     expect([await count(w.db, "cards"), await count(w.db, "requests")]).toEqual([0, 0]);
   });
 
+  it("belong to who made them, also when they are over and deleted", async () => {
+    const w = new World();
+    const [alice, eve, bob] = [await w.person("Alice"), await w.person("Alice"), await w.person("Bob")];
+    const link = await alice.card("link");
+    await alice.ask("DELETE", `/contacts/${link.id}`);
+    await w.accounts.clean();
+    expect(await count(w.db, "cards")).toBe(0);
+    // Eve has the link. She makes a card that looks the same to whoever follows it.
+    const own = await newCard([eve.device]);
+    const same = { ...own, ...link, kind: "link" };
+    expect((await eve.ask("POST", "/contacts", same)).status).toBe(400);
+    expect((await eve.ask("POST", "/contacts", { ...same, proof: undefined })).status).toBe(400);
+    expect((await bob.ask("GET", `/contacts/${link.id}`)).status).toBe(404);
+  });
+
+  it("give the same answer when the same card is sent again", async () => {
+    const w = new World();
+    const alice = await w.person("Alice");
+    const card = { ...(await newCard([alice.device])), kind: "walk" };
+    const first = await alice.ask("POST", "/contacts", card);
+    w.now += 1000;
+    expect(await alice.ask("POST", "/contacts", card)).toEqual(first);
+    expect(first.status).toBe(200);
+  });
+
+  it("do not tell the sender that a request was answered", async () => {
+    const w = new World();
+    const [alice, bob] = [await w.person("Alice"), await w.person("Bob")];
+    const card = await alice.card("link");
+    const sealed = await bob.seal(card.id, card.id, [card], { kind: "request", text: "hi" } as never);
+    const send = () => bob.ask("POST", "/requests", sealed);
+    const first = await send();
+    expect(first.status).toBe(200);
+    w.now += 60_000;
+    expect(await send()).toEqual(first);
+    await alice.ask("POST", `/requests/${first.body.id}/decline`);
+    const again = async () => {
+      expect(await send()).toEqual(first);
+      expect((await alice.ask("GET", "/requests")).body.requests).toEqual([]);
+      expect((await alice.ask("POST", `/requests/${first.body.id}/accept`)).status).toBe(404);
+    };
+    await again();
+    // The words are gone; what is left is that a request was there.
+    expect(JSON.stringify(await rows(w.db, sql("SELECT head, box, sig FROM requests")))).toBe('[{"head":"","box":"","sig":""}]');
+    await alice.ask("DELETE", `/contacts/${card.id}`);
+    await w.accounts.clean();
+    await again();
+    w.now += 7 * DAY;
+    await w.accounts.clean();
+    expect([await count(w.db, "cards"), await count(w.db, "requests")]).toEqual([0, 0]);
+  });
+
+  it("carry no more than 80 characters can need", async () => {
+    const w = new World();
+    const [alice, bob] = [await w.person("Alice"), await w.person("Bob")];
+    const card = await alice.card();
+    const send = async (text: string) => (await bob.ask("POST", "/requests", await bob.seal(card.id, card.id, [card], { kind: "request", text } as never))).status;
+    for (const sign of ["a", "\u0001", "\u{1F680}", "\uD800", '"']) expect(await send(sign.repeat(80)), JSON.stringify(sign)).toBe(200);
+    expect(await send("a".repeat(600))).toBe(400);
+  });
+
   it("can be cancelled by the owner only", async () => {
     const w = new World();
     const [alice, bob] = [await w.person("Alice"), await w.person("Bob")];
@@ -358,11 +508,7 @@ describe("contact cards and friend requests", () => {
 });
 
 describe("private messages", () => {
-  async function pair() {
-    const w = new World();
-    const [alice, bob] = [await w.person("Alice"), await w.person("Bob")];
-    return { w, alice, bob, conv: await w.friends(alice, bob) };
-  }
+  const pair = twoFriends;
   const inbox = async (p: Person, after = 0) => (await p.ask("GET", `/messages?after=${after}`)).body.messages as { seq: number; at: number; head: string; box: string; sig: string }[];
   const read = async (p: Person, m: { head: string; box: string; sig: string }, from: Person) => {
     const got = await openMessage(m, p.device, (h) => (h.from === from.party && h.key === from.device.id ? from.device.sign : null));
@@ -490,6 +636,19 @@ describe("private messages", () => {
     expect(over.body).toMatchObject({ code: "NOT_ALLOWED", message: expect.stringContaining("friends") });
   });
 
+  it("leave a former friend nothing to follow once the last one is deleted", async () => {
+    const { w, alice, bob, conv } = await pair();
+    await alice.write(conv, bob, "hello");
+    await alice.ask("DELETE", `/friends/${bob.party}`);
+    // Bob has a message that he may still have to check.
+    expect((await bob.ask("GET", `/conversations/${conv}/keys`)).status).toBe(200);
+    expect((await bob.ask("GET", "/conversations")).body.conversations).toHaveLength(1);
+    w.now += 7 * DAY + 1;
+    await alice.ask("PATCH", "/me", { name: "New name" });
+    expect((await bob.ask("GET", `/conversations/${conv}/keys`)).status).toBe(404);
+    expect((await bob.ask("GET", "/conversations")).body.conversations).toEqual([]);
+  });
+
   it("go to one party in this version", async () => {
     const { alice, bob, conv } = await pair();
     const sealed = await alice.seal(conv, bob.party, await alice.readers(conv), { kind: "text", text: "x" });
@@ -550,6 +709,10 @@ describe("private messages", () => {
     expect(await inbox(phone)).toEqual([]);
     await alice.write(conv, bob, "after");
     expect(await inbox(phone)).toHaveLength(1);
+    // Also not one from the same millisecond: what counts is which came first.
+    w.now--;
+    const tablet = await w.person("Bob", bob.subject);
+    expect(await inbox(tablet)).toEqual([]);
   });
 
   it("are refused while the server has used up its own day", async () => {
@@ -626,6 +789,37 @@ describe("a block", () => {
     expect(alice.news()).toEqual([]);
     await alice.ask("DELETE", `/blocks/${bob.party}`);
     expect(bob.news()).toEqual([{ type: "presence", party: alice.party, state: "here" }]);
+  });
+
+  it("is not told by an 'offline' that nobody else would get", async () => {
+    const { w, alice, bob } = await twoFriends();
+    await bob.connect();
+    bob.news();
+    const block = () => alice.ask("POST", "/blocks", { party: bob.party });
+    // Alice is not connected.
+    await block();
+    await block();
+    await alice.ask("DELETE", `/blocks/${bob.party}`);
+    expect(bob.news()).toEqual([]);
+    await alice.connect();
+    await block();
+    await block();
+    await w.accounts.departed(alice.socket!);
+    expect(bob.news().map((n) => n.state)).toEqual(["here", "offline"]);
+  });
+
+  it("that comes while the person arrives leaves them offline", async () => {
+    const { w, alice, bob } = await twoFriends();
+    await bob.connect();
+    bob.news();
+    let block: Promise<unknown> | null = null;
+    w.justAfter("SELECT f.friend FROM friends f", async () => {
+      block = alice.ask("POST", "/blocks", { party: bob.party });
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    await alice.connect();
+    await block;
+    expect(["", "offline"]).toContain(bob.news().at(-1)?.state ?? "");
   });
 
   it("takes a waiting request away, and what was sent meanwhile does not come back", async () => {
@@ -747,6 +941,54 @@ describe("an account", () => {
 });
 
 describe("live", () => {
+  it("tells the person's other devices what this one did", async () => {
+    const w = new World();
+    const [phone, laptop, bob] = [await w.person("Alice", "42"), await w.person("Alice", "42"), await w.person("Bob")];
+    await laptop.connect();
+    laptop.news();
+    const after = async (run: () => Promise<unknown>) => (await run(), laptop.news().map((n) => n.type));
+    expect(await after(() => phone.ask("PATCH", "/me", { name: "Alice L" }))).toContain("me");
+    let card = await phone.card("link");
+    expect(laptop.news().map((n) => n.type)).toEqual(["me"]);
+    const { id } = (await bob.request(card, "hi")).body;
+    laptop.news();
+    expect(await after(() => phone.ask("POST", `/requests/${id}/decline`))).toEqual(["request"]);
+    expect(await after(() => phone.ask("DELETE", `/contacts/${card.id}`))).toEqual(["me"]);
+    card = await phone.card("link");
+    laptop.news();
+    const next = (await bob.request(card, "hi")).body.id;
+    laptop.news();
+    expect((await after(() => phone.ask("POST", `/requests/${next}/accept`))).sort()).toEqual(["friends", "request"]);
+    expect(await after(() => phone.ask("POST", "/blocks", { party: bob.party }))).toContain("me");
+  });
+
+  it("ends for a suspended account, at its next request or at the cleaning", async () => {
+    const { w, alice, bob } = await twoFriends();
+    const suspend = (p: Person) => rows(w.db, sql("INSERT INTO suspended (provider, sub_hash, at) SELECT provider, sub_hash, 1 FROM accounts WHERE id = ?1", p.party));
+    await bob.connect();
+    await alice.connect();
+    bob.news();
+    await suspend(alice);
+    await alice.ask("GET", "/friends");
+    expect([alice.socket!.closed, bob.news().map((n) => n.state)]).toEqual([true, ["offline"]]);
+    await suspend(bob);
+    await w.accounts.clean();
+    expect(bob.socket!.closed).toBe(true);
+  });
+
+  it("keeps ten connections for a device, and closes the oldest for one more", async () => {
+    const { alice, bob } = await twoFriends();
+    await bob.connect();
+    bob.news();
+    const all = [];
+    for (let i = 0; i <= LIMITS.connections; i++) {
+      await alice.connect();
+      all.push(alice.socket!);
+    }
+    expect(all.map((s) => s.closed)).toEqual([true, ...Array(LIMITS.connections).fill(false)]);
+    expect(bob.news()).toHaveLength(1);
+  });
+
   it("lets in a device that signs this connection's nonce, and no other", async () => {
     const w = new World();
     const alice = await w.person("Alice");

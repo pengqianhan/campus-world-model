@@ -9,6 +9,7 @@ export type LiveEvent =
   | { type: "message"; seq: number }
   | { type: "request" }
   | { type: "friends" }
+  | { type: "me" }
   | { type: "devices"; party: string }
   | { type: "presence"; party: string; state: Presence };
 

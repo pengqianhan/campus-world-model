@@ -2,8 +2,10 @@
 // there is a `Request`: in the Worker's Durable Object and in the local server. It never sees a private key or the words
 // of a message.
 import { fromBase64Url, fromUtf8, isId, newId, randomBytes, toBase64Url, type Bytes } from "../bytes.ts";
+import { cardIdOf } from "../card.ts";
 import { connectText, keyIdOf, openStatement, parseAuthorization, verifyRequest, verifyText, REQUEST_WINDOW_MS } from "../device.ts";
 import {
+  MAX_REQUEST_CHARS,
   MAX_SEALED_BYTES,
   openReported,
   parseHead,
@@ -47,6 +49,11 @@ export const LIMITS = {
   labelChars: 40,
   liveCards: 50,
   loginsPerMinute: 12,
+  /** Signed requests of an account: so many at once, and the store of them fills up again at so many a day. */
+  callsAtOnce: 1000,
+  callsPerDay: 10_000,
+  /** Live connections of one device. */
+  connections: 10,
   /** How long the server keeps a sealed message, a request, and a key that ended. The one place that says so. */
   keepMs: 7 * DAY,
   walkCardMs: DAY,
@@ -57,6 +64,8 @@ export const LIMITS = {
 
 const SMALL_BODY = 4 * 1024;
 const MESSAGE_BODY = MAX_SEALED_BYTES + 1024;
+/** 80 characters of 6 bytes, as JSON writes the worst of them, with the rest of the content and the tag, in base64url. */
+const REQUEST_BOX_CHARS = 700;
 const REPORT_BODY = LIMITS.messagesPerReport * MESSAGE_BODY;
 
 export interface AccountsOptions {
@@ -77,7 +86,9 @@ interface Caller {
   suspended: boolean;
   key: string;
   sign: string;
-  addedAt: number;
+  box: string;
+  /** The last message before this device was added. */
+  afterSeq: number;
   confirmed: boolean;
 }
 
@@ -110,6 +121,8 @@ export class VenueAccounts {
   private readonly now: () => number;
   private readonly fetcher: typeof fetch;
   private readonly logins = new Map<string, number[]>();
+  private readonly calls = new Map<string, { left: number; at: number }>();
+  private readonly turns = new Map<string, Promise<void>>();
   private readonly routes: readonly { method: string; path: RegExp; run: Handler; maxBody?: number; suspended?: true }[];
 
   constructor(options: AccountsOptions) {
@@ -180,7 +193,8 @@ export class VenueAccounts {
       if (!m) continue;
       const now = this.now();
       const { caller, body } = await this.signedIn(request, url, r.maxBody ?? SMALL_BODY, now);
-      if (caller.suspended && !r.suspended) throw new Refusal("NOT_ALLOWED", "This account is suspended.");
+      if (caller.suspended) await this.endLive(caller.account);
+      if (caller.suspended && !r.suspended) throw new Refusal("NOT_ALLOWED", SUSPENDED);
       return json(await r.run({ caller, url, body: parseBody(body), now, args: m.slice(1) }));
     }
     throw new Refusal("NOT_FOUND", `There is no ${request.method} ${url.pathname}.`);
@@ -196,17 +210,26 @@ export class VenueAccounts {
     }
     const body = await readBody(request, maxBody);
     const caller = await this.callerOf(auth.key);
-    if (!caller || !(await verifyRequest(auth, caller.sign, request.method, url.pathname + url.search, body, now))) {
+    if (!caller || !(await verifyRequest(auth, caller.sign, request.method, url.host + url.pathname + url.search, body, now))) {
       throw new Refusal("UNAUTHORIZED", "This device is not signed in.");
     }
+    this.limitCalls(caller.account, now);
     return { caller, body };
+  }
+
+  /** Keeps one account from using up what the whole site has for a day. In memory: it needs no more than that. */
+  private limitCalls(account: string, now: number): void {
+    const each = DAY / LIMITS.callsPerDay;
+    const left = callsLeft(this.calls.get(account), now);
+    if (left < 1) throw new Refusal("RATE_LIMITED", "Too many requests from this account. Wait a little.", { retryAfterMs: Math.ceil((1 - left) * each) });
+    this.calls.set(account, { left: left - 1, at: now });
   }
 
   private async callerOf(key: string): Promise<Caller | null> {
     const r = await first(
       this.db,
       sql(
-        `SELECT d.key, d.sign, d.added_at, d.confirmed, a.id, a.name, a.provider, a.created_at,
+        `SELECT d.key, d.sign, d.box, d.after_seq, d.confirmed, a.id, a.name, a.provider, a.created_at,
                 EXISTS (SELECT 1 FROM suspended s WHERE s.provider = a.provider AND s.sub_hash = a.sub_hash) AS suspended
          FROM devices d JOIN accounts a ON a.id = d.account WHERE d.key = ?1 AND d.ended_at IS NULL`,
         key,
@@ -221,7 +244,8 @@ export class VenueAccounts {
       suspended: r.suspended === 1,
       key,
       sign: r.sign as string,
-      addedAt: r.added_at as number,
+      box: r.box as string,
+      afterSeq: r.after_seq as number,
       confirmed: r.confirmed === 1,
     };
   }
@@ -310,11 +334,15 @@ export class VenueAccounts {
     const body = parseBody(raw);
     const hash = typeof body.code === "string" ? await codeHash(body.code) : "";
     const login = await first(this.db, sql("SELECT * FROM logins WHERE code_hash = ?1 AND expires_at > ?2", hash, now));
-    if (!auth || !login || auth.key !== login.key || !(await verifyRequest(auth, login.sign as string, "POST", url.pathname + url.search, raw, now))) {
+    const signed = async (sign: string) => auth !== null && (await verifyRequest(auth, sign, "POST", url.host + url.pathname + url.search, raw, now));
+    // The first answer may have been lost on the way: the login is used up, and its device is signed in.
+    const before = !login && auth ? await this.callerOf(auth.key) : null;
+    if (before && !before.suspended && (await signed(before.sign))) return loggedIn(before, false);
+    if (!login || auth?.key !== login.key || !(await signed(login.sign as string))) {
       throw new Refusal("UNAUTHORIZED", "This login is over, or another page started it. Sign in again.");
     }
-    const { provider, sub_hash: subHash, key, sign, box } = login as Record<string, string>;
-    const [held, known] = await this.db.batch([
+    const { provider, sub_hash: subHash, key } = login as Record<string, string>;
+    const [held, known, used] = await this.db.batch([
       sql("SELECT 1 FROM suspended WHERE provider = ?1 AND sub_hash = ?2", provider!, subHash!),
       sql(
         `SELECT a.id, d.key, d.label, d.added_at FROM accounts a LEFT JOIN devices d ON d.account = a.id AND d.ended_at IS NULL
@@ -322,8 +350,10 @@ export class VenueAccounts {
         provider!,
         subHash!,
       ),
+      sql("SELECT account FROM devices WHERE key = ?1", key!),
     ]);
-    if (held!.length) throw new Refusal("NOT_ALLOWED", "This account is suspended.");
+    if (held!.length) throw new Refusal("NOT_ALLOWED", SUSPENDED);
+    if (used!.length) throw new Refusal("INVALID_MESSAGE", "A device has these keys already. Make new ones for each login.");
     const isNew = known!.length === 0;
     const current = known!.filter((d) => d.key !== null);
     const replace = current.some((d) => d.key === body.replace) ? (body.replace as string) : null;
@@ -352,7 +382,7 @@ export class VenueAccounts {
     if (replace) {
       statements.push(
         sql(
-          "UPDATE devices SET ended_at = ?1 WHERE key = ?2 AND account = ?3 AND ended_at IS NULL AND EXISTS (SELECT 1 FROM logins WHERE code_hash = ?4)",
+          `UPDATE devices SET ended_at = ${ENDS_NOW} WHERE key = ?2 AND account = ?3 AND ended_at IS NULL AND EXISTS (SELECT 1 FROM logins WHERE code_hash = ?4)`,
           now,
           replace,
           account,
@@ -363,8 +393,8 @@ export class VenueAccounts {
     statements.push(
       // A first device has no other that could confirm it.
       sql(
-        `INSERT INTO devices (key, account, sign, box, label, added_at, confirmed)
-         SELECT l.key, a.id, l.sign, l.box, ?2, ?3, NOT EXISTS (SELECT 1 FROM devices o WHERE o.account = a.id AND o.ended_at IS NULL)
+        `INSERT INTO devices (key, account, sign, box, label, added_at, after_seq, confirmed)
+         SELECT l.key, a.id, l.sign, l.box, ?2, ?3, (SELECT coalesce(max(seq), 0) FROM messages), NOT EXISTS (SELECT 1 FROM devices o WHERE o.account = a.id AND o.ended_at IS NULL)
          FROM logins l JOIN accounts a ON a.provider = l.provider AND a.sub_hash = l.sub_hash
          WHERE l.code_hash = ?1 AND (SELECT count(*) FROM devices o WHERE o.account = a.id AND o.ended_at IS NULL) < ?4
          ON CONFLICT DO NOTHING RETURNING account`,
@@ -374,15 +404,14 @@ export class VenueAccounts {
         LIMITS.devices,
       ),
       sql("DELETE FROM logins WHERE code_hash = ?1 AND EXISTS (SELECT 1 FROM devices WHERE key = ?2)", hash, key!),
-      ...confirmOne("(SELECT account FROM devices WHERE key = ?1)", key!),
     );
     await this.db.batch(statements);
     const caller = await this.callerOf(key!);
-    // Someone else's login took the fifth place meanwhile, or these keys belong to another account.
+    // Another login took the fifth place meanwhile.
     if (!caller) throw new Refusal("QUOTA", "This device could not be added. Sign in again.");
     if (replace) await this.endLive(caller.account, replace);
     await this.tellDevicesChanged(caller.account, caller.key);
-    return { party: caller.account, name: caller.name, device: { id: key, sign, box, confirmed: caller.confirmed }, created: isNew };
+    return loggedIn(caller, isNew);
   }
 
   // ---- Me and my devices (4.2) -----------------------------------------------------------------------------------
@@ -416,6 +445,7 @@ export class VenueAccounts {
     const name = nameOf(body.name);
     await rows(this.db, sql("UPDATE accounts SET name = ?1 WHERE id = ?2", name, caller.account));
     await this.tellFriends(caller.account, { type: "friends" });
+    this.live.send(caller.account, { type: "me" }, caller.key);
     return { party: caller.account, name };
   }
 
@@ -456,8 +486,14 @@ export class VenueAccounts {
   /** Removes one of the account's devices, or signs this one out. */
   private async removeDevice({ caller, now, args: [key] }: Call): Promise<unknown> {
     const [ended] = await this.db.batch([
-      sql("UPDATE devices SET ended_at = ?1 WHERE key = ?2 AND account = ?3 AND ended_at IS NULL RETURNING key", now, key!, caller.account),
-      ...confirmOne("?2", caller.key, caller.account),
+      sql(`UPDATE devices SET ended_at = ${ENDS_NOW} WHERE key = ?2 AND account = ?3 AND ended_at IS NULL RETURNING key`, now, key!, caller.account),
+      // The only device left has no other that could confirm it. While there are several, none is confirmed by itself:
+      // the new one may be a thief's.
+      sql(
+        `UPDATE devices SET confirmed = 1 WHERE account = ?1 AND ended_at IS NULL AND confirmed = 0
+           AND (SELECT count(*) FROM devices WHERE account = ?1 AND ended_at IS NULL) = 1`,
+        caller.account,
+      ),
     ]);
     if (!ended!.length) throw new Refusal("NOT_FOUND", "There is no such device.");
     await this.endLive(caller.account, key);
@@ -478,7 +514,7 @@ export class VenueAccounts {
       sealed.length > 0 &&
       sealed.length <= LIMITS.devices &&
       sealed.every((s) => s && isId(s.key, "k") && fromBase64Url(s.enc, 32) && fromBase64Url(s.ct, 48));
-    if (!whole) throw new Refusal("INVALID_MESSAGE", "This is not a contact card.");
+    if (!whole || id !== (await cardIdOf(body.proof))) throw new Refusal("INVALID_MESSAGE", "This is not a contact card.");
     const expiresAt = now + (kind === "walk" ? LIMITS.walkCardMs : LIMITS.linkCardMs);
     const made = await first(
       this.db,
@@ -495,7 +531,13 @@ export class VenueAccounts {
         LIMITS.liveCards,
       ),
     );
-    if (!made) throw new Refusal("QUOTA", `An account has at most ${LIMITS.liveCards} contact cards at once.`);
+    if (!made) {
+      // The same card again, because the first answer was lost.
+      const there = await first(this.db, sql("SELECT expires_at FROM cards WHERE id = ?1 AND account = ?2 AND expires_at > ?3", id!, caller.account, now));
+      if (there) return { id, expiresAt: there.expires_at };
+      throw new Refusal("QUOTA", `An account has at most ${LIMITS.liveCards} contact cards at once.`);
+    }
+    this.live.send(caller.account, { type: "me" }, caller.key);
     return { id, expiresAt };
   }
 
@@ -513,6 +555,7 @@ export class VenueAccounts {
       sql("UPDATE cards SET expires_at = ?1 WHERE id = ?2 AND account = ?3 AND expires_at > ?1 RETURNING id", now, id!, caller.account),
     );
     if (!done) throw new Refusal("NOT_FOUND", CARD_OVER);
+    this.live.send(caller.account, { type: "me" }, caller.key);
     return { id, cancelled: true };
   }
 
@@ -522,6 +565,7 @@ export class VenueAccounts {
     if (!isId(card, "a") || head.to.length !== 1 || head.to[0] !== card || head.keys.length !== 1 || head.keys[0]!.key !== card) {
       throw new Refusal("INVALID_MESSAGE", "A friend request is sealed to one contact card.");
     }
+    if (sealed.box.length > REQUEST_BOX_CHARS) throw new Refusal("INVALID_MESSAGE", `A friend request has at most ${MAX_REQUEST_CHARS} characters.`);
     const day = dayOf(now);
     const read = async () => {
       const [cards, stored, today] = await this.db.batch([
@@ -573,11 +617,15 @@ export class VenueAccounts {
       sql(
         `SELECT r.id, r.at, r.sender, a.name, r.head, r.box, r.sig, c.id AS card, c.box AS card_box, c.sealed
          FROM requests r JOIN accounts a ON a.id = r.sender JOIN cards c ON c.id = r.card
-         WHERE r.receiver = ?1 AND r.withheld = 0 AND r.at > ?2 ORDER BY r.at`,
+         WHERE r.receiver = ?1 AND r.withheld = 0 AND r.answered = 0 AND r.at > ?2 ORDER BY r.at`,
         caller.account,
         since,
       ),
-      sql("SELECT * FROM devices WHERE account IN (SELECT sender FROM requests WHERE receiver = ?1 AND withheld = 0 AND at > ?2)", caller.account, since),
+      sql(
+        "SELECT * FROM devices WHERE account IN (SELECT sender FROM requests WHERE receiver = ?1 AND withheld = 0 AND answered = 0 AND at > ?2)",
+        caller.account,
+        since,
+      ),
     ]);
     return {
       requests: found!.map((r) => ({
@@ -592,28 +640,33 @@ export class VenueAccounts {
   }
 
   private async acceptRequest({ caller, now, args: [id] }: Call): Promise<unknown> {
-    const wanted = "SELECT sender FROM requests WHERE id = ?1 AND receiver = ?2 AND withheld = 0 AND at > ?3";
+    const wanted = "SELECT sender FROM requests WHERE id = ?1 AND receiver = ?2 AND withheld = 0 AND answered = 0 AND at > ?3";
     const since = now - LIMITS.keepMs;
     const [sender] = await this.db.batch([
       sql(`SELECT a.id, a.name FROM accounts a WHERE a.id = (${wanted})`, id!, caller.account, since),
       sql(`INSERT INTO friends (account, friend, since) SELECT ?2, sender, ?4 FROM (${wanted}) WHERE true ON CONFLICT DO NOTHING`, id!, caller.account, since, now),
       sql(`INSERT INTO friends (account, friend, since) SELECT sender, ?2, ?4 FROM (${wanted}) WHERE true ON CONFLICT DO NOTHING`, id!, caller.account, since, now),
       // Whatever else the two asked each other is answered too.
-      sql(`DELETE FROM requests WHERE sender = ?2 AND receiver = (${wanted})`, id!, caller.account, since),
-      sql(`DELETE FROM requests WHERE receiver = ?2 AND sender = (${wanted})`, id!, caller.account, since),
+      sql(`UPDATE requests SET ${ANSWERED} WHERE sender = ?2 AND receiver = (${wanted})`, id!, caller.account, since),
+      sql(`UPDATE requests SET ${ANSWERED} WHERE receiver = ?2 AND sender = (${wanted})`, id!, caller.account, since),
     ]);
     const friend = sender![0];
     if (!friend) throw new Refusal("NOT_FOUND", REQUEST_OVER);
     const party = friend.id as string;
     this.live.send(party, { type: "friends" });
+    this.live.send(caller.account, { type: "request" }, caller.key);
     this.live.send(caller.account, { type: "friends" }, caller.key);
     return { party, name: friend.name, since: now, state: await this.stateFor(caller.account, party) };
   }
 
   /** The sender is not told. */
   private async declineRequest({ caller, args: [id] }: Call): Promise<unknown> {
-    const gone = await first(this.db, sql("DELETE FROM requests WHERE id = ?1 AND receiver = ?2 AND withheld = 0 RETURNING id", id!, caller.account));
-    if (!gone) throw new Refusal("NOT_FOUND", REQUEST_OVER);
+    const done = await first(
+      this.db,
+      sql(`UPDATE requests SET ${ANSWERED} WHERE id = ?1 AND receiver = ?2 AND withheld = 0 AND answered = 0 RETURNING id`, id!, caller.account),
+    );
+    if (!done) throw new Refusal("NOT_FOUND", REQUEST_OVER);
+    this.live.send(caller.account, { type: "request" }, caller.key);
     return { id, declined: true };
   }
 
@@ -655,14 +708,19 @@ export class VenueAccounts {
 
   // ---- Conversations and messages (5) ----------------------------------------------------------------------------
 
-  private async getConversations({ caller }: Call): Promise<unknown> {
+  /** With friends, and with former friends while a message is left that may have to be checked. */
+  private async getConversations({ caller, now }: Call): Promise<unknown> {
     const found = await rows(
       this.db,
       sql(
-        `SELECT c.id, c.created_at, o.id AS party, o.name FROM conversations c JOIN accounts o ON o.id = c.b WHERE c.a = ?1
-         UNION ALL
-         SELECT c.id, c.created_at, o.id AS party, o.name FROM conversations c JOIN accounts o ON o.id = c.a WHERE c.b = ?1`,
+        `SELECT * FROM (
+           SELECT c.id, c.created_at, o.id AS party, o.name FROM conversations c JOIN accounts o ON o.id = c.b WHERE c.a = ?1
+           UNION ALL
+           SELECT c.id, c.created_at, o.id AS party, o.name FROM conversations c JOIN accounts o ON o.id = c.a WHERE c.b = ?1
+         ) x WHERE EXISTS (SELECT 1 FROM friends WHERE account = ?1 AND friend = x.party)
+           OR EXISTS (SELECT 1 FROM messages WHERE conv = x.id AND at > ?2)`,
         caller.account,
+        now - LIMITS.keepMs,
       ),
     );
     return { conversations: found.map((c) => ({ id: c.id, with: { party: c.party, name: c.name }, createdAt: c.created_at })) };
@@ -697,7 +755,10 @@ export class VenueAccounts {
 
   private async getKeys({ caller, now, args: [id] }: Call): Promise<unknown> {
     const state = await this.conversation(id!, caller.account, now);
-    if (!state) throw new Refusal("NOT_FOUND", NO_CONVERSATION);
+    // A former friend needs the keys for as long as there are messages to check with them, and then learns no more.
+    const needed =
+      state && (state.friends || (await first(this.db, sql("SELECT 1 FROM messages WHERE conv = ?1 AND at > ?2 LIMIT 1", id!, now - LIMITS.keepMs))));
+    if (!needed) throw new Refusal("NOT_FOUND", NO_CONVERSATION);
     return { parties: partiesOf(state) };
   }
 
@@ -801,14 +862,14 @@ export class VenueAccounts {
     if (!Number.isSafeInteger(after) || after < 0) throw new Refusal("INVALID_MESSAGE", "'after' is the number of the last message you have.");
     const found = await rows(
       this.db,
-      // Nothing from before this device: it is not sealed for it.
+      // Nothing from before this device: it is not sealed for it, and reading over it would cost rows.
       sql(
         `SELECT seq, at, head, box, sig FROM messages
          WHERE conv IN (SELECT id FROM conversations WHERE a = ?1 UNION ALL SELECT id FROM conversations WHERE b = ?1)
            AND seq > ?2 AND at >= ?3 AND (withheld = 0 OR sender = ?1) ORDER BY seq LIMIT ?4`,
         caller.account,
-        after,
-        Math.max(now - LIMITS.keepMs, caller.addedAt),
+        Math.max(after, caller.afterSeq),
+        now - LIMITS.keepMs,
         LIMITS.page + 1,
       ),
     );
@@ -830,27 +891,31 @@ export class VenueAccounts {
 
   private async addBlock({ caller, body, now }: Call): Promise<unknown> {
     const party = partyOf(body.party, caller);
-    const [, , there] = await this.db.batch([
-      sql(
-        "INSERT INTO blocks (owner, blocked, at) SELECT ?1, id, ?3 FROM accounts WHERE id = ?2 ON CONFLICT DO NOTHING",
-        caller.account,
-        party,
-        now,
-      ),
-      sql("UPDATE requests SET withheld = 1 WHERE sender = ?2 AND receiver = ?1", caller.account, party),
-      sql("SELECT 1 FROM blocks WHERE owner = ?1 AND blocked = ?2", caller.account, party),
-    ]);
-    if (!there!.length) throw new Refusal("NOT_FOUND", "There is no such account.");
-    await this.tellPresence(caller.account, party, "offline");
-    this.live.send(caller.account, { type: "friends" }, caller.key);
+    await this.inTurn(caller.account, async () => {
+      const [made, , there] = await this.db.batch([
+        sql(
+          "INSERT INTO blocks (owner, blocked, at) SELECT ?1, id, ?3 FROM accounts WHERE id = ?2 ON CONFLICT DO NOTHING RETURNING blocked",
+          caller.account,
+          party,
+          now,
+        ),
+        sql("UPDATE requests SET withheld = 1 WHERE sender = ?2 AND receiver = ?1", caller.account, party),
+        sql("SELECT 1 FROM blocks WHERE owner = ?1 AND blocked = ?2", caller.account, party),
+      ]);
+      if (!there!.length) throw new Refusal("NOT_FOUND", "There is no such account.");
+      if (made!.length) await this.tellPresence(caller.account, party, "offline");
+    });
+    this.tellOwnOthers(caller);
     return { party, blocked: true };
   }
 
   private async removeBlock({ caller, args: [party] }: Call): Promise<unknown> {
-    const gone = await first(this.db, sql("DELETE FROM blocks WHERE owner = ?1 AND blocked = ?2 RETURNING blocked", caller.account, party!));
-    if (!gone) throw new Refusal("NOT_FOUND", "This account is not blocked.");
-    await this.tellPresence(caller.account, party!, this.live.online(caller.account) ? "here" : "offline");
-    this.live.send(caller.account, { type: "friends" }, caller.key);
+    await this.inTurn(caller.account, async () => {
+      const gone = await first(this.db, sql("DELETE FROM blocks WHERE owner = ?1 AND blocked = ?2 RETURNING blocked", caller.account, party!));
+      if (!gone) throw new Refusal("NOT_FOUND", "This account is not blocked.");
+      await this.tellPresence(caller.account, party!, "here");
+    });
+    this.tellOwnOthers(caller);
     return { party, blocked: false };
   }
 
@@ -924,14 +989,50 @@ export class VenueAccounts {
     return { account: caller.account, key: caller.key };
   }
 
-  /** The host has a signed-in connection: it is told that it is ready, and friends that this person is here. */
-  async arrived(socket: LiveSocket): Promise<void> {
-    socket.send(JSON.stringify({ type: "ready" }));
-    if (this.live.add(socket)) await this.tellFriends(socket.account, { type: "presence", party: socket.account, state: "here" });
+  /**
+   * What makes a person look here or offline to a friend runs one after the other for each person. Otherwise a block that
+   * comes while friends are being told could be followed by "here".
+   */
+  private inTurn(account: string, run: () => Promise<void>): Promise<void> {
+    const mine = (this.turns.get(account) ?? Promise.resolve()).then(run);
+    const settled = mine.catch(() => {});
+    this.turns.set(account, settled);
+    void settled.then(() => {
+      if (this.turns.get(account) === settled) this.turns.delete(account);
+    });
+    return mine;
   }
 
-  async departed(socket: LiveSocket): Promise<void> {
-    if (this.live.remove(socket)) await this.tellFriends(socket.account, { type: "presence", party: socket.account, state: "offline" });
+  /** The host has a signed-in connection: it is told that it is ready, and friends that this person is here. */
+  arrived(socket: LiveSocket): Promise<void> {
+    return this.inTurn(socket.account, async () => {
+      const isFirst = this.live.add(socket);
+      try {
+        // Asked again now that the connection can be found: whoever removes the device from here on ends it.
+        const caller = await this.callerOf(socket.key);
+        if (!caller || caller.suspended) {
+          this.live.remove(socket);
+          socket.close();
+          return;
+        }
+        const [oldest, ...more] = this.live.of(socket.account, socket.key);
+        if (more.length >= LIMITS.connections) {
+          this.live.remove(oldest!);
+          oldest!.close();
+        }
+        socket.send(JSON.stringify({ type: "ready" }));
+        if (isFirst) await this.tellFriends(socket.account, { type: "presence", party: socket.account, state: "here" });
+      } catch (error) {
+        this.live.remove(socket);
+        throw error;
+      }
+    });
+  }
+
+  departed(socket: LiveSocket): Promise<void> {
+    return this.inTurn(socket.account, async () => {
+      if (this.live.remove(socket)) await this.tellFriends(socket.account, { type: "presence", party: socket.account, state: "offline" });
+    });
   }
 
   /** Ends the connections of an account, or of one of its devices. It is offline at once, whatever the other end does. */
@@ -954,7 +1055,15 @@ export class VenueAccounts {
     await this.tellFriends(account, { type: "devices", party: account });
   }
 
+  /** The blocks and the friends of the person who did something changed: their other devices ask again. */
+  private tellOwnOthers(caller: Caller): void {
+    this.live.send(caller.account, { type: "me" }, caller.key);
+    this.live.send(caller.account, { type: "friends" }, caller.key);
+  }
+
+  /** For a block made or taken back. While the person is not here it changes nothing, and telling would give it away. */
   private async tellPresence(account: string, friend: string, state: Presence): Promise<void> {
+    if (!this.live.online(account)) return;
     const friends = await first(this.db, sql("SELECT 1 FROM friends WHERE account = ?1 AND friend = ?2", account, friend));
     if (friends) this.live.send(friend, { type: "presence", party: account, state });
   }
@@ -970,6 +1079,10 @@ export class VenueAccounts {
   async clean(): Promise<void> {
     const now = this.now();
     const old = now - LIMITS.keepMs;
+    for (const [account, c] of this.calls) if (callsLeft(c, now) >= LIMITS.callsAtOnce) this.calls.delete(account);
+    // CROSS JOIN: start from the few that are suspended, not from all accounts.
+    const suspended = await rows(this.db, sql("SELECT a.id FROM suspended s CROSS JOIN accounts a ON a.provider = s.provider AND a.sub_hash = s.sub_hash"));
+    for (const a of suspended) await this.endLive(a.id as string);
     await this.db.batch([
       // Numbers grow with time, so this reads only what it deletes.
       sql("DELETE FROM messages WHERE seq < coalesce((SELECT seq FROM messages WHERE at > ?1 ORDER BY seq LIMIT 1), ?2)", old, Number.MAX_SAFE_INTEGER),
@@ -985,6 +1098,7 @@ export class VenueAccounts {
 
 // ---- Small things --------------------------------------------------------------------------------------------------
 
+const SUSPENDED = "This account is suspended.";
 const CARD_OVER = "This contact card no longer works.";
 const REQUEST_OVER = "This request is over.";
 const NOT_FRIENDS = "You can write only to friends.";
@@ -1049,19 +1163,18 @@ function countOne(what: "messages" | "requests" | "reports", account: string, da
   );
 }
 
-/**
- * An account whose confirmed devices are all gone has nothing left to confirm the others with. Then the device at hand
- * counts as confirmed, or else the oldest. Friends still see that the devices changed.
- */
-function confirmOne(account: string, ...params: string[]): Statement[] {
-  return [
-    sql(
-      `UPDATE devices SET confirmed = 1
-       WHERE key = (SELECT key FROM devices WHERE account = ${account} AND ended_at IS NULL ORDER BY key = ?1 DESC, added_at LIMIT 1)
-         AND NOT EXISTS (SELECT 1 FROM devices WHERE account = ${account} AND ended_at IS NULL AND confirmed = 1)`,
-      ...params,
-    ),
-  ];
+/** ?1, or the time of the last message when that is later: a message has to be from before its device ended. */
+const ENDS_NOW = "max(?1, coalesce((SELECT at FROM messages ORDER BY seq DESC LIMIT 1), 0))";
+
+const ANSWERED = "answered = 1, head = '', box = '', sig = ''";
+
+/** The store of requests that an account has at this moment. */
+function callsLeft(c: { left: number; at: number } | undefined, now: number): number {
+  return c ? Math.min(LIMITS.callsAtOnce, c.left + ((now - c.at) * LIMITS.callsPerDay) / DAY) : LIMITS.callsAtOnce;
+}
+
+function loggedIn(caller: Caller, created: boolean): unknown {
+  return { party: caller.account, name: caller.name, device: { id: caller.key, sign: caller.sign, box: caller.box, confirmed: caller.confirmed }, created };
 }
 
 function deviceOf(d: Row): Record<string, unknown> {

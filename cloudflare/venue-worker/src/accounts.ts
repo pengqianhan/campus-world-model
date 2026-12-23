@@ -16,6 +16,8 @@ const HOUR = 60 * 60_000;
 const SIGN_IN_MS = 30_000;
 /** A WebSocket close code of our own: the client was not let in. */
 const NOT_SIGNED_IN = 4401;
+/** Another: the server could not look. The client tries again. */
+const TRY_AGAIN = 4503;
 
 /** What a socket remembers while the object sleeps: first the question it was asked, then who it is. */
 type Seat = { nonce: string; address: string; at: number } | { account: string; key: string };
@@ -56,6 +58,8 @@ export class VenueAccountsDO {
   private readonly accounts: VenueAccounts;
   private readonly sockets = new WeakMap<HibernatingWebSocket, LiveSocket>();
   private readonly answering = new WeakSet<HibernatingWebSocket>();
+  /** Closed. A socket can close while its answer is being checked. */
+  private readonly over = new WeakSet<HibernatingWebSocket>();
   private cleaning = false;
 
   constructor(state: DurableObjectState, env: VenueWorkerEnv) {
@@ -95,13 +99,21 @@ export class VenueAccountsDO {
     // A client has one thing to say here, once: who it is.
     if (!seat || "account" in seat || this.answering.has(ws)) return;
     this.answering.add(ws);
-    const who = typeof data === "string" && data.length < 1024 ? await this.accounts.connect(data, seat.nonce, seat.address) : null;
-    if (!who) {
-      ws.close(NOT_SIGNED_IN, "not signed in");
-      return;
+    try {
+      const inTime = Date.now() - seat.at < SIGN_IN_MS;
+      const who = inTime && typeof data === "string" && data.length < 1024 ? await this.accounts.connect(data, seat.nonce, seat.address) : null;
+      if (this.over.has(ws)) return;
+      if (!who) {
+        ws.close(NOT_SIGNED_IN, "not signed in");
+        return;
+      }
+      ws.serializeAttachment(who satisfies Seat);
+      await this.accounts.arrived(this.socketOf(ws, who));
+    } catch (error) {
+      console.error(`[accounts] a connection failed: ${error instanceof Error ? error.message : String(error)}`);
+      ws.serializeAttachment(null);
+      ws.close(TRY_AGAIN, "try again");
     }
-    ws.serializeAttachment(who satisfies Seat);
-    await this.accounts.arrived(this.socketOf(ws, who));
   }
 
   async webSocketClose(ws: HibernatingWebSocket, code: number, reason: string): Promise<void> {
@@ -140,6 +152,7 @@ export class VenueAccountsDO {
   }
 
   private async gone(ws: HibernatingWebSocket): Promise<void> {
+    this.over.add(ws);
     const socket = this.sockets.get(ws);
     if (socket) await this.accounts.departed(socket);
   }
@@ -154,7 +167,11 @@ export class VenueAccountsDO {
           // It is closing. Its close event follows.
         }
       },
-      close: () => ws.close(NOT_SIGNED_IN, "signed out"),
+      close() {
+        // The runtime may still give this socket after a sleep, when its other end never answered.
+        ws.serializeAttachment(null);
+        ws.close(NOT_SIGNED_IN, "signed out");
+      },
     };
     this.sockets.set(ws, socket);
     return socket;

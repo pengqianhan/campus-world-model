@@ -71,13 +71,16 @@ export async function verifyText(sign: string, sig: unknown, text: string): Prom
 
 // ---- Requests ----------------------------------------------------------------------------------------------------
 
-async function requestText(method: string, pathAndQuery: string, ts: number, body: Bytes): Promise<string> {
-  return `${VENUE2} request\n${method.toUpperCase()}\n${pathAndQuery}\n${ts}\n${toBase64Url(await sha256(body))}`;
+async function requestText(method: string, address: string, ts: number, body: Bytes): Promise<string> {
+  return `${VENUE2} request\n${method.toUpperCase()}\n${address}\n${ts}\n${toBase64Url(await sha256(body))}`;
 }
 
-/** The Authorization header of a signed request. `body` is the bytes as sent; none is no bytes. */
-export async function authorization(device: OwnDevice, method: string, pathAndQuery: string, body: Bytes, ts: number): Promise<string> {
-  return `Venue key=${device.id}, ts=${ts}, sig=${await signText(device, await requestText(method, pathAndQuery, ts, body))}`;
+/**
+ * The Authorization header of a signed request. `address` is the host with the path and the query: a visitor can name
+ * another server in the page, and that one must not be able to pass the request on. `body` is the bytes as sent.
+ */
+export async function authorization(device: OwnDevice, method: string, address: string, body: Bytes, ts: number): Promise<string> {
+  return `Venue key=${device.id}, ts=${ts}, sig=${await signText(device, await requestText(method, address, ts, body))}`;
 }
 
 export interface ParsedAuthorization {
@@ -91,9 +94,9 @@ export function parseAuthorization(header: string | null | undefined): ParsedAut
   return m ? { key: m[1]!, ts: Number(m[2]), sig: m[3]! } : null;
 }
 
-export async function verifyRequest(auth: ParsedAuthorization, sign: string, method: string, pathAndQuery: string, body: Bytes, now: number): Promise<boolean> {
+export async function verifyRequest(auth: ParsedAuthorization, sign: string, method: string, address: string, body: Bytes, now: number): Promise<boolean> {
   if (Math.abs(now - auth.ts) > REQUEST_WINDOW_MS) return false;
-  return verifyText(sign, auth.sig, await requestText(method, pathAndQuery, auth.ts, body));
+  return verifyText(sign, auth.sig, await requestText(method, address, auth.ts, body));
 }
 
 /** What a WebSocket's client signs: the address it asked for and the server's nonce. */

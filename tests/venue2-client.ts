@@ -80,7 +80,7 @@ export class World {
   readonly providers = new Providers();
   readonly accounts: VenueAccounts;
   private people = 0;
-  private meanwhile: { what: string; run: () => Promise<unknown> } | null = null;
+  private meanwhile: { what: string; run: () => Promise<unknown>; after?: true } | null = null;
 
   constructor(options: Partial<AccountsOptions> = {}) {
     this.db = openLocalDb();
@@ -88,12 +88,12 @@ export class World {
     this.accounts = new VenueAccounts({
       db: {
         batch: async (statements) => {
-          const now = this.meanwhile;
-          if (now && statements.some((s) => s.sql.includes(now.what))) {
-            this.meanwhile = null;
-            await now.run();
-          }
-          return this.db.batch(statements);
+          const now = this.meanwhile && statements.some((s) => s.sql.includes(this.meanwhile!.what)) ? this.meanwhile : null;
+          if (now) this.meanwhile = null;
+          if (now && !now.after) await now.run();
+          const found = await this.db.batch(statements);
+          if (now?.after) await now.run();
+          return found;
         },
       },
       login: { secret: "a secret for the tests, 32 characters or more", apps: APPS, sites: ["https://campusworldmodel.com"] },
@@ -112,11 +112,16 @@ export class World {
     this.meanwhile = { what, run };
   }
 
-  async ask(method: string, path: string, body?: unknown, device?: OwnDevice, over: { ts?: number; ip?: string } = {}): Promise<Answer> {
+  /** The same, between the answer of the database and what the server does with it. */
+  justAfter(what: string, run: () => Promise<unknown>): void {
+    this.meanwhile = { what, run, after: true };
+  }
+
+  async ask(method: string, path: string, body?: unknown, device?: OwnDevice, over: { ts?: number; ip?: string; host?: string } = {}): Promise<Answer> {
     const raw = body === undefined ? "" : JSON.stringify(body);
     const url = new URL(API + path);
     const headers = new Headers({ "Content-Type": "application/json" });
-    if (device) headers.set("Authorization", await authorization(device, method, url.pathname + url.search, utf8(raw), over.ts ?? this.now));
+    if (device) headers.set("Authorization", await authorization(device, method, (over.host ?? url.host) + url.pathname + url.search, utf8(raw), over.ts ?? this.now));
     const response = await this.accounts.handle(new Request(url, { method, headers, ...(raw ? { body: raw } : {}) }), over.ip ?? `10.0.0.${this.people}`);
     const text = await response.text();
     return { status: response.status, body: text.startsWith("{") ? JSON.parse(text) : { text, location: response.headers.get("Location") } };

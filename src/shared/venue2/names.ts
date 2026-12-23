@@ -40,6 +40,13 @@ const SCHOOL_RE = new RegExp(
   "u",
 );
 
+/**
+ * Signs that show nothing: joiners, fillers, selectors, the blank Braille cell. The group is the joiner and the selector
+ * inside an emoji, which stay: a woman and a rocket make an astronaut.
+ */
+const UNSEEN_RE =
+  /((?<=\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}\uFE0F]*)\u200D(?=\p{Extended_Pictographic})|(?<=\p{Extended_Pictographic})\uFE0F)|[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Co}\p{Cn}\p{Cs}\u2800]/gu;
+
 /** Lower case, without accents, with one space for every run of other signs, so that "U.O.A" is not a way round. */
 function plain(name: string): string {
   return name
@@ -57,7 +64,7 @@ export function cleanName(input: unknown): { name: string } | { problem: NamePro
   const name = input
     .normalize("NFC")
     .replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " ")
-    .replace(/[\p{Cf}\p{Co}\p{Cn}\p{Cs}]/gu, (c) => (c === "\u200D" ? c : ""))
+    .replace(UNSEEN_RE, (_, inEmoji?: string) => inEmoji ?? "")
     .replace(/\s+/gu, " ")
     .trim();
   const length = [...name].length;

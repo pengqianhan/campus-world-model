@@ -28,7 +28,7 @@ describe("names that nobody verified", () => {
   });
 
   it("lets everyone else be", () => {
-    for (const name of ["Alice", "小明", "Lincoln", "Victoria", "Haut Cafe", "Aroha Ngata", "Auckland Walker", "Lucy", "👩‍🎓 Mia", "O'Neil-Smith", "Study Uni Group"]) {
+    for (const name of ["Alice", "小明", "Lincoln", "Victoria", "Haut Cafe", "Aroha Ngata", "Auckland Walker", "Lucy", "👩\u200D🎓 Mia", "O'Neil-Smith", "Study Uni Group"]) {
       expect(cleanName(name), name).toEqual({ name });
     }
   });
@@ -38,5 +38,29 @@ describe("names that nobody verified", () => {
     expect(cleanName("A\u202Elice\u200B")).toEqual({ name: "Alice" });
     expect(cleanName("字".repeat(24))).toEqual({ name: "字".repeat(24) });
     for (const bad of ["", "   ", "\u200B", "字".repeat(25), 5, null, undefined]) expect(cleanName(bad), String(bad)).toEqual({ problem: "length" });
+  });
+});
+
+describe("signs that nobody can see", () => {
+  // Zero width space, non-joiner and joiner, word joiner, soft hyphen, Hangul fillers, a variation selector, blank Braille.
+  const UNSEEN = ["\u200B", "\u200C", "\u200D", "\u2060", "\u00AD", "\u115F", "\u1160", "\u3164", "\uFFA0", "\uFE0F", "\u034F"];
+
+  it("do not hide a refused name", () => {
+    for (const sign of UNSEEN) {
+      for (const [a, b] of [["Of", "ficial"], ["U", "oA"], ["A", "UT"], ["官", "方"], ["南", "大"], ["Universit", "y of Auckland"]]) {
+        expect(cleanName(a + sign + b), `${a}+${b} ${sign.codePointAt(0)!.toString(16)}`).toEqual({ problem: "refused" });
+      }
+    }
+  });
+
+  it("are not a name, and are not kept in one", () => {
+    for (const sign of [...UNSEEN, "\u2800"]) {
+      expect(cleanName(sign + sign), sign.codePointAt(0)!.toString(16)).toEqual({ problem: "length" });
+      expect(cleanName(`Ali${sign}ce`)).toEqual({ name: "Alice" });
+    }
+  });
+
+  it("stay inside an emoji that is made of several", () => {
+    for (const name of ["Ana \u{1F469}\u200D\u{1F680}", "\u2764\uFE0F Bo", "\u{1F469}\u{1F3FD}\u200D\u{1F4BB}"]) expect(cleanName(name)).toEqual({ name });
   });
 });

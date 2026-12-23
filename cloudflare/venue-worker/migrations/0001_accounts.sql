@@ -37,6 +37,8 @@ CREATE TABLE devices (
   box TEXT NOT NULL,
   label TEXT NOT NULL,
   added_at INTEGER NOT NULL,
+  -- The number of the last message before this device. It was sealed for none of those, so it is given none of them.
+  after_seq INTEGER NOT NULL,
   ended_at INTEGER,
   confirmed INTEGER NOT NULL,
   -- The signed statement of the device that confirmed it, for the owner's other devices to check.
@@ -65,6 +67,9 @@ CREATE TABLE requests (
   at INTEGER NOT NULL,
   -- 1: from someone the receiver blocked. Kept like any other, and never shown to the receiver.
   withheld INTEGER NOT NULL,
+  -- 1: accepted or declined. The sealed text is emptied and the row stays for its 7 days: a sender who sends the same
+  -- request again gets the same answer as before, and does not learn that it was declined.
+  answered INTEGER NOT NULL DEFAULT 0,
   head TEXT NOT NULL,
   box TEXT NOT NULL,
   sig TEXT NOT NULL

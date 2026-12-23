@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { concat, fromBase64Url, isId, newId, sha256, toBase64Url, utf8, type Bytes } from "../src/shared/venue2/bytes.ts";
-import { inviteHash, newCard, openCard, parseInvite } from "../src/shared/venue2/card.ts";
+import { cardIdOf, inviteHash, newCard, openCard, parseInvite } from "../src/shared/venue2/card.ts";
 import {
   REQUEST_WINDOW_MS,
   authorization,
@@ -117,10 +117,10 @@ describe("a device", () => {
   it("signs a request that holds for its method, address, body and time only", async () => {
     const [a, b] = await Promise.all([newDevice(), newDevice()]);
     const body = utf8('{"name":"Alice"}');
-    const auth = parseAuthorization(await authorization(a, "POST", "/api/v2/me?x=1", body, NOW))!;
+    const auth = parseAuthorization(await authorization(a, "POST", "venue.example/api/v2/me?x=1", body, NOW))!;
     expect(auth.key).toBe(a.id);
     const ok = (over: { sign?: string; method?: string; path?: string; body?: Bytes; now?: number; ts?: number }) =>
-      verifyRequest({ ...auth, ts: over.ts ?? auth.ts }, over.sign ?? a.sign, over.method ?? "POST", over.path ?? "/api/v2/me?x=1", over.body ?? body, over.now ?? NOW);
+      verifyRequest({ ...auth, ts: over.ts ?? auth.ts }, over.sign ?? a.sign, over.method ?? "POST", over.path ?? "venue.example/api/v2/me?x=1", over.body ?? body, over.now ?? NOW);
     expect(await ok({})).toBe(true);
     expect(await ok({ method: "post" })).toBe(true);
     expect(await ok({ now: NOW + REQUEST_WINDOW_MS })).toBe(true);
@@ -366,12 +366,13 @@ describe("the published test data (src/shared/venue2/vectors.json)", () => {
     expect(await messageHash(vectors.message.sealed)).toBe(vectors.message.hash);
 
     const card = (await openCard(vectors.card.card, bob))!;
+    expect(await cardIdOf(vectors.card.proof)).toBe(vectors.card.card.id);
     const request = await openMessage(vectors.card.request, card, () => alice.sign);
     expect(request.ok && request.content).toEqual(vectors.card.content);
 
     const r = vectors.request;
-    expect(await authorization(alice, r.method, r.path, utf8(r.body), r.ts)).toBe(r.authorization);
-    expect(await verifyRequest(parseAuthorization(r.authorization)!, alice.sign, r.method, r.path, utf8(r.body), r.ts)).toBe(true);
+    expect(await authorization(alice, r.method, r.address, utf8(r.body), r.ts)).toBe(r.authorization);
+    expect(await verifyRequest(parseAuthorization(r.authorization)!, alice.sign, r.method, r.address, utf8(r.body), r.ts)).toBe(true);
     const c = vectors.connect;
     expect(await verifyText(alice.sign, c.sig, connectText(c.host, c.path, c.nonce))).toBe(true);
     expect(await openStatement(vectors.statement.signed, vectors.statement.type, alice.sign)).toMatchObject({ key: phone.id });

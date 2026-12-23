@@ -77,7 +77,8 @@ When one is dealt with, mark it. It is deleted 30 days later.
 npx wrangler d1 execute world-venue --remote --command "UPDATE reports SET done_at = unixepoch() * 1000 WHERE id = 'r_...'"
 ```
 
-**Suspend an account.** It can still see and delete its own record, and the same login cannot come back. To end it, delete
+**Suspend an account.** It can still see and delete its own record, and the same login cannot come back. Its open pages are
+cut off at their next request, or within the hour. To end it, delete
 the row. An account that its owner deleted before this leaves no hash, so it cannot be suspended.
 
 ```bash
