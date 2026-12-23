@@ -221,7 +221,14 @@ export async function sealMessage(input: SealInput): Promise<SealedMessage & { i
   const box = toBase64Url(
     await crypto.subtle.encrypt({ name: "AES-GCM", iv: ONCE, additionalData: utf8(head) }, aes, utf8(JSON.stringify(input.content))),
   );
-  return { id, head, box, sig: await signText(input.device, signedText({ head, box })) };
+  const sig = await signText(input.device, signedText({ head, box }));
+  // 2,000 characters always fit; a long list of `needs` beside them may not.
+  if (sealedSize({ head, box, sig }) > MAX_SEALED_BYTES) throw new RangeError("the message is too long");
+  return { id, head, box, sig };
+}
+
+function sealedSize(m: SealedMessage): number {
+  return JSON.stringify({ head: m.head, box: m.box, sig: m.sig }).length;
 }
 
 function isWrappedKey(raw: unknown): raw is WrappedKey {
@@ -263,8 +270,8 @@ export function parseHead(head: unknown): MessageHead | null {
 export function parseSealed(raw: unknown): SealedMessage | null {
   const m = raw as Record<string, unknown> | null;
   if (!m || typeof m !== "object" || typeof m.head !== "string" || typeof m.box !== "string" || typeof m.sig !== "string") return null;
-  if (m.head.length + m.box.length + m.sig.length > MAX_SEALED_BYTES) return null;
-  return { head: m.head, box: m.box, sig: m.sig };
+  const sealed = { head: m.head, box: m.box, sig: m.sig };
+  return sealedSize(sealed) > MAX_SEALED_BYTES ? null : sealed;
 }
 
 /** Whether the key `sign` signed exactly this head and box. */

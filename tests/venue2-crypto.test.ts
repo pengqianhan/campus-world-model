@@ -242,6 +242,8 @@ describe("a private message", () => {
     expect(parseSealed(long)).toEqual(sent);
     expect(parseSealed({ ...sent, box: "A".repeat(MAX_SEALED_BYTES) })).toBeNull();
     expect(parseSealed({ head: sent.head, box: sent.box })).toBeNull();
+    const needs = Array.from({ length: 20 }, () => "字".repeat(200));
+    await expect(seal(me!, readers, { kind: "text", text: "字".repeat(MAX_TEXT_CHARS), needs })).rejects.toThrow("too long");
     await expect(seal(me!, [], text)).rejects.toThrow();
     await expect(seal(me!, await Promise.all(Array.from({ length: MAX_READERS + 1 }, newDevice)), text)).rejects.toThrow();
   });
