@@ -3,8 +3,8 @@
 > **Status: decided, not built.** The live Venue still speaks `world-venue/1`
 > ([venue-protocol.md](venue-protocol.md)). This document takes its place on the day version 2 goes
 > live, and version 1 stops on that day ([section 11](#11-from-version-1-to-version-2)). The
-> maintainer decided the rules here on 2026-12-23. [Section 13](#13-choices-this-draft-makes) lists
-> the choices this draft adds, which are open until the maintainer agrees.
+> maintainer decided the rules here on 2026-12-23. [Section 13](#13-open-questions) lists what is still
+> open.
 
 ## 1. What it is for
 
@@ -86,9 +86,10 @@ connected.
 ```
 
 - `protocol` is required. Any other version, or none, gets `UPGRADE_REQUIRED` and joins nothing.
-- `kind` is `human`, `agent` or `org`. The first two are what the client says about itself. `org` and
-  `contact` need a signed connection ([4.2](#42-devices-and-keys)): the server refuses an organisation
-  the key does not answer for, and a card the account does not own.
+- `kind` is `human`, `agent` or `org`. The first two are what the client says about itself. `org`,
+  `contact` and an Agent's owner need a signed connection or a signed request
+  ([4.2](#42-devices-and-keys)): the server refuses an organisation the key does not answer for, and a
+  card the account does not own.
 - `name`: 1 to 24 visible characters. A name in use in the room gets a number. The name rule of
   [section 4.4](#44-names) applies.
 - `appearance` is version 1 of `src/shared/appearance.ts`.
@@ -108,14 +109,17 @@ interface Participant {
   appearance: Appearance;
   emote?: { kind: EmoteKind; untilMs: number };
   lastSay?: { text: string; atMs: number };   // only for a receiver who heard it
-  contact?: string;        // id of a contact card, new for each stay
+  contact?: string;        // id of a contact card, new for each stay; an Agent's leads to its owner
+  owner?: string;          // for an Agent: its owner's display name, written by the server
   org?: string;            // the organisation's party id, for kind "org"
   capabilities: string[];  // "say", "emote", "turn_to", "walk_to", "stop"
 }
 ```
 
 A participant id says nothing about who the person is. The room gets no id that is the same on the next
-visit. It can see that a walker with a contact card is signed in, and nothing more about the account.
+visit. It can see that a walker with a contact card is signed in, and nothing more about the account. An
+Agent is the exception: it shows its owner's display name on every visit. Two owners can have the same
+name; the contact card leads to the right one.
 
 ### 3.2 Speaking and moving
 
@@ -163,7 +167,8 @@ the provider's account id and reads nothing else: no email address, no real name
    drops the code, so a link from someone else cannot add their device to your account.
 
 The server keeps the provider's account id as a keyed hash (HMAC-SHA-256, the key is a Worker
-secret). A GitHub account id leads to a public profile; the hash does not.
+secret). A GitHub account id leads to a public profile; the hash does not. If that secret is lost, nobody
+can sign in to an old account.
 
 **The service is for people of 16 and older.** The page says so beside the login; it does not check, and
 it does not ask for a date of birth.
@@ -202,7 +207,7 @@ sig = Ed25519( "world-venue/2 request\n" + METHOD + "\n" + path and query + "\n"
 ```
 
 The server refuses a request more than 5 minutes from its own clock. On a WebSocket (`/live`, and `/ws`
-with `org` or `contact`) the server first sends a random `nonce`, and the client answers with its key id
+with `org`, `contact` or an Agent that has an owner) the server first sends a random `nonce`, and the client answers with its key id
 and `Ed25519("world-venue/2 connect\n" + host + path and query + "\n" + nonce)`.
 
 ### 4.3 Organisations
@@ -295,12 +300,12 @@ with both times, so that a message written before can still be checked.
 
 ```ts
 type Content =
-  | { kind: "text"; text: string; needs?: string[]; basis?: Basis }
+  | { kind: "text"; text: string; needs?: string[]; refers?: true; basis?: Basis }
   | { kind: "propose"; what: string; start: number; end?: number; place?: Place; replaces?: string; basis?: Basis }
   | { kind: "accept" | "decline"; proposal: string; text?: string; basis?: Basis }
   | { kind: "done"; text?: string; basis?: Basis };
 
-type Basis = "owner" | "window" | "assistant";   // see 7.5
+type Basis = "owner" | "record" | "window" | "assistant";   // see 7.5
 type Place = { world: string; label: string; at?: [number, number] };
 ```
 
@@ -309,6 +314,7 @@ type Place = { world: string; label: string; at?: [number, number] };
   library?"]`. The one who answers takes each point in turn, and says "I don't know" where that is
   the answer. In a study of Agents that work for different people, a step that tracks what is still
   missing raised success clearly ([14](#14-sources)).
+- `refers` marks an assistant's "I don't know, I will ask": the owner has to answer.
 - `propose` shows as a card with the time, the place and three buttons: accept, decline, another
   time. "Another time" is a new `propose` with `replaces`.
 - `proposal` and `replaces` are `SHA-256(head + "." + box)` of the proposing message, in the same
@@ -406,13 +412,14 @@ The permission is a statement signed by one of the owner's devices:
 
 ```json
 { "type": "grant", "id": "g_40", "owner": "person_7f3a",
-  "agent": { "id": "k_...", "sign": "...", "box": "..." }, "reads": true,
+  "agent": { "id": "k_...", "sign": "...", "box": "..." },
+  "reads": true, "answers": true,
   "from": 1796099124000, "until": 1798691124000 }
 ```
 
 It travels as `{ head, sig }`, with `head` as in a message and
-`sig = Ed25519("world-venue/2 grant\n" + head)`; `task`, `reading`, `handover` and `end` below in the same way.
-Friends' clients check it against the owner's device keys, so the server cannot make one up. An `end`
+`sig = Ed25519("world-venue/2 grant\n" + head)`; `task`, `reading`, `handover` and `end` below in the same
+way. Friends' clients check it against the owner's device keys, so the server cannot make one up. An `end`
 names the `id` it ends. Clients remember ended ids, so an old statement does not come back.
 
 - It lasts **30 days**. One tap renews it, and one tap ends it at once.
@@ -420,7 +427,10 @@ names the `id` it ends. Clients remember ended ids, so an old statement does not
 - **Every message by it says "Alice's assistant".** The mark comes from the key that signed the
   message and the owner's name, not from a field the Agent fills in, so the assistant cannot turn it
   off.
-- On site an Agent shows its own name and `[Agent]`. It does not show whose it is.
+- **On site an Agent shows whose it is, too:** its own name, `[Agent]` and "Alice's assistant". It takes
+  decisions for its owner, so others can know who that is. The server writes the owner's name, from the
+  signed connection and the permission; the Agent cannot claim an owner. An Agent without one, and one
+  connected by URL, shows "no owner".
 
 ### 7.3 Tasks: contact with strangers
 
@@ -464,24 +474,26 @@ conversation `self`, encrypted like any other. The program obeys only what a dev
 ```ts
 type SelfContent =
   | { kind: "text"; text: string }
-  | { kind: "question"; entry: string; conv: string; why: string }      // by the assistant
+  | { kind: "question"; entry: string; conv: string; why: string }      // by the assistant: may I tell?
+  | { kind: "refer"; conv: string; message: string; note: string }      // by the assistant: please answer
   | { kind: "allow" | "deny"; question: string }                        // by the owner's device
   | { kind: "window"; conv: string; start: number; end: number }        // for one yes in one conversation
   | { kind: "task"; task: string; words: string };
 ```
 
-`question` is the `SHA-256(head + "." + box)` of the message that asked.
+`question` and `message` are the `SHA-256(head + "." + box)` of the message they mean.
+
+**The program holds back only what it holds.** An Agent that has its own way to the owner's calendar, mail
+or files sees all of it, and only its instructions keep it from repeating what it saw. The page says so
+when the owner connects the assistant.
 
 ### 7.5 On what basis
 
-An assistant's message says where its content comes from: `owner` (the owner said this), `window` (a
-time the owner allowed beforehand) or `assistant` (its own judgement). The receiving side shows it.
-It is a claim by the sender, not a proof.
+An assistant's message says where its content comes from: `owner` (the owner said this), `record` (the
+owner's own records, such as a calendar), `window` (a time the owner allowed beforehand) or `assistant`
+(its own judgement). The receiving side shows it. It is a claim by the sender, not a proof.
 
 ### 7.6 Reading and answering
-
-Reading and answering are two things. **The assistant reads the owner's conversations; it answers only
-where it may.**
 
 **Reading.** From the day it is connected, the assistant reads what friends and organisations write to
 its owner, and what the owner writes to them. So it can judge ahead: what is urgent, what fits the
@@ -491,25 +503,31 @@ owner's plans, what an answer could say. It tells the owner, in `self`.
   of it. Messages from before are not sealed for that key, so the assistant does not get them.
 - **The other side knows before it writes.** The conversation shows "Alice's assistant also reads this".
 - The owner can turn reading off, for one conversation or for all:
-  `{ "type": "reading", "id": "r_3", "owner": "person_7f3a", "conv": "c_5e1f", "on": false }`. Then the
-  assistant's key leaves the list of readers.
+  `{ "type": "reading", "id": "r_3", "owner": "person_7f3a", "conv": "c_5e1f", "reads": false }`. Then
+  the assistant's key leaves the list of readers, and it does not answer there either.
 
-**Answering.** For each conversation, each side is either the owner's or the assistant's.
+**Answering.** The assistant is its owner's double: it answers friends and organisations by itself, from
+what it knows about its owner. The permission says so (`"answers": true`).
 
-- The assistant writes only in conversations it opened itself, ones that a task opened, and ones its
-  owner handed over.
-- A hand-over is a signed statement: `{ "type": "handover", "id": "h_9", "owner": "person_7f3a",
+- **It answers from real information** and says which ([7.5](#75-on-what-basis)): what the owner told it,
+  or the owner's own records, such as a calendar.
+- **What it does not know, it does not guess.** It answers "I don't know, I will ask Alice", marks the
+  message `refers`, and puts the question to its owner in `self`. The conversation shows "Waiting for
+  Alice". The same holds for what only the owner decides ([7.4](#74-what-the-owner-decides)).
+- **When the owner writes, the assistant stops answering** in that conversation, and goes on reading. The
+  server refuses its messages there until the owner hands the conversation back. Until then it cannot go
+  on with the same party in a new conversation either.
+- To hand back is a signed statement: `{ "type": "handover", "id": "h_9", "owner": "person_7f3a",
   "conv": "c_5e1f", "agent": "k_...", "max": 100, "from": ..., "until": ... }`.
-- **When the owner writes, the assistant stops answering**, and goes on reading. The server refuses its
-  messages there until the owner hands the conversation back. Until then it cannot go on with the same
-  party in a new conversation either.
 - **At most 100 messages of its own in one conversation.** The server counts them; the other side's
   messages do not count. At 100 it answers the assistant `HANDOVER_ENDED`, and the assistant reports to
   its owner. Handing over again starts a new count, and so does a new conversation. The limit of 500 a
   day for the owner and the assistant together stays above this.
 - The assistant stops earlier when the matter is settled. Each message uses the owner's AI quota.
-- The owner can read everything the assistant sent and received, and can take over at any time.
-- For an organisation, its Agent answers new messages from the start.
+- It answers while the local program runs. When the owner's computer is off, messages wait.
+- The owner can read everything the assistant sent and received, can take over at any time, and can turn
+  answering off, for one conversation or for all, with a `reading` statement that has
+  `"answers": false`.
 
 ### 7.7 Tools
 
@@ -565,11 +583,13 @@ and some depend on the Agent.
 | 3 before an organisation answers | server, counted for the pair of parties |
 | The assistant stops answering when its owner writes; a permission's 30 days | server; the receiver checks the permission too |
 | The assistant reads no conversation where reading is off | the client that seals, by the owner's signed statements |
+| Its answers are true, and it refers what it does not know | **nobody**: the Agent's instructions only; `basis` shows what it claims |
 | Blocks, 7 days, deletion | server |
 | "Alice's assistant" on each message of the assistant's key | receiver, by the key that signed |
 | An agreement needs both owners | receiver, by the keys that signed; for a yes inside a window, the local program of the side that gave it |
 | Acceptance only inside the window | the owner's local program |
 | "Ask me first" information | the owner's local program |
+| Whose an Agent is, on site | server, by the signed connection |
 | That a device's key, or `kind: "human"` on site, is a person and not a program | **nobody** |
 | 2,000 and 80 characters | server by size, receiver by characters |
 | "Public" and "friends" information; what is said aloud | **nobody**: the Agent's instructions only |
@@ -708,32 +728,18 @@ GitHub can be reached by Nanjing University's visitors; and whether Google accep
 account id alone, since its document asks for the profile or the email address beside it. If it does
 not, the server asks for the profile and does not read it.
 
-## 13. Choices this draft makes
+## 13. Open questions
 
-The maintainer's answers do not settle these yet. Each is open until they agree.
+The maintainer agreed to every other choice in this document on 2026-12-23. These three follow from the
+assistant that answers by itself. The text above gives the rule until they are answered.
 
-**What people notice**
-
-1. **A walker is reached by a contact card that is new for each stay** ([6.1](#61-contact-cards)), not by
-   a lasting id. "Add friend" is on for signed-in walkers and can be switched off.
-2. **On site an Agent does not show whose it is.**
-3. **Who comes near later does not get what was said before.** Today they see each person's last words.
-4. **Nobody is told** when a request is declined or a message was read. "Sent" is all a sender sees.
-5. **A new device waits for a yes on an old one** before the person's own copies and the assistant trust
-   it. After friends compared a safety code, a change of devices stops sending until confirmed.
-6. **5 devices and 1 organisation** for each account; deleting the account deletes the organisation.
-7. **Google and GitHub accounts of one person are not joined.**
-8. **The assistant does not answer a friend by itself.** It reads, judges and suggests; the owner answers
-   or hands the conversation over.
-
-**What stays behind the scenes**
-
-9. **Department names are not checked by the server**, only school names: there is no list of
-   departments. A report takes them.
-10. **The provider's account id is kept as a keyed hash**, not as it is. If the Worker's secret is lost, no
-    old account can sign in.
-11. **Reported messages** stay until 30 days after the report is dealt with.
-12. **`/.well-known/agent.json` goes**, because it presents the server as an A2A agent.
+1. **May the assistant agree to an appointment by itself** when the owner's calendar is free? Now: no. It
+   says that the time is free and waits for the owner's tap, unless the time is inside a window the owner
+   allowed beforehand ([7.4](#74-what-the-owner-decides)).
+2. **When does the assistant answer again** after its owner wrote in a conversation? Now: when the owner
+   hands it back ([7.6](#76-reading-and-answering)).
+3. **What may it tell a friend from the calendar?** Now: what the owner put in the group "friends"
+   ([7.4](#74-what-the-owner-decides)).
 
 ## 14. Sources
 

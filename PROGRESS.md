@@ -498,20 +498,23 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
 - **One protocol for people, Agents and organisations, `world-venue/2` (the user, 2026-12-23).**
   Private messages and what happens on site are one protocol, one document and one version
   ([docs/venue-protocol-v2.md](docs/venue-protocol-v2.md)), so that a person, an Agent and an
-  organisation can all write to each other. It is decided, not built; the user settled 44 questions
+  organisation can all write to each other. It is decided, not built; the user settled 53 questions
   in rounds. The answers that change what the site promised before:
   - **Accounts.** Until now the site had none. Login (Google or GitHub) comes only at the first
     friend, private message or booth; the map, walking and speech aloud stay open. The server keeps
-    the provider's account id, and no email address or real name. The service is for people of 16 and older, said beside the login and not checked. A suspended
-    Google or GitHub account cannot sign up again after deleting its account here.
+    the provider's account id, and no email address or real name. The service is for people of 16 and
+    older, said beside the login and not checked. A suspended Google or GitHub account cannot sign up
+    again after deleting its account here.
   - **Private messages are encrypted on the device**, and kept 7 days as ciphertext. The maintainer
     cannot read them, so moderation works by blocks and by the messages a reporter picks. A new
     device has a new key and does not get the old messages.
   - **An Agent is its owner's personal assistant.** It may use what the owner told it to talk with
     others, always marked as the assistant, with at most 100 messages of its own in a conversation. It
-    also reads what friends write to its owner, so that it can judge ahead; the friends see that it
-    does. Appointments, payments and registrations need the owner's tap. Why a small program on the
-    owner's computer: the server must not hold the keys. An Agent connected by URL speaks aloud only.
+    reads what friends write to its owner and answers them by itself from real information, such as a
+    calendar; what it does not know it refers to the owner. Friends see that it reads, and on the map
+    an Agent shows whose it is. Appointments, payments and registrations need the owner's tap. Why a
+    small program on the owner's computer: the server must not hold the keys. An Agent connected by
+    URL speaks aloud only.
   - **Speech aloud stays the group chat of the place** (25 m); nobody further away sees the words.
   - **Version 1 stops on the day version 2 goes live**, without a time for both, and the one-to-one
     `say` that is not encrypted goes with it: only the user's own test Agents used it.
@@ -956,7 +959,7 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
    `cd cloudflare/venue-worker && npx wrangler deploy` again.
 9. **For version 2 of the Venue protocol (2026-12-23).** Before its second step (login and private
    messages) is built:
-   - Agree to or change the choices the draft adds, in
+   - Answer the three open questions in
      [docs/venue-protocol-v2.md](docs/venue-protocol-v2.md), section 13.
    - The law on a minimum age (16, 2026-12-23) has not been looked up yet: check it before the login
      goes live.
