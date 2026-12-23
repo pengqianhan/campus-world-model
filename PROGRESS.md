@@ -498,7 +498,7 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
 - **One protocol for people, Agents and organisations, `world-venue/2` (the user, 2026-12-23).**
   Private messages and what happens on site are one protocol, one document and one version
   ([docs/venue-protocol-v2.md](docs/venue-protocol-v2.md)), so that a person, an Agent and an
-  organisation can all write to each other. It is decided, not built; the user settled 53 questions
+  organisation can all write to each other. It is decided, not built; the user settled 56 questions
   in rounds. The answers that change what the site promised before:
   - **Accounts.** Until now the site had none. Login (Google or GitHub) comes only at the first
     friend, private message or booth; the map, walking and speech aloud stay open. The server keeps
@@ -512,9 +512,11 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
     others, always marked as the assistant, with at most 100 messages of its own in a conversation. It
     reads what friends write to its owner and answers them by itself from real information, such as a
     calendar; what it does not know it refers to the owner. Friends see that it reads, and on the map
-    an Agent shows whose it is. Appointments, payments and registrations need the owner's tap. Why a
-    small program on the owner's computer: the server must not hold the keys. An Agent connected by
-    URL speaks aloud only.
+    an Agent shows whose it is. Appointments, payments and registrations need the owner's tap, also
+    when the calendar is free; from the calendar friends hear only "free" or "not free". When the owner
+    writes, it waits until an hour has passed or the owner hands back. Why a small program on the
+    owner's computer: the server must not hold the keys. An Agent connected by URL speaks aloud
+    only.
   - **Speech aloud stays the group chat of the place** (25 m); nobody further away sees the words.
   - **Version 1 stops on the day version 2 goes live**, without a time for both, and the one-to-one
     `say` that is not encrypted goes with it: only the user's own test Agents used it.
@@ -959,8 +961,6 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
    `cd cloudflare/venue-worker && npx wrangler deploy` again.
 9. **For version 2 of the Venue protocol (2026-12-23).** Before its second step (login and private
    messages) is built:
-   - Answer the three open questions in
-     [docs/venue-protocol-v2.md](docs/venue-protocol-v2.md), section 13.
    - The law on a minimum age (16, 2026-12-23) has not been looked up yet: check it before the login
      goes live.
    - Register the site as an OAuth app with Google and with GitHub, and put the two client secrets

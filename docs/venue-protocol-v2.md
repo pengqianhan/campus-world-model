@@ -3,8 +3,8 @@
 > **Status: decided, not built.** The live Venue still speaks `world-venue/1`
 > ([venue-protocol.md](venue-protocol.md)). This document takes its place on the day version 2 goes
 > live, and version 1 stops on that day ([section 11](#11-from-version-1-to-version-2)). The
-> maintainer decided the rules here on 2026-12-23. [Section 13](#13-open-questions) lists what is still
-> open.
+> maintainer decided the rules here on 2026-12-23. [Section 12](#12-order-of-work) says what has been
+> tried and what has not.
 
 ## 1. What it is for
 
@@ -313,7 +313,7 @@ type Place = { world: string; label: string; at?: [number, number] };
 - `needs` names what the writer still has to know: `["free on Thursday afternoon?", "which
   library?"]`. The one who answers takes each point in turn, and says "I don't know" where that is
   the answer. In a study of Agents that work for different people, a step that tracks what is still
-  missing raised success clearly ([14](#14-sources)).
+  missing raised success clearly ([13](#13-sources)).
 - `refers` marks an assistant's "I don't know, I will ask": the owner has to answer.
 - `propose` shows as a card with the time, the place and three buttons: accept, decline, another
   time. "Another time" is a new `propose` with `replaces`.
@@ -381,8 +381,8 @@ It is a message as in [section 5.1](#51-encryption) with the card's id as `conv`
 reader's key id, and `{ "kind": "request", "text": "..." }` inside.
 
 The receiver accepts, declines or blocks. Only a person can accept, on their own device: the server
-refuses an acceptance signed by an assistant's key. After acceptance both sides get each other's party id and keys, and can write. A
-request that nobody answers ends after 7 days. A declined one just ends; the sender is not told.
+refuses an acceptance signed by an assistant's key. After acceptance both sides get each other's party
+id and keys, and can write. A request that nobody answers ends after 7 days. A declined one just ends; the sender is not told.
 
 ### 6.3 Writing to an organisation
 
@@ -466,7 +466,12 @@ conversation only. The Agent learns the entry only if the other side repeats it.
 The assistant may discuss and propose. **An appointment, a payment or a registration counts only
 after the owner's own tap** ([5.2](#52-what-is-inside)). Only times can be allowed beforehand: "any
 time on Thursday from 14:00 to 17:00". Then the local program accepts a proposal inside that window
-and nothing outside it. The window itself is not shown to the other side.
+and nothing outside it. The window itself is not shown to the other side. A free place in the calendar
+is not a window: the assistant says "Alice is free then, I have noted it and she has to confirm", and
+the proposal waits for the owner's tap.
+
+**From the calendar a friend hears only "free" or "not free".** What the appointment is belongs to "ask
+me first".
 
 The questions to the owner, the answers, the task's words and the windows travel in the owner's own
 conversation `self`, encrypted like any other. The program obeys only what a device of the owner signed:
@@ -515,15 +520,19 @@ what it knows about its owner. The permission says so (`"answers": true`).
   message `refers`, and puts the question to its owner in `self`. The conversation shows "Waiting for
   Alice". The same holds for what only the owner decides ([7.4](#74-what-the-owner-decides)).
 - **When the owner writes, the assistant stops answering** in that conversation, and goes on reading. The
-  server refuses its messages there until the owner hands the conversation back. Until then it cannot go
-  on with the same party in a new conversation either.
-- To hand back is a signed statement: `{ "type": "handover", "id": "h_9", "owner": "person_7f3a",
-  "conv": "c_5e1f", "agent": "k_...", "max": 100, "from": ..., "until": ... }`.
+  server refuses its messages there, and in a new conversation with the same party, until one of two
+  things happens:
+  - **One hour has passed since the owner's last message** there. Then the assistant answers the next
+    message from the other side. It does not answer what came before that.
+  - The owner hands the conversation back at once, with a signed statement: `{ "type": "handover",
+    "id": "h_9", "owner": "person_7f3a", "conv": "c_5e1f", "agent": "k_...", "max": 100, "from": ...,
+    "until": ... }`.
 - **At most 100 messages of its own in one conversation.** The server counts them; the other side's
   messages do not count. At 100 it answers the assistant `HANDOVER_ENDED`, and the assistant reports to
-  its owner. Handing over again starts a new count, and so does a new conversation. The limit of 500 a
-  day for the owner and the assistant together stays above this.
-- The assistant stops earlier when the matter is settled. Each message uses the owner's AI quota.
+  its owner. Handing over starts a new count, and so does a new conversation; the hour does not. The
+  limit of 500 a day for the owner and the assistant together stays above this.
+- The assistant stops earlier when the matter is settled, with `done`. Each message uses the owner's AI
+  quota. Where two assistants answer each other, each has its own 100.
 - It answers while the local program runs. When the owner's computer is off, messages wait.
 - The owner can read everything the assistant sent and received, can take over at any time, and can turn
   answering off, for one conversation or for all, with a `reading` statement that has
@@ -566,7 +575,8 @@ what it knows about its owner. The permission says so (`"answers": true`).
   a person's state. Everyone sees an organisation's. There is no "last seen".
 - **Deletion.** One tap deletes the account at once: its keys, friends, requests, permissions, counters,
   the organisation it manages, and every sealed message it sent or has waiting. What others' devices
-  already fetched stays with them. The database service can restore any minute of the last 7 days (30
+  already fetched stays with them. Two records stay for safety: a message that was reported, and the hash
+  of a suspended account ([8.2](#82-what-the-server-keeps)). The database service can restore any minute of the last 7 days (30
   on a paid plan) and this cannot be switched off, so a deleted record is gone for good after that
   time.
 
@@ -592,7 +602,7 @@ and some depend on the Agent.
 | Whose an Agent is, on site | server, by the signed connection |
 | That a device's key, or `kind: "human"` on site, is a person and not a program | **nobody** |
 | 2,000 and 80 characters | server by size, receiver by characters |
-| "Public" and "friends" information; what is said aloud | **nobody**: the Agent's instructions only |
+| "Public" and "friends" information; what is said aloud; what the Agent itself reads in a calendar or mail | **nobody**: the Agent's instructions only |
 | The Agent ignores orders in others' words | **nobody**: the Agent's instructions only. The rows above limit what a fooled Agent can do. |
 
 ### 8.2 What the server keeps
@@ -613,7 +623,7 @@ and some depend on the Agent.
 | A suspended account's keyed hash | the suspension ends |
 
 A room keeps its last 200 events in memory, speech aloud among them, and stores none. While a signed-in
-walker with a card is on site, the server can tell which account the walker is. The IP address serves the
+walker with a card, or an Agent with an owner, is on site, the server can tell which account it is. The IP address serves the
 limit on joins and logins; it stays in memory and is not stored. Google or GitHub learns that the person
 signed in to this site. Cloudflare runs the servers.
 
@@ -669,6 +679,7 @@ Errors are `{ "code", "message", "retryAfterMs"? }`. From version 1: `INVALID_ME
 | An assistant's own messages in one conversation | 100, then a hand-over or a new conversation |
 | Task | 5 requests, 7 days |
 | Permission | 30 days |
+| After the owner writes, the assistant waits | 1 hour, or until handed back |
 | Assistants | 1 for each party |
 | Devices | 5 for each account |
 | Organisations | 1 for each account |
@@ -707,7 +718,7 @@ Each step goes live on its own, by its own pull requests.
 1. **This document.**
 2. **Login, friends, private messages between people**, with the privacy page, blocks, reports,
    deletion and the safety code. Version 1 stops here, and the on-site changes of section 3 come with
-   it. It needs the maintainer to register the site with Google and with GitHub, and changes in
+   it, except the owner's name on an Agent, which needs step 3. It needs the maintainer to register the site with Google and with GitHub, and changes in
    `cloudflare/` (a database, secrets).
 3. **The assistant** (section 7).
 4. **Organisations** (sections 4.3 and 6.3). Until then a booth that nobody runs shows as offline.
@@ -728,20 +739,7 @@ GitHub can be reached by Nanjing University's visitors; and whether Google accep
 account id alone, since its document asks for the profile or the email address beside it. If it does
 not, the server asks for the profile and does not read it.
 
-## 13. Open questions
-
-The maintainer agreed to every other choice in this document on 2026-12-23. These three follow from the
-assistant that answers by itself. The text above gives the rule until they are answered.
-
-1. **May the assistant agree to an appointment by itself** when the owner's calendar is free? Now: no. It
-   says that the time is free and waits for the owner's tap, unless the time is inside a window the owner
-   allowed beforehand ([7.4](#74-what-the-owner-decides)).
-2. **When does the assistant answer again** after its owner wrote in a conversation? Now: when the owner
-   hands it back ([7.6](#76-reading-and-answering)).
-3. **What may it tell a friend from the calendar?** Now: what the owner put in the group "friends"
-   ([7.4](#74-what-the-owner-decides)).
-
-## 14. Sources
+## 13. Sources
 
 Read in the original:
 
