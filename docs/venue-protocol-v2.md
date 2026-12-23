@@ -165,6 +165,9 @@ the provider's account id and reads nothing else: no email address, no real name
 The server keeps the provider's account id as a keyed hash (HMAC-SHA-256, the key is a Worker
 secret). A GitHub account id leads to a public profile; the hash does not.
 
+**The service is for people of 16 and older.** The page says so beside the login; it does not check, and
+it does not ask for a date of birth.
+
 An account uses one provider. A person who signs in with Google one day and GitHub the next has two
 accounts. Whoever controls the Google or GitHub account can sign in here as that person;
 [section 4.2](#42-devices-and-keys) says how the others notice.
@@ -274,8 +277,8 @@ On the wire:
   `"world-venue/2 wrap\n" + id + "\n" + sender's key id + "\n" + reader's key id`, with no additional
   data. So nobody can sign a copy of your sealed text as theirs.
 - `commit` ties the message to one key. Every reader checks it, and a report can rely on it.
-- `keys` lists the receiver's devices, the sender's own other devices, and an assistant's key when
-  that side has handed the conversation over.
+- `keys` lists the receiver's devices, the sender's own other devices, and the key of an assistant that
+  reads the conversation, on either side ([7.6](#76-reading-and-answering)).
 - `to` is a list. In this version it holds one party. A later version can add groups without a new
   format; until then the server answers `UNSUPPORTED_CAPABILITY` to more than one.
 
@@ -344,7 +347,7 @@ The page that explains private messages says this in plain words.
   that person.
 - **The reader can pass it on.** Whoever can read a message can copy it. An assistant that reads a
   conversation passes it to the AI service its owner uses. The other side sees that an assistant
-  takes part ([7.6](#76-hand-over-and-take-back)).
+  reads it ([7.6](#76-reading-and-answering)).
 
 ## 6. Meeting and contact
 
@@ -403,12 +406,12 @@ The permission is a statement signed by one of the owner's devices:
 
 ```json
 { "type": "grant", "id": "g_40", "owner": "person_7f3a",
-  "agent": { "id": "k_...", "sign": "...", "box": "..." },
+  "agent": { "id": "k_...", "sign": "...", "box": "..." }, "reads": true,
   "from": 1796099124000, "until": 1798691124000 }
 ```
 
 It travels as `{ head, sig }`, with `head` as in a message and
-`sig = Ed25519("world-venue/2 grant\n" + head)`; `task`, `handover` and `end` below in the same way.
+`sig = Ed25519("world-venue/2 grant\n" + head)`; `task`, `reading`, `handover` and `end` below in the same way.
 Friends' clients check it against the owner's device keys, so the server cannot make one up. An `end`
 names the `id` it ends. Clients remember ended ids, so an old statement does not come back.
 
@@ -475,28 +478,38 @@ An assistant's message says where its content comes from: `owner` (the owner sai
 time the owner allowed beforehand) or `assistant` (its own judgement). The receiving side shows it.
 It is a claim by the sender, not a proof.
 
-### 7.6 Hand-over and take-back
+### 7.6 Reading and answering
 
-For each conversation, each side is either the owner's or the assistant's.
+Reading and answering are two things. **The assistant reads the owner's conversations; it answers only
+where it may.**
 
-- The assistant reads and writes only in conversations it opened itself, ones that a task opened, and
-  ones its owner handed over. It never reads the owner's other conversations.
+**Reading.** From the day it is connected, the assistant reads what friends and organisations write to
+its owner, and what the owner writes to them. So it can judge ahead: what is urgent, what fits the
+owner's plans, what an answer could say. It tells the owner, in `self`.
+
+- The permission says so (`"reads": true`), and a friend's client seals for the assistant's key because
+  of it. Messages from before are not sealed for that key, so the assistant does not get them.
+- **The other side knows before it writes.** The conversation shows "Alice's assistant also reads this".
+- The owner can turn reading off, for one conversation or for all:
+  `{ "type": "reading", "id": "r_3", "owner": "person_7f3a", "conv": "c_5e1f", "on": false }`. Then the
+  assistant's key leaves the list of readers.
+
+**Answering.** For each conversation, each side is either the owner's or the assistant's.
+
+- The assistant writes only in conversations it opened itself, ones that a task opened, and ones its
+  owner handed over.
 - A hand-over is a signed statement: `{ "type": "handover", "id": "h_9", "owner": "person_7f3a",
-  "conv": "c_5e1f", "agent": "k_...", "max": 100, "from": ..., "until": ... }`. From then on the other
-  side's client seals for the assistant's key too, and shows "Alice's assistant reads this
-  conversation".
-- **When the owner writes, the assistant stops.** The server refuses its messages there until the
-  owner hands the conversation back.
-- **At most 100 messages.** The server counts every message in the conversation, by both sides, from the
-  hand-over on, or from the first message where the assistant opened it. At 100 it answers the assistant
-  `HANDOVER_ENDED`, and the assistant reports to its owner. Handing over again starts a new count.
-- After an owner's message, a take-back or the 100, the assistant's key leaves the list of readers. It
-  cannot open another conversation with the same party until the owner hands one over. With a new
-  hand-over the owner's page can pass on, in `self`, the messages it missed.
+  "conv": "c_5e1f", "agent": "k_...", "max": 100, "from": ..., "until": ... }`.
+- **When the owner writes, the assistant stops answering**, and goes on reading. The server refuses its
+  messages there until the owner hands the conversation back. Until then it cannot go on with the same
+  party in a new conversation either.
+- **At most 100 messages of its own in one conversation.** The server counts them; the other side's
+  messages do not count. At 100 it answers the assistant `HANDOVER_ENDED`, and the assistant reports to
+  its owner. Handing over again starts a new count, and so does a new conversation. The limit of 500 a
+  day for the owner and the assistant together stays above this.
 - The assistant stops earlier when the matter is settled. Each message uses the owner's AI quota.
 - The owner can read everything the assistant sent and received, and can take over at any time.
-- A new message from a friend goes to the owner first. A switch sends it to the assistant first; it
-  is off at the start. For an organisation it goes to its Agent first.
+- For an organisation, its Agent answers new messages from the start.
 
 ### 7.7 Tools
 
@@ -520,8 +533,11 @@ For each conversation, each side is either the owner's or the assistant's.
 - **Report.** The reporter picks messages and sends them to the maintainer with a reason. For each
   one the client sends the sealed message and its one message key. So the maintainer can check that
   this party signed exactly these words, and cannot read any other message. When the signing device was
-  removed more than 7 days ago, the report says "cannot be verified". The maintainer can suspend an
-  account.
+  removed more than 7 days ago, the report says "cannot be verified".
+- **Suspension.** The maintainer can suspend an account. What is suspended is the Google or GitHub
+  account, by its keyed hash: the server has no email address to suspend. The hash stays while the
+  suspension lasts, also when the owner deletes the account here, so the same login cannot come back. A
+  person with another Google or GitHub account can.
 - **Safety code.** Two friends can compare 60 digits, in person or by phone. Each party has
   30: `SHA-256("world-venue/2 safety\n" + party id + "\n" + its device key ids, sorted, one per line)`
   as a number, modulo 10^30, in groups of five. The part of the smaller party id comes first. The same
@@ -545,8 +561,10 @@ and some depend on the Agent.
 | --- | --- |
 | 25 m, speech limits, room size, no `to` in `say` | server |
 | Only a signed-in party sends; only a person accepts a friend | server, by the key that signed |
-| 500 messages, 20 requests, 5 for each task, 3 before an organisation answers, 100 in a hand-over | server, from the envelope; the last two are counted for the pair of parties |
-| The assistant stops when its owner writes; a permission's 30 days | server; the receiver checks the permission too |
+| 500 messages, 20 requests, 5 for each task, 100 of an assistant in one conversation | server, from the envelope |
+| 3 before an organisation answers | server, counted for the pair of parties |
+| The assistant stops answering when its owner writes; a permission's 30 days | server; the receiver checks the permission too |
+| The assistant reads no conversation where reading is off | the client that seals, by the owner's signed statements |
 | Blocks, 7 days, deletion | server |
 | "Alice's assistant" on each message of the assistant's key | receiver, by the key that signed |
 | An agreement needs both owners | receiver, by the keys that signed; for a yes inside a window, the local program of the side that gave it |
@@ -565,7 +583,7 @@ and some depend on the Agent.
 | Each device's public keys, a label such as "Chrome on Windows" (shown to the owner only), date | 7 days after the device is removed: its last messages need the keys |
 | An organisation's name, text, website, proof and manager | it or the account is deleted |
 | Friends, blocks, conversations (members, who answers, count) | removed, or the account is deleted |
-| Permissions, tasks, hand-overs | 7 days after they end |
+| Permissions, tasks, hand-overs, reading switched off | 7 days after they end |
 | Contact cards, each with the account it belongs to | 24 hours on the walk, 7 days for a link |
 | A login that was started | 10 minutes |
 | Friend requests | answered, or 7 days |
@@ -602,6 +620,7 @@ All under `/api/v2`. All are signed except `login/*` and `GET /orgs`.
 | `PUT`, `DELETE /agent` | permission | device; the assistant may end its own |
 | `POST /tasks`, `DELETE /tasks/:id` | tasks | device |
 | `PUT`, `DELETE /conversations/:id/handover` | hand-over and take-back | device; the assistant may end its own |
+| `PUT /conversations/:id/reading`, `PUT /agent/reading` | reading on or off, for one or for all | device |
 | `POST /blocks`, `DELETE /blocks/:party`, `POST /reports` | safety | device |
 | `GET /orgs`, `POST /orgs`, `PATCH /orgs/:id`, `POST /orgs/:id/check` | list, make, change, check the file | device |
 
@@ -627,7 +646,7 @@ Errors are `{ "code", "message", "retryAfterMs"? }`. From version 1: `INVALID_ME
 | Private messages | 500 a day for each party, its assistant's included |
 | Friend requests | 20 a day, 80 characters each |
 | To an organisation before it answers | 3 |
-| Messages in one hand-over | 100 |
+| An assistant's own messages in one conversation | 100, then a hand-over or a new conversation |
 | Task | 5 requests, 7 days |
 | Permission | 30 days |
 | Assistants | 1 for each party |
@@ -691,37 +710,30 @@ not, the server asks for the profile and does not read it.
 
 ## 13. Choices this draft makes
 
-The maintainer's 40 answers do not settle these. Each is open until they agree.
+The maintainer's answers do not settle these yet. Each is open until they agree.
 
 **What people notice**
 
 1. **A walker is reached by a contact card that is new for each stay** ([6.1](#61-contact-cards)), not by
    a lasting id. "Add friend" is on for signed-in walkers and can be switched off.
-2. **The assistant reads only what it was given**: conversations it opened, that a task opened, or that
-   were handed over. New messages from friends go to the owner first, unless a switch is on.
-3. **The 100 messages count both sides together**, and for the pair of parties: a fooled assistant cannot
-   start again in a new conversation.
-4. **On site an Agent does not show whose it is.**
-5. **Who comes near later does not get what was said before.** Today they see each person's last words.
-6. **A suspended person cannot come back with the same login.** For this the server keeps the keyed hash
-   of a suspended account, also after its owner deletes it. Without this, deletion undoes a suspension.
-7. **Nobody is told** when a request is declined or a message was read. "Sent" is all a sender sees.
-8. **Department names are not checked by the server**, only school names: there is no list of
-   departments. A report takes them.
+2. **On site an Agent does not show whose it is.**
+3. **Who comes near later does not get what was said before.** Today they see each person's last words.
+4. **Nobody is told** when a request is declined or a message was read. "Sent" is all a sender sees.
+5. **A new device waits for a yes on an old one** before the person's own copies and the assistant trust
+   it. After friends compared a safety code, a change of devices stops sending until confirmed.
+6. **5 devices and 1 organisation** for each account; deleting the account deletes the organisation.
+7. **Google and GitHub accounts of one person are not joined.**
+8. **The assistant does not answer a friend by itself.** It reads, judges and suggests; the owner answers
+   or hands the conversation over.
 
 **What stays behind the scenes**
 
-9. **The provider's account id is kept as a keyed hash**, not as it is. If the Worker's secret is lost, no
-   old account can sign in.
-10. **Google and GitHub accounts of one person are not joined.**
-11. **A new device waits for a yes on an old one** before the person's own copies and the assistant trust
-    it. After friends compared a safety code, a change of devices stops sending until confirmed.
-12. **5 devices and 1 organisation** for each account; deleting the account deletes the organisation.
-13. **Reported messages** stay until 30 days after the report is dealt with.
-14. **`/.well-known/agent.json` goes**, because it presents the server as an A2A agent.
-
-And one question without a proposal: **should there be a minimum age?** Strangers can meet here and
-write to each other. The privacy page of step 2 has to say who the service is for.
+9. **Department names are not checked by the server**, only school names: there is no list of
+   departments. A report takes them.
+10. **The provider's account id is kept as a keyed hash**, not as it is. If the Worker's secret is lost, no
+    old account can sign in.
+11. **Reported messages** stay until 30 days after the report is dealt with.
+12. **`/.well-known/agent.json` goes**, because it presents the server as an A2A agent.
 
 ## 14. Sources
 
