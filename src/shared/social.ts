@@ -53,6 +53,9 @@ export interface SocialEntity {
   carried?: true;
 }
 
+/** Milliseconds the live room's notice stays (RoomNotice.tsx): twice as long as its 32 words take to read. */
+export const ROOM_NOTICE_MS = 16_000;
+
 const URL_CTRL_RE = /[\x00-\x1f\x7f]/;
 
 /** Validates a booth/club homepage URL (`http://` or `https://`, rejecting control chars and credentials). */

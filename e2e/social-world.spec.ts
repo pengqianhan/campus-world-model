@@ -1,7 +1,7 @@
 import { type BrowserContext, type Page, expect, test } from "@playwright/test";
 import { createVenueServer } from "../scripts/venue/server.ts";
 import { randomBoothAppearance } from "../src/shared/appearance.ts";
-import { expectRealRender, open, roomSockets, shot } from "./helpers.ts";
+import { expectRealRender, holdRoomNotice, open, roomSockets, shot } from "./helpers.ts";
 
 test("zero-gate campus landing, 1-screen Booth Studio with residential exclusion, 2-tab Plaza & Vibe Coding Club", async ({ page }) => {
   await page.addInitScript(() => {
@@ -452,6 +452,8 @@ test("the map joins no live room, but for a booth placed there; Street Walk join
     try {
       await useVenue(ctxA, url);
       await useVenue(ctxB, url);
+      await holdRoomNotice(ctxA);
+      await holdRoomNotice(ctxB);
       await ctxB.addInitScript((appearance) => {
         if (!location.origin.startsWith("http")) return;
         const booth = { id: "booth-1", name: "Indie Builders", role: "org", presence: "offline-anchor", movable: false, at: [-38, 214], heading: 0, bio: "", tags: [], appearance, menuItems: [] };
@@ -553,6 +555,7 @@ test("Study Quest is the same walk: it joins the live room and says so", async (
   test.slow();
   await withVenue(async (url) => {
     await useVenue(page, url);
+    await holdRoomNotice(page);
     const sockets = roomSockets(page);
     await open(page, "?game=1&light=day&time=preview&date=2026-03-20&t=15:00");
     await expect(page.locator("#game-panel")).toBeVisible({ timeout: 45_000 });
