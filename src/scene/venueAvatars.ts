@@ -485,8 +485,7 @@ export class VenueAvatars {
     }
 
     const ring = p.kind === "agent" ? AGENT_RING_COLOUR : this.host.ringColour();
-    const figure = new Figure(ring);
-    figure.setAppearance(appearance);
+    const figure = new Figure(ring, appearance);
     figure.root.userData.venuePickId = p.id;
     const pickProxy = createAvatarPickMesh(p.id);
     figure.root.add(pickProxy);
@@ -495,9 +494,8 @@ export class VenueAvatars {
   }
 
   private createClerk(id: string, appearance: Appearance): Figure {
-    const clerk = new Figure(AGENT_RING_COLOUR);
+    const clerk = new Figure(AGENT_RING_COLOUR, { ...appearance, entityKind: "person" });
     clerk.setRingVisible(false);
-    clerk.setAppearance({ ...appearance, entityKind: "person" });
     clerk.root.position.set(...CLERK_SPOT);
     clerk.root.userData.venuePickId = id;
     return clerk;

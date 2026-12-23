@@ -8,7 +8,7 @@ import type { Words } from "../../src/shared/school.ts";
 import type { Building, CampusData, Layer, Meta } from "../../src/shared/types.ts";
 import { socialOf } from "../../src/shared/socialPlaces.ts";
 import { lookupWords, overlayWords } from "../../src/shared/words.ts";
-import { expectRealRender, open, openStrip, params, settle, shot } from "../helpers.ts";
+import { bodyRequests, expectRealRender, open, openStrip, params, settle, shot } from "../helpers.ts";
 
 const SCHOOL = process.env.SCHOOL || "uoa";
 const DAY = "?light=day&time=preview&date=2026-03-20&t=15:00";
@@ -102,6 +102,7 @@ test(`${SCHOOL}: the main buildings carry labels with their codes`, async ({ pag
 
 test(`${SCHOOL}: Street Walk starts on open ground beside the school's own first place (src/schools/<id>/social.ts), facing it`, async ({ page }) => {
   const social = socialOf(SCHOOL)!;
+  const asked = bodyRequests(page);
   await open(page, DAY);
   await page.locator("#view-mode-walk").click();
   const walker = () =>
@@ -113,6 +114,8 @@ test(`${SCHOOL}: Street Walk starts on open ground beside the school's own first
   await expectRealRender(page, 12);
   // The cover over a starting walk (WalkLoader.tsx) lifts once its buildings are in, before the picture is taken.
   await expect(page.locator("#walk-loader")).toHaveCount(0, { timeout: 45_000 });
+  // A visitor's own figure is drawn from code, so neither the map nor the walk downloads the 2 MB body.
+  expect(asked()).toBe(0);
   await shot(page, `schools-${SCHOOL}-walk-start`);
 });
 

@@ -274,8 +274,7 @@ class Walker {
     this.at = at;
     this.heading = heading;
     this.yaw = heading;
-    this.figure = new Figure(ring);
-    if (name === "Walker") this.figure.setAppearance(localAppearance());
+    this.figure = new Figure(ring, name === "Walker" ? localAppearance() : undefined);
     this.nameLabel = { id: `walker:${name}`, x: 0, y: 0, z: 0, text: name, priority: 9e6, className: "lbl-walker" };
     this.sayLabel = { id: `say:${name}`, x: 0, y: 0, z: 0, text: "", priority: 1e7, className: "lbl-say" };
   }

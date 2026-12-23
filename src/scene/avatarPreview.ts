@@ -173,13 +173,15 @@ export function mountAvatarPreview(
 
       const wantClerk = look.booth?.hasClerk !== false;
       if (wantClerk) {
-        if (!clerkFigure) {
-          clerkFigure = new Figure(PERSON_RING);
+        const clerkLook: Appearance = { ...look, entityKind: "person" };
+        if (clerkFigure) {
+          clerkFigure.setAppearance(clerkLook);
+        } else {
+          clerkFigure = new Figure(PERSON_RING, clerkLook);
           clerkFigure.setRingVisible(false);
           clerkFigure.root.position.set(...CLERK_SPOT);
           boothRoot.add(clerkFigure.root);
         }
-        clerkFigure.setAppearance({ ...look, entityKind: "person" });
       } else if (clerkFigure) {
         boothRoot.remove(clerkFigure.root);
         clerkFigure.dispose();
@@ -200,12 +202,13 @@ export function mountAvatarPreview(
         clerkFigure = undefined;
       }
 
-      if (!personFigure) {
-        personFigure = new Figure(PERSON_RING);
+      if (personFigure) {
+        personFigure.setAppearance(look);
+      } else {
+        personFigure = new Figure(PERSON_RING, look);
         personFigure.setRingVisible(false);
         stage.add(personFigure.root);
       }
-      personFigure.setAppearance(look);
       floor.scale.setScalar(1);
       framePersonStage(snapCamera);
     }
