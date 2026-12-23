@@ -738,7 +738,7 @@ oldest of more than 10 from one device. Code 4503 means that the server could no
 | Contact cards | 50 at once for each account |
 | Reports | 10 a day, 20 messages each |
 | Logins | 12 a minute for each IP address |
-| Signed requests | 10,000 a day for each account, up to 1,000 at once |
+| Signed requests | 1,000 at once for each account, then one every 9 seconds |
 | Live connections | 10 for each device |
 | To an organisation before it answers | 3 |
 | An assistant's own messages in one conversation | 100, then a hand-over or a new conversation |
@@ -748,6 +748,9 @@ oldest of more than 10 from one device. Code 4503 means that the server could no
 | Assistants | 1 for each party |
 | Devices | 5 for each account |
 | Organisations | 1 for each account |
+
+The counts of logins and of signed requests are kept in memory. They start again when nobody has used the server
+for some ten seconds and it slept. So they slow a flood and do not end it.
 
 **What the free plan carries.** Cloudflare's free database plan allows 100,000 written rows a day,
 and counts an index entry and a deletion as rows too. One message takes six over its life: five when it is

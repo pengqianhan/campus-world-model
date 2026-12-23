@@ -49,7 +49,10 @@ export const LIMITS = {
   labelChars: 40,
   liveCards: 50,
   loginsPerMinute: 12,
-  /** Signed requests of an account: so many at once, and the store of them fills up again at so many a day. */
+  /**
+   * Signed requests of an account: so many at once, and the store of them fills up again at so many a day. Like the
+   * logins it is counted in memory, so the count starts again when the host has slept: it slows a flood and is no quota.
+   */
   callsAtOnce: 1000,
   callsPerDay: 10_000,
   /** Live connections of one device. */
@@ -217,7 +220,7 @@ export class VenueAccounts {
     return { caller, body };
   }
 
-  /** Keeps one account from using up what the whole site has for a day. In memory: it needs no more than that. */
+  /** Slows an account whose program runs wild. */
   private limitCalls(account: string, now: number): void {
     const each = DAY / LIMITS.callsPerDay;
     const left = callsLeft(this.calls.get(account), now);
