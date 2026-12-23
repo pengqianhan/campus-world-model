@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
+    "hooks": "node scripts/install-hooks.ts",
     "data:fetch": "tsx scripts/schools/uoa/fetch-mapsindoors.ts && tsx scripts/fetch-osm.ts && tsx scripts/fetch-terrain.ts",
     "data:build": "tsx scripts/build-data.ts",
     "data:classes": "tsx scripts/schools/uoa/fetch-classes.ts",

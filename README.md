@@ -98,6 +98,7 @@ npm run dev        # http://localhost:5273/campus-world-model/
 | `npm run typecheck` | TypeScript check |
 | `npm run build` | Production build into `dist/` |
 | `npm run e2e` | Playwright tests against the built site |
+| `npm run hooks` | Once in each clone: Git then refuses a push that holds private data, such as a path with your user name |
 | `SCHOOL=<id> npm run build` | Build another school's map, such as `SCHOOL=aut`, into `dist-<id>/` |
 
 The site is static: three.js, Preact and Vite, with a data pipeline in TypeScript. Every merge

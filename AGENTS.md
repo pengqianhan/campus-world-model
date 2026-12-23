@@ -45,6 +45,10 @@ These bind every change, whoever or whatever wrote it.
 Work on a branch and open a pull request against `main`; `main` takes changes no other way. The
 maintainer merges.
 
+Run `npm run hooks` once in a clone, so that Git refuses a push that holds private data. Add files to a
+commit by name, and read the list before you push. When a push is refused, take the data out of the
+commit that has it; `--no-verify` is for the person at the computer to decide.
+
 The campus map's snapshots stay with the maintainer, so a fresh clone cannot run
 `npm run data:build`, and a contributor does not fetch new snapshots to get round that. A change
 that needs the data rebuilt changes the pipeline's code, says in its first line that it needs a
