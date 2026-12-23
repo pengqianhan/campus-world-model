@@ -341,7 +341,8 @@ export class Figure {
   /** The lean (radians ahead, and over to its right), and how fast each changes. */
   private sway = { x: 0, vx: 0, z: 0, vz: 0 };
 
-  constructor(ringColour: number) {
+  /** `look`: what it wears from the start. Without one it wears the rigged body, which is a download of 2 MB. */
+  constructor(ringColour: number, look: unknown = defaultAppearance) {
     // A ring on the ground round the feet, so the walker can be found from above.
     const ringGeometry = new RingGeometry(0.75, 1.05, 32);
     ringGeometry.rotateX(-Math.PI / 2);
@@ -366,7 +367,7 @@ export class Figure {
     this.xrayMaterial.customProgramCacheKey = () => "walker-xray";
     this.root.userData.noPick = true;
     this.ring.userData.noPick = true;
-    void this.loadGlbBody("student").catch(() => { this.changed = true; });
+    this.setAppearance(look);
   }
 
   /** Whether the body has arrived and is drawn. */

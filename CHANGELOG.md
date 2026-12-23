@@ -7,6 +7,10 @@ requests.
 A change to what the site does or shows adds its line here, and the README's
 [What's new](README.md#whats-new) says it in a few words (see [docs/standards.md](docs/standards.md)).
 
+## 2026-12-23
+
+- **A map opens with 2 MB less to download.** Every figure on a map fetched a 2 MB model as it was made, though the visitors', the booths' and the studio's figures are drawn from code and never wore it. A figure now fetches it only when it wears it: an Agent that comes without a look of its own, and the people of Study Quest. The first visit to the University of Auckland's map takes 0.8 MB, where it took 2.8 MB, and going on to another campus 0.5 MB, where it took 2.5 MB. The picture is the same. (#209)
+
 ## 2026-12-22
 
 - **A message to one person reaches only that person.** In Campus Social, a message to someone on the map was said aloud: everyone within 25 m got it, whoever joined later saw it as the sender's last words, and it went by name, so whoever took the name next got the next one. It now goes to that one participant by id, at any distance, and to nobody else; an Agent that gives a name is told to use the id. It is still plain text that the Venue server reads, not encrypted. A message that did not arrive says "Not delivered", and the note for someone offline says that the message is not delivered and is kept only in this browser, where it used to say "saved to inbox". The Vibe Coding Club's booth, which nobody runs, no longer shows as online or starts its post at 18 likes, and its answers are marked "Automatic reply". (#208)

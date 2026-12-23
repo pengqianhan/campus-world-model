@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { open, shot } from "./helpers.ts";
+import { bodyRequests, open, shot } from "./helpers.ts";
 import { appearanceKey, type Appearance } from "../src/shared/appearance.ts";
 import type { CampusScene } from "../src/scene/CampusScene.ts";
 
 test("the modular wardrobe & accessories survive a reload, a second walker, and view toggles without game HUD", async ({ page }) => {
+  const asked = bodyRequests(page);
   await open(page, "?walk=-12,214&view=follow&light=day&time=preview&date=2026-03-20&t=15:00");
   await expect(page.locator("#game-radar")).toHaveCount(0);
   await page.locator("#identity-capsule button").first().click();
@@ -26,10 +27,14 @@ test("the modular wardrobe & accessories survive a reload, a second walker, and 
     glassesId: "visor",
     beardId: "goatee",
   });
+  // The walker, the booth's clerk and the studio's figure are drawn from code: none of them asks for the
+  // 2 MB body. A second walker wears it, and asks for it then.
+  expect(asked()).toBe(0);
   await page.evaluate(() => {
     (window.__scene as unknown as CampusScene).walkers.spawn("Peer", [-11, 216], 145);
   });
   await page.waitForFunction(() => (window.__scene as unknown as CampusScene).walkers.figure("Peer")?.ready);
+  expect(asked()).toBe(1);
   const separate = await page.evaluate(() => {
     const world = (window.__scene as unknown as CampusScene).walkers;
     const peer = world.figure("Peer")!;

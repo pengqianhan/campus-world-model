@@ -80,6 +80,18 @@ export async function open(page: Page, query = "", firstFrames = 30_000): Promis
 }
 
 /**
+ * How many times the page has asked for the walkers' rigged body, models/student.glb (2 MB), from this
+ * call on. A figure drawn from code, as a visitor's own is, does without it.
+ */
+export function bodyRequests(page: Page): () => number {
+  let asked = 0;
+  page.on("request", (r) => {
+    if (new URL(r.url()).pathname.endsWith("/models/student.glb")) asked++;
+  });
+  return () => asked;
+}
+
+/**
  * Waits for data, the first frames, and any camera animation to finish. The first frames get `firstFrames` (30 s):
  * longer where they compile every shader again, as fog does, which software WebGL on CI's two cores can take
  * well over that for (the page paints nothing meanwhile).
