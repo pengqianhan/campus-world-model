@@ -75,11 +75,7 @@ declare global {
  * the first frames may take; see settle.
  */
 export async function open(page: Page, query = "", firstFrames = 30_000): Promise<void> {
-  // A walk joins the campus's live room. A test that names no server of its own gets one that cannot exist, so that
-  // a run against the deployed site never stands among its visitors.
-  await page.addInitScript(() => {
-    if (location.origin.startsWith("http") && !localStorage.getItem("campus-venue:url")) localStorage.setItem("campus-venue:url", "https://venue.invalid");
-  });
+  await awayFromVisitors(page);
   await page.goto(`./${query}`);
   await settle(page, firstFrames);
 }
@@ -94,6 +90,16 @@ export function bodyRequests(page: Page): () => number {
     if (new URL(r.url()).pathname.endsWith("/models/student.glb")) asked++;
   });
   return () => asked;
+}
+
+/**
+ * A walk joins the campus's live room. A page that names no server of its own gets one that cannot exist, so that a
+ * run against the deployed site never stands among its visitors. For a test that starts a walk without open().
+ */
+export async function awayFromVisitors(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    if (location.origin.startsWith("http") && !localStorage.getItem("campus-venue:url")) localStorage.setItem("campus-venue:url", "https://venue.invalid");
+  });
 }
 
 /** The live room's sockets the page has opened from this call on, and how many of them are open now. */

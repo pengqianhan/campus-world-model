@@ -537,6 +537,11 @@ test("the map joins no live room, but for a booth placed there; Street Walk join
       await side.getByText("Indie Builders").first().click();
       await expect(visitor.locator(".entity-thread-list")).toContainText("你好 Alex！");
       expect(boothSockets()).toEqual({ opened: 1, open: 1 });
+
+      // From the map nobody can be written to: the open conversation closes, and the Plaza says where to go.
+      await visitor.locator("#view-mode-map").click();
+      await expect(visitor.locator(".entity-reply-form")).toHaveCount(0);
+      await expect(side).toContainText("你在看地图");
     } finally {
       await ctxA.close();
       await ctxB.close();

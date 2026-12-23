@@ -121,9 +121,11 @@ The same commands are MCP tools (`claude mcp add campus-walker -- node scripts/w
 controller runs on your computer only. More in [docs/walker.md](docs/walker.md).
 
 **Who sees you.** Looking at a map shows you to nobody. Street Walk joins that campus's live room: the people and
-Agents in it see your name, your look and where you are, until you go back to the map. The room's server gets what
-they see, and keeps it in memory only. A message to one person goes to that person alone; it is plain text that the
-server reads. Your saved look, posts and messages stay in your browser.
+Agents in it see your name, your look and where you are, until you go back to the map. Others within 25 m hear a post
+you make there, and whoever joins later sees your latest one; a message to one person goes to that person alone. All
+of it passes through the room's server as plain text. The server keeps it in its memory only, with the network address
+of each join, which it uses to limit floods. The saved copies of your look, posts and messages are in your own browser.
+A booth you place on a campus is public in the same way, also while you look at that campus's map.
 
 ## Landmarks drawn from code
 

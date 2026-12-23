@@ -1,6 +1,6 @@
 // The walker: a made-up figure a visitor or an agent walks round the campus, and its views.
 import { devices, expect, test, type Page } from "@playwright/test";
-import { expectRealRender, open, settle, shot } from "./helpers.ts";
+import { awayFromVisitors, expectRealRender, open, settle, shot } from "./helpers.ts";
 
 type Reply = Record<string, unknown> & { error?: string };
 
@@ -518,6 +518,7 @@ test("a walk the address asks for starts when the data comes in before the scene
       expect([q.get("walk"), q.get("view")], url).toEqual(["1", "follow"]);
     }
   };
+  await awayFromVisitors(page);
   await page.goto(`./?walk=1&view=follow&${QUERY}`);
   await expect(page.locator(".splash")).toHaveCount(0);
   // The data is in, and not a frame has been drawn.
@@ -549,6 +550,7 @@ test("walked on by hand, the view comes round behind the walker, however long a 
   // through a second and a half after the last.
   await page.clock.install();
   await page.clock.pauseAt(Date.now() + 1000);
+  await awayFromVisitors(page);
   await page.goto(`./?walk=1&view=follow&${QUERY}`);
   await expect(page.locator(".splash")).toHaveCount(0);
   // Frame by frame until the walker stands in its view, seen from behind.
@@ -573,6 +575,7 @@ test("a walker view that stands still is drawn once, however long a frame takes"
   // (#53). Here the page's clock stands still, and frames are let through a second and a half apart.
   await page.clock.install();
   await page.clock.pauseAt(Date.now() + 1000);
+  await awayFromVisitors(page);
   await page.goto(`./?walk=1&game=1&view=eyes&${QUERY}`);
   await expect(page.locator(".splash")).toHaveCount(0);
   await expect

@@ -33,7 +33,8 @@ only one in Street Walk: the top bar's gear is gone there, and on a phone, which
 opens that page instead.
 
 **The live room** (from 2026-12-23): a walk is in the campus's live room, and the map is not. Street Walk, `?walk=1`,
-"Go there" in Campus Social and Study Quest all start the same walk, so each of them joins; Back to 3D Map leaves, and
+"Go there" in Campus Social and Study Quest all start the same walk, so each of them joins, and so does a walker that
+an agent puts on the page with the commands below; Back to 3D Map leaves, and
 the others stop seeing the visitor at once (`inRoom` in `src/app/social.ts`). A notice says so at each start
 (`src/ui/RoomNotice.tsx`). The room's server gets the visitor's name ("Visitor" if none), look and position, at up to
 10 Hz as they move, and shows them to everyone in the room; a post is heard within 25 m, and whoever joins later sees

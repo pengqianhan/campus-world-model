@@ -201,6 +201,18 @@ describe("being in the live room", () => {
     expect(thread[0]!.fromId).toBe("local-self");
     expect(social.unreadTotal.value).toBe(2);
   });
+
+  it("over, a message to someone who was there is marked as not delivered, and is not sent", () => {
+    walkerOn.value = true;
+    const ws = welcome("p_1");
+    walkerOn.value = false;
+    const sent = ws.sent.length;
+    social.sendEntityMessage("p_bob", "Are you still there?");
+    const mine = social.socialThreads.value.p_bob?.find((m) => m.text === "Are you still there?");
+    expect(mine).toMatchObject({ fromId: "local-self", undelivered: true });
+    expect(ws.sent.length).toBe(sent);
+    expect(open()).toHaveLength(0);
+  });
 });
 
 describe("what the site says about it", () => {
