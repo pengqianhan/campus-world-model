@@ -57,7 +57,7 @@ export function cleanName(input: unknown): { name: string } | { problem: NamePro
   const name = input
     .normalize("NFC")
     .replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " ")
-    .replace(/[\p{Cf}\p{Co}\p{Cn}\p{Cs}]/gu, (c) => (c === "‍" ? c : ""))
+    .replace(/[\p{Cf}\p{Co}\p{Cn}\p{Cs}]/gu, (c) => (c === "\u200D" ? c : ""))
     .replace(/\s+/gu, " ")
     .trim();
   const length = [...name].length;

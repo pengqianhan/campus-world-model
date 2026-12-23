@@ -42,3 +42,5 @@ GOAL.md
 
 # Local client-side memory for Campus Venue MCP agents.
 .venue-memory/
+# What wrangler leaves behind: bundles with local paths, and where this computer connects from.
+.wrangler/

@@ -4,9 +4,22 @@ compatibility_date = "2026-01-01"
 
 [durable_objects]
 bindings = [
-  { name = "VENUE_ROOM", class_name = "VenueRoomDO" }
+  { name = "VENUE_ROOM", class_name = "VenueRoomDO" },
+  { name = "VENUE_ACCOUNTS", class_name = "VenueAccountsDO" }
 ]
 
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["VenueRoomDO"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["VenueAccountsDO"]
+
+# Accounts need a D1 database, which the maintainer makes once (README, "Accounts"). Until these lines have its id the
+# Worker offers no accounts, and the rooms work as before. An id that does not exist would stop every deployment.
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "world-venue"
+# database_id = "<the id that `npx wrangler d1 create world-venue` prints>"
+# migrations_dir = "migrations"

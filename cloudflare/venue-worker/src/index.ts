@@ -21,6 +21,7 @@ import {
   buildNandaAgentFacts,
   handleMcpRequest,
 } from "../../../src/shared/venueMcp.ts";
+import { handleAccounts, loginProviders } from "./accounts.ts";
 import type {
   CFResponseInit,
   CFWebSocket,
@@ -28,6 +29,8 @@ import type {
   ExecutionContext,
   VenueWorkerEnv,
 } from "./cf-types.d.ts";
+
+export { VenueAccountsDO } from "./accounts.ts";
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -486,11 +489,14 @@ export class VenueRoomDO {
 
 export default {
   async fetch(request: Request, env: VenueWorkerEnv, _ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(request.url);
+    // Accounts and private messages of world-venue/2. The rooms below are still world-venue/1.
+    if (url.pathname.startsWith("/api/v2/")) return handleAccounts(request, env);
+
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
 
-    const url = new URL(request.url);
     const school = queryWorldParam(url);
     const room = normalizeVenueId(url.searchParams.get("room"), "main");
 
@@ -499,6 +505,7 @@ export default {
         ok: true,
         protocol: VENUE_PROTOCOL,
         runtime: "cloudflare-workers",
+        accounts: loginProviders(env),
       });
     }
 
