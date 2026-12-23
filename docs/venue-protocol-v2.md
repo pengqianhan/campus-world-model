@@ -1,6 +1,6 @@
 # World Venue Protocol 2 (`world-venue/2`)
 
-> **Status: decided, not built.** The live Venue still speaks `world-venue/1`
+> **Status: decided, being built.** The live Venue still speaks `world-venue/1`
 > ([venue-protocol.md](venue-protocol.md)). This document takes its place on the day version 2 goes
 > live, and version 1 stops on that day ([section 11](#11-from-version-1-to-version-2)). The
 > maintainer decided the rules here on 2026-12-23. [Section 12](#12-order-of-work) says what has been
@@ -723,8 +723,9 @@ Each step goes live on its own, by its own pull requests.
 3. **The assistant** (section 7).
 4. **Organisations** (sections 4.3 and 6.3). Until then a booth that nobody runs shows as offline.
 
-Step 2 puts test vectors for section 5.1 beside the code, so that a second implementation can check
-itself.
+Step 2 starts with `src/shared/venue2/`: the sealing, the signatures and the formats of sections 4.2,
+5.1, 5.2, 6.1 and 8. No page and no server uses it yet. `vectors.json` beside it has test data with its
+keys, so that a second implementation can check itself. It includes the RFC authors' own.
 
 **Checked for this document** (2026-12-23, a throwaway script that is not in the repository). The
 sealing gives the published result of the RFC authors' test data for this exact set of algorithms. The
@@ -732,7 +733,9 @@ formats of sections 4.2, 5.1, 6.1, 7.2 and 8 pass 21 checks in Node 24.19, in Ch
 Cloudflare's Worker runtime on a local machine: several devices, a changed message, a stolen text, a
 report, a contact card, a permission passed off as another statement, and the safety code with a key in
 between. A message of 2,000 Chinese characters to 11 keys is 10.8 KB and takes 3 to 14 ms to seal. In
-Chromium, keys that no script can take out survive a reload.
+Chromium, keys that no script can take out survive a reload. The code in `src/shared/venue2/` has its own
+tests, `tests/venue2-crypto.test.ts`, and opens the same test data in Node, Chromium and the Worker
+runtime.
 
 **Not checked:** Firefox, Safari and phones; login, which needs the registrations; whether Google and
 GitHub can be reached by Nanjing University's visitors; and whether Google accepts a request for the
