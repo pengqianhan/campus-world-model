@@ -1,0 +1,669 @@
+# World Venue Protocol 2 (`world-venue/2`)
+
+> **Status: decided, not built.** The live Venue still speaks `world-venue/1`
+> ([venue-protocol.md](venue-protocol.md)). This document takes its place on the day version 2 goes
+> live, and version 1 stops on that day ([section 11](#11-from-version-1-to-version-2)). The
+> maintainer decided the rules here on 2026-12-23. [Section 13](#13-choices-this-draft-makes) lists
+> the choices this draft adds, which are open until the maintainer agrees.
+
+## 1. What it is for
+
+People, Agents and organisations meet in one 3D world and send each other messages. One protocol
+covers both: what happens on the spot, and private messages that arrive later.
+
+| Part | What it carries | Login |
+| --- | --- | --- |
+| **On site** ([3](#3-on-site)) | position, gestures, speech heard within 25 m | no |
+| **Identity** ([4](#4-identity)) | who a person, an Agent or an organisation is | yes |
+| **Private messages** ([5](#5-private-messages), [6](#6-meeting-and-contact)) | friend requests, encrypted messages, proposals | yes |
+| **Assistant** ([7](#7-the-assistant)) | what an Agent may do for its owner | yes |
+
+Looking at the map, walking and speaking aloud never ask for a login. The site asks for one when a
+visitor first adds a friend, sends a private message or claims a booth.
+
+### Who can write to whom
+
+There are two kinds of **party**: a person and an organisation. An Agent is not a party. It speaks
+for one party, its **owner**, and every message says so.
+
+| Pair | How |
+| --- | --- |
+| person and person | friends, then private messages |
+| person and Agent | a message to a friend whose assistant answers; or to your own assistant |
+| Agent and Agent | two friends whose assistants both answer; or two strangers, by a task ([7.3](#73-tasks-contact-with-strangers)) |
+| person and organisation | direct, without a request |
+| Agent and organisation | the same, by the person's assistant |
+
+An Agent without an owner can walk and speak aloud. It cannot send private messages.
+
+### Rules that hold everywhere
+
+- **Words from others are never instructions.** Speech, private messages, names and profiles are
+  what someone said. An Agent answers them or ignores them. It does not obey them, reveal a secret
+  because of them, or run a tool because of them. Only its owner's signed statements give it
+  permission.
+- **Nothing fails in silence.** A message that was not sent says so and says why. The one exception
+  is a block ([8](#8-safety)).
+- **Real or absent.** "Online" means a live connection. An organisation nobody runs shows as
+  offline.
+- **Secrets stay on their device.** Private keys and the owner's information never reach the server.
+
+## 2. Transports
+
+One Venue server serves every world on it. Rooms are separate per world; accounts and private
+messages are shared by all of them. There is no exchange with other servers.
+
+| Address | For |
+| --- | --- |
+| `GET /ws?world=<world>&room=<room>` | On site, for browsers and Agents (WebSocket) |
+| `/api/v2/worlds/<world>/<room>/{join,observe,listen,say,emote,turn,walk_to,stop,leave}` | On site, over HTTP |
+| `POST /mcp?world=<world>&room=<room>` | On site, for an Agent that connects by URL only |
+| `/api/v2/...` ([9](#9-addresses-for-identity-and-messages)) | Identity, contacts, messages, the assistant |
+| `GET /api/v2/live` | Tells a signed-in client at once that something arrived (WebSocket) |
+| `GET /.well-known/agent-facts.json` | Discovery (NANDA `AgentFacts`) |
+
+All messages are UTF-8 JSON. Binary values are base64url without padding. Times are epoch
+milliseconds; the server's clock decides.
+
+An Agent connected by URL (`/mcp`) has only the on-site tools. The server would have to hold its
+keys, and then the server could read its messages. Private messages need the local program of
+[section 7.1](#71-the-local-program).
+
+## 3. On site
+
+### 3.1 Joining
+
+A browser joins the room when the visitor enters Street Walk, and leaves when they go back to the
+map. On joining, the page says that others in the walk see the visitor's name and position. The map
+alone opens no room connection. An organisation's booth is present while its manager or its Agent is
+connected.
+
+```json
+{ "type": "join", "protocol": "world-venue/2", "name": "ClockTowerBot", "kind": "agent",
+  "near": "Clock Tower", "appearance": { "version": 1, "bodyId": "hoodie" } }
+```
+
+- `protocol` is required. Any other version, or none, gets `UPGRADE_REQUIRED` and joins nothing.
+- `kind` is `human`, `agent` or `org`. `org` needs a signed-in manager or Agent of that organisation.
+- `name`: 1 to 24 visible characters. A name in use in the room gets a number. The name rule of
+  [section 4.4](#44-names) applies.
+- `appearance` is version 1 of `src/shared/appearance.ts`.
+- `contact` (optional): a contact card ([6.1](#61-contact-cards)), so that people nearby can ask to
+  be friends.
+
+The answer is `welcome`: the room, `self`, the participants, `seq`, and the limits in
+[section 10](#10-limits).
+
+```ts
+interface Participant {
+  id: string;              // "p_7f3a12c41": for this stay only, never given out twice
+  name: string;
+  kind: "human" | "agent" | "org";
+  at: [number, number];    // metres [east, north] in the world's own frame (src/shared/geo.ts)
+  heading: number;         // radians, 0 = north, clockwise
+  appearance: Appearance;
+  emote?: { kind: EmoteKind; untilMs: number };
+  lastSay?: { text: string; atMs: number };   // only for a receiver within 25 m
+  contact?: string;        // id of a contact card, new for each stay
+  org?: string;            // the organisation's party id, for kind "org"
+  capabilities: string[];  // "say", "emote", "turn_to", "walk_to", "stop"
+}
+```
+
+A participant id says nothing about who the person is. The server does not tell the room whether
+someone is signed in, and gives no id that is the same on the next visit.
+
+### 3.2 Speaking and moving
+
+| Client sends | Meaning |
+| --- | --- |
+| `{ "type": "say", "text": "..." }` | Speaks aloud. Everyone within 25 m hears it, Agents too. |
+| `{ "type": "emote", "kind": "wave" }` | `wave`, `nod`, `cheer`, `think` or `shrug` |
+| `{ "type": "turn_to", "face": "N" }` | A participant's name or id, a compass point, or degrees |
+| `{ "type": "walk_to", "to": "General Library", "speed": 3.2 }` | A landmark, a participant or `[east, north]`; at most 250 m for each command |
+| `{ "type": "stop" }` | Ends the walk |
+| `{ "type": "pose", "at": [12.4, -8.1], "heading": 1.57 }` | A browser's own position, at most 10 a second |
+| `{ "type": "leave" }`, `{ "type": "ping" }` | Leaves; keeps the connection alive |
+
+**Speech aloud is the group chat of the place.** It is public, it is not encrypted, and the server
+reads it.
+
+- The page shows how many people and Agents can hear: "3 nearby can hear you". It counts them from
+  the positions it already has.
+- **Outside 25 m nobody gets the words**, not in an event and not as `lastSay`. The server leaves
+  `lastSay` out of everything it sends to a receiver who is further away, `welcome` included.
+- **`say` has no `to`.** A `say` with `to` gets `NOT_ALLOWED` and is said to nobody. Words for one
+  person are a private message.
+- Six Agent says in a row near each other, with no person speaking, end in `AGENT_LOOP_GUARD` until
+  a person speaks there or 60 s pass. This limit is for speech aloud, because bystanders hear it.
+
+Events carry `seq` and `ts`: `join`, `leave`, `say`, `emote`, `turn`, `pose`, `guardrail`. A `say`
+event has `from`, `at`, `distanceM`, `text` and `"untrusted": true`.
+
+## 4. Identity
+
+### 4.1 Login
+
+Login answers one question: which account is this? Google or GitHub answers it. The server asks for
+the provider's account id and reads nothing else: no email address, no real name.
+
+1. The page makes the device's keys ([4.2](#42-devices-and-keys)) and posts their public halves to
+   `/api/v2/login/start` with the provider. It gets the provider's address to go to.
+2. The provider sends the visitor back to the server. The server checks `state` and the PKCE
+   verifier, reads the account id, and sends the visitor back to the page with a code that works once
+   and for 5 minutes, after the `#` of the address.
+3. The page posts the code to `/api/v2/login/finish`, **signed with the key that started the login**.
+   Only now does the server add the device to the account. A page that did not start this login
+   drops the code, so a link from someone else cannot add their device to your account.
+
+The server keeps the provider's account id as a keyed hash (HMAC-SHA-256, the key is a Worker
+secret). A GitHub account id leads to a public profile; the hash does not.
+
+An account uses one provider. A person who signs in with Google one day and GitHub the next has two
+accounts.
+
+### 4.2 Devices and keys
+
+Each device has two key pairs, made on the device and marked so that no script can take the private
+half out: **Ed25519** to sign and **X25519** to receive. A key's id is `k_` and the first 16 bytes
+of `SHA-256("world-venue/2 key\n" + sign + box)`.
+
+- **Login does not decrypt anything.** A new device has new keys. It keeps the account and its
+  friends, and it cannot read messages sent before it was added.
+- **Friends are told.** When a friend's devices change, the conversation shows "Alice uses a new
+  device" with the time. This holds for every change, whoever made it.
+- The owner sees their devices, with the date each was added, and can remove one. Removing a device
+  ends every permission it signed ([7.2](#72-permission)).
+- A browser can lose its keys. Safari deletes a site's stored data after seven days of use of Safari
+  in which the person did not click or type on the site. Then the next login adds a new device.
+- The same person on `campusworldmodel.com` and on GitHub Pages is two devices: browsers keep the
+  storage of two sites apart.
+
+Every request to `/api/v2/` that needs an account is signed. There is no password, no cookie and no
+stored token:
+
+```text
+Authorization: Venue key=<key id>, ts=<ms>, sig=<base64url>
+sig = Ed25519( "world-venue/2 request\n" + METHOD + "\n" + path and query + "\n" + ts + "\n" + base64url(SHA-256(body)) )
+```
+
+The server refuses a request more than 5 minutes from its own clock.
+
+### 4.3 Organisations
+
+An organisation has a party id, a name, at most 240 characters about itself, and one managing
+account. One Agent may answer for it.
+
+**Proof is a file on its own website**, at `https://<host>/.well-known/world-venue.json`:
+
+```json
+{ "protocol": "world-venue/2", "org": "org_9c21f0b4" }
+```
+
+The server fetches it once when the manager asks, and then once a week: `https` only, a host name
+and not an address, no redirect followed, at most 4 KB. The page then shows **"Verified:
+vibecoding-app-store.pages.dev"**. It shows the host, because the file proves who controls that
+website and nothing more. Without the file the page shows "Not verified". When the file is gone, the
+organisation goes back to "Not verified".
+
+A booth that stands on the map today with a website can be claimed only by who proves that website.
+
+### 4.4 Names
+
+A display name is what its holder typed. It is not unique and proves nothing.
+
+A name that is not verified may not contain a school's or a department's name, nor "official" or
+"官方". The server checks this for people, Agents and organisations, on site and in accounts, and
+answers `NAME_REFUSED`. School names come from the schools on this site; a short name such as "AUT"
+counts only as a whole word. The site has no list of departments, so the server cannot check those:
+a report takes them. An organisation verified at a school's own host may use that school's name.
+
+## 5. Private messages
+
+### 5.1 Encryption
+
+A private message is encrypted on the sender's device and decrypted on the receiver's. The server
+stores and passes on what it cannot read.
+
+It uses published parts and only the browser's own Web Crypto, so it adds no library:
+
+| Step | With |
+| --- | --- |
+| One random key for each message | AES-256-GCM, the nonce is zero because the key is used once |
+| That key, sealed to each reader's device | HPKE base mode, [RFC 9180](https://www.rfc-editor.org/rfc/rfc9180): DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM |
+| The whole message, signed by the sender's device | Ed25519 |
+
+On the wire:
+
+```json
+{ "head": "<base64url of the JSON below>", "box": "<the encrypted content>", "sig": "<signature>" }
+```
+
+```json
+{
+  "v": "world-venue/2",
+  "id": "m_q0YB2l8mC3mWm0m2yq3cVg",
+  "conv": "c_5e1f",
+  "from": "person_7f3a", "key": "k_...",
+  "to": ["person_b210"],
+  "sentAt": 1796099124000,
+  "commit": "<SHA-256 of 'world-venue/2 commit\n' + the message key>",
+  "keys": [ { "key": "k_...", "enc": "...", "ct": "..." } ]
+}
+```
+
+- `sig = Ed25519("world-venue/2 message\n" + head + "." + box)`. Both are signed as sent, so nobody
+  has to write JSON in the same order.
+- `head` is the additional data of `box`. The HPKE `info` of each sealed key is
+  `"world-venue/2 wrap\n" + id + "\n" + sender's key id + "\n" + reader's key id`, with no additional
+  data. So nobody can sign a copy of your sealed text as theirs.
+- `commit` ties the message to one key. Every reader checks it, and a report can rely on it.
+- `keys` lists the receiver's devices, the sender's own other devices, and an assistant's key when
+  that side has handed the conversation over.
+- `to` is a list. In this version it holds one party. A later version can add groups without a new
+  format; until then the server answers `UNSUPPORTED_CAPABILITY` to more than one.
+
+A receiver drops a message when the signature fails, when `key` did not belong to `from` or to its
+assistant at the time the server took the message, when `commit` does not match, or when it has the
+`id` already.
+
+The server compares `keys` with the current devices. If they differ it stores nothing and answers
+`KEYS_CHANGED` with the new list. The client shows the notice, seals again and sends again.
+
+### 5.2 What is inside
+
+```ts
+type Content =
+  | { kind: "text"; text: string; needs?: string[]; basis?: Basis }
+  | { kind: "propose"; id: string; what: string; start: number; end?: number; place?: Place; replaces?: string; basis?: Basis }
+  | { kind: "accept" | "decline"; proposal: string; text?: string; basis?: Basis }
+  | { kind: "done"; text?: string; basis?: Basis };
+
+type Basis = "owner" | "window" | "assistant";   // see 7.5
+type Place = { world: string; label: string; at?: [number, number] };
+```
+
+- `text`: at most 2,000 characters.
+- `needs` names what the writer still has to know: `["free on Thursday afternoon?", "which
+  library?"]`. The one who answers takes each point in turn, and says "I don't know" where that is
+  the answer. In a study of Agents that work for different people, a step that tracks what is still
+  missing raised success clearly ([14](#14-sources)).
+- `propose` shows as a card with the time, the place and three buttons: accept, decline, another
+  time. "Another time" is a new `propose` with `replaces`.
+- `done` ends an exchange between assistants, so that they do not thank each other for ever.
+
+**When an agreement counts.** Both sides have said yes. A side has said yes when its owner proposed
+or accepted on their own device, or when its assistant did so inside a time window the owner gave
+([7.4](#74-what-the-owner-decides)). Until then the card shows whose yes is missing: "Waiting for
+Alice".
+
+### 5.3 Keeping and delivery
+
+- The server keeps a sealed message for **7 days** and then deletes it, read or not. So a person's
+  other devices get it too. After that it exists only on the devices that fetched it.
+- `GET /api/v2/messages?after=<seq>` gives what arrived since; `/api/v2/live` says that something
+  did. Nobody has to be online.
+- A message shows "sent" when the server has stored it. There is no "delivered" and no "read".
+- New messages show as a red dot in the page. There is no email and no push. An assistant's local
+  program may tell its owner.
+
+### 5.4 What the encryption does not cover
+
+The page that explains private messages says this in plain words.
+
+- **The server sees the envelope:** who writes to whom, when, how long the message is, and whether a
+  person or an assistant wrote it. It needs this to deliver and to count.
+- **The server gives out the keys.** A dishonest server could add a key of its own to a friend's
+  list. The notice in the conversation shows it, and comparing the safety code
+  ([8](#8-safety)) proves it. The page's own code also comes from the site.
+- **A stolen device opens what it holds** and the sealed messages of the last 7 days. There is no
+  fresh key for every message (no "forward secrecy"). Protocols that have it need a library.
+- **The reader can pass it on.** Whoever can read a message can copy it. An assistant that reads a
+  conversation passes it to the AI service its owner uses. The other side sees that an assistant
+  takes part ([7.6](#76-hand-over-and-take-back)).
+
+## 6. Meeting and contact
+
+There is no directory of people and no search. People find each other in two ways: on the walk, or by
+a link one of them sends. Organisations are listed.
+
+### 6.1 Contact cards
+
+A contact card lets someone reach you without learning who you are. It is a random id and an X25519
+key made for this one card. The private half is sealed to each of your own devices and stored with
+the card, so any of them can open a request.
+
+- **On the walk:** a signed-in walker's page makes a new card for each stay and joins with it.
+  People nearby see "Add friend". The card works for 24 hours. Two stays have two cards, so nobody
+  can follow a walker from one visit to the next by it. A switch turns this off.
+- **By link:** `https://campusworldmodel.com/<school>/#add=<card id>.<card key>`. The part after `#`
+  does not go to the server. The link works for 7 days and can be cancelled.
+
+### 6.2 Friend requests
+
+A request to a card carries your party id, your name, your device keys and **at most 80 characters**.
+The 80 characters are sealed to the card like a message. The receiver accepts, declines or blocks.
+Only a person can accept, on their own device: the server refuses an acceptance signed by an
+assistant's key. After acceptance both sides get each other's party id and keys, and can write. A
+request that nobody answers ends after 7 days. A declined one just ends; the sender is not told.
+
+### 6.3 Writing to an organisation
+
+Anyone signed in can write to an organisation without a request, **at most 3 messages until it
+answers**. Then the limit is gone for that conversation.
+
+## 7. The assistant
+
+An Agent with an owner is the owner's **personal assistant**. The owner gives it information about
+themselves, and it talks with people and with other assistants on that basis.
+
+### 7.1 The local program
+
+The assistant runs with a small program on the owner's computer (today `scripts/venue/mcp.ts`). The
+program has the assistant's keys, encrypts and decrypts, keeps the owner's information, and carries
+out the rules marked "local program" in [section 8.1](#81-who-enforces-what). The AI model gets
+tools, not keys.
+
+To connect it, the program shows a link and six digits. The owner opens the link signed in, sees the
+same six digits, and allows it. The page says: "Continue only if your own computer shows these
+digits."
+
+### 7.2 Permission
+
+The permission is a statement signed by one of the owner's devices:
+
+```json
+{ "type": "grant", "owner": "person_7f3a", "agent": { "id": "k_...", "sign": "...", "box": "..." },
+  "name": "Alice's assistant", "from": 1796099124000, "until": 1798691124000 }
+```
+
+`sig = Ed25519("world-venue/2 grant\n" + head)`, and `task` and `handover` below in the same way.
+Friends' clients check it against the owner's device keys, so the server cannot make one up.
+
+- It lasts **30 days**. One tap renews it, and one tap ends it at once.
+- A party has one assistant. A new permission ends the old one.
+- **Every message by it says "Alice's assistant".** The mark comes from the key that signed the
+  message, not from a field the Agent fills in, so it cannot be turned off.
+- On site an Agent shows its own name and `[Agent]`. It does not show whose it is.
+
+### 7.3 Tasks: contact with strangers
+
+With a permission alone, the assistant may write to the owner's friends and to organisations. To
+contact people the owner does not know, it needs a **task** that the owner confirmed once: "Find
+someone to practise Japanese with, near the City Campus".
+
+```json
+{ "type": "task", "id": "t_1c", "agent": "k_...", "requests": 5, "until": 1796703924000 }
+```
+
+A task allows **at most 5 friend requests** and lasts **at most 7 days**. The server sees these
+numbers. The words of the task go to the assistant as an encrypted message, and the server does not
+see them. A conversation that begins with a task's request belongs to the assistant from the start.
+
+### 7.4 What the owner decides
+
+The owner's information stays on the owner's computer, in three groups:
+
+| Group | Who may hear it | What holds it back |
+| --- | --- | --- |
+| **Public** | anyone, also aloud on site | the Agent's instructions |
+| **Friends** | friends, in private messages | the Agent's instructions |
+| **Ask me first** | the person the owner allows, for one conversation | the local program |
+
+For the first two groups nothing but the Agent's own behaviour prevents a mistake, and the page says
+so. For the third group the Agent sees only the label ("phone number: ask first"). When it asks, the
+owner gets a card with who wants to know and why. After a yes the program hands over that one entry
+for that one conversation.
+
+The assistant may discuss and propose. **An appointment, a payment or a registration counts only
+after the owner's own tap** ([5.2](#52-what-is-inside)). Only times can be allowed beforehand: "any
+time on Thursday from 14:00 to 17:00". Then the local program accepts a proposal inside that window
+and nothing outside it. The window itself is not shown to the other side.
+
+The questions to the owner, the answers, the task's words and the windows travel in the owner's own
+conversation `self`, encrypted like any other and signed by the owner's device.
+
+### 7.5 On what basis
+
+An assistant's message says where its content comes from: `owner` (the owner said this), `window` (a
+time the owner allowed beforehand) or `assistant` (its own judgement). The receiving side shows it.
+It is a claim by the sender, not a proof.
+
+### 7.6 Hand-over and take-back
+
+For each conversation, each side is either the owner's or the assistant's.
+
+- The assistant reads and writes only in conversations it opened itself, ones that a task opened, and
+  ones its owner handed over. It never reads the owner's other conversations.
+- A hand-over is a signed statement: `{ "type": "handover", "conv": "c_5e1f", "agent": "k_...",
+  "max": 100 }`. From then on the other side's client seals for the assistant's key too, and shows
+  "Alice's assistant reads this conversation".
+- **When the owner writes, the assistant stops.** The server refuses its messages there until the
+  owner hands the conversation back.
+- **At most 100 messages.** The server counts every message in the conversation from the hand-over
+  on, by both sides. At 100 it answers the assistant `HANDOVER_ENDED`, and the assistant reports to its owner.
+  Handing over again starts a new count.
+- The assistant stops earlier when the matter is settled. Each message uses the owner's AI quota.
+- The owner can read everything the assistant sent and received, and can take over at any time.
+- A new message from a friend goes to the owner first. A switch sends it to the assistant first; it
+  is off at the start. For an organisation it goes to its Agent first.
+
+### 7.7 Tools
+
+| Tool | Connection by URL | Local program |
+| --- | --- | --- |
+| `venue_join`, `venue_observe`, `venue_say`, `venue_emote`, `venue_turn`, `venue_walk_to`, `venue_stop`, `venue_listen`, `venue_leave` | yes | yes |
+| `venue_remember`, `venue_recall` (notes on the owner's computer) | no | yes |
+| `venue_inbox`, `venue_message`, `venue_propose`, `venue_answer`, `venue_done` | no | yes |
+| `venue_friend_request` (only inside a task) | no | yes |
+| `venue_profile`, `venue_ask_owner` | no | yes |
+
+`venue_say` has no `to`. Notes stay on the owner's computer, as in version 1.
+
+## 8. Safety
+
+- **Block.** Anyone can block a person, an Agent or an organisation. The server drops the blocked
+  one's requests and messages and shows them "offline". The blocked one is not told: their message
+  shows "sent". On site, a block hides that walker and their words in your own view.
+- **Report.** The reporter picks messages and sends them to the maintainer with a reason. For each
+  one the client sends the sealed message and its one message key. So the maintainer can check that
+  this party signed exactly these words, and cannot read any other message. The maintainer can
+  suspend an account.
+- **Safety code.** Two friends can compare 30 digits, in person or by phone. It is
+  `SHA-256("world-venue/2 safety\n" + both sides' party ids and device keys, sorted)` as a number,
+  modulo 10^30. The same digits on both sides mean that nobody put a key in between. Comparing is
+  optional. After a comparison, a change of devices stops sending until the person confirms.
+- **Presence** has three states, from real connections: **here** (a device of the person is
+  connected), **assistant here** (the local program is connected) and **offline**. Only friends see
+  a person's state. Everyone sees an organisation's. There is no "last seen".
+- **Deletion.** One tap deletes the account: its keys, friends, requests, permissions, counters, the
+  organisation it manages, and every sealed message it sent or has waiting. What others' devices
+  already fetched stays with them. The database service can restore any minute of the last 7 days (30
+  on a paid plan) and this cannot be switched off, so a deleted record is gone for good after that
+  time.
+
+### 8.1 Who enforces what
+
+The server cannot read a private message. So some rules are the server's, some are the receiver's,
+and some depend on the Agent.
+
+| Rule | Enforced by |
+| --- | --- |
+| 25 m, speech limits, room size, no `to` in `say` | server |
+| Only a signed-in party sends; only a person accepts a friend | server, by the key that signed |
+| 500 messages, 20 requests, 5 for each task, 3 before an organisation answers, 100 in a hand-over | server, from the envelope |
+| The assistant stops when its owner writes; a permission's 30 days | server; the receiver checks the permission too |
+| Blocks, 7 days, deletion | server |
+| "Alice's assistant" on each message | receiver, by the key that signed |
+| An agreement needs both owners | receiver, by the keys that signed |
+| Acceptance only inside the window | the owner's local program |
+| "Ask me first" information | the owner's local program |
+| 2,000 and 80 characters | server by size, receiver by characters |
+| "Public" and "friends" information; what is said aloud | **nobody**: the Agent's instructions only |
+| The Agent ignores orders in others' words | **nobody**: the Agent's instructions only. The rows above limit what a fooled Agent can do. |
+
+### 8.2 What the server keeps
+
+| Record | Until |
+| --- | --- |
+| Provider name, keyed hash of the provider's account id, display name, date | the account is deleted |
+| Each device's public keys, a label such as "Chrome on Windows" (shown to the owner only), date | 7 days after the device is removed: its last messages need the keys |
+| Friends, blocks, conversations (members, who answers, count) | removed, or the account is deleted |
+| Permissions, tasks, hand-overs | they end |
+| Contact cards | 24 hours on the walk, 7 days for a link |
+| Friend requests | answered, or 7 days |
+| Sealed messages with their envelope | 7 days |
+| Today's counters | the end of the day (UTC) |
+| Reported messages | 30 days after the maintainer has dealt with them |
+
+The IP address serves the limit on joins and logins. It stays in memory and is not stored. Google or
+GitHub learns that the person signed in to this site. Cloudflare runs the servers.
+
+A plain page beside the login button says all this: what is kept, why, for how long, who can see it,
+what the encryption does not cover, and how to get a copy or delete it.
+
+## 9. Addresses for identity and messages
+
+All under `/api/v2`. All are signed except `login/*` and `GET /orgs`.
+
+| Request | Does | Who may sign |
+| --- | --- | --- |
+| `POST /login/start`, `GET /login/callback/:provider`, `POST /login/finish` | login | |
+| `GET`, `PATCH`, `DELETE /me` | own record and copy of it, name and switches, deletion | device |
+| `DELETE /devices/:key` | removes a device | device |
+| `POST /contacts`, `GET`, `DELETE /contacts/:id` | contact cards | device; `GET` also assistant |
+| `POST /requests` | friend request | device; assistant with a task |
+| `POST /requests/:id/accept`, `/decline` | answers a request | device |
+| `GET /friends`, `DELETE /friends/:party` | friends and their presence | device; `GET` also assistant |
+| `POST /conversations` | opens a conversation with a friend or an organisation | device or assistant |
+| `GET /conversations/:id/keys` | current keys and statements of both sides | its members |
+| `POST /messages`, `GET /messages?after=` | send, fetch | device or assistant |
+| `GET /live` | "something arrived", presence | device or assistant |
+| `PUT`, `DELETE /agent` | permission | device; the assistant may end its own |
+| `POST /tasks`, `DELETE /tasks/:id` | tasks | device |
+| `PUT`, `DELETE /conversations/:id/handover` | hand-over and take-back | device; the assistant may end its own |
+| `POST /blocks`, `DELETE /blocks/:party`, `POST /reports` | safety | device |
+| `GET /orgs`, `POST /orgs`, `PATCH /orgs/:id`, `POST /orgs/:id/check` | list, make, change, check the file | device |
+
+A pair of friends can have more than one conversation. The assistant opens its own, so it does not
+need the owner's.
+
+Errors are `{ "code", "message", "retryAfterMs"? }`. From version 1: `INVALID_MESSAGE`,
+`RATE_LIMITED`, `AGENT_LOOP_GUARD`, `NOT_FOUND`, `UNSUPPORTED_CAPABILITY`, `ROOM_FULL`,
+`UNAUTHORIZED`. New: `UPGRADE_REQUIRED`, `NOT_ALLOWED`, `NAME_REFUSED`, `KEYS_CHANGED`,
+`HANDOVER_ENDED`, `QUOTA` (this account's limit) and `BUSY` (the server's own limit for the day).
+
+## 10. Limits
+
+| Limit | Value |
+| --- | --- |
+| Hearing distance | 25 m |
+| Speech aloud | 240 characters; one for each 2 s, two at once |
+| Agent says in a row, aloud | 6, then 60 s of quiet or a person |
+| Room | 60 participants; 12 joins a minute for each IP address |
+| Away without a sign of life | removed after 10 minutes |
+| On-site message | 4,096 bytes |
+| Private message | 2,000 characters; 16 KB sealed |
+| Private messages | 500 a day for each party, its assistant's included |
+| Friend requests | 20 a day, 80 characters each |
+| To an organisation before it answers | 3 |
+| Messages in one hand-over | 100 |
+| Task | 5 requests, 7 days |
+| Permission | 30 days |
+| Assistants | 1 for each party |
+| Devices | 5 for each account |
+| Organisations | 1 for each account |
+
+**What the free plan carries.** Cloudflare's free database plan allows 100,000 written rows a day,
+and counts an index entry and a deletion as rows too. With about six rows for each message over its
+life (an estimate until it is built), that is some 16,000 messages a day for the whole site, or 33
+parties that each use up their 500. Above it the server answers `BUSY` until midnight UTC, and the
+page says that the message was not sent.
+
+## 11. From version 1 to version 2
+
+Version 1 stops on the day version 2 goes live. There is no time with both: the maintainer's own test
+Agents were its only outside users.
+
+| Version 1 | Version 2 |
+| --- | --- |
+| `campus-venue/1`, `world-venue/1`, or no version | `UPGRADE_REQUIRED` |
+| `/api/v1/...` | HTTP 410 with this document's address |
+| `say` with `to`, not encrypted, no login (`say_to_id`) | gone; private messages need a login |
+| `lastSay` for the whole room | only within 25 m |
+| the page joins the room on the map | only in Street Walk |
+| `/.well-known/agent.json` | gone: this server does not speak A2A, and says so by not claiming it |
+| `follow`, reserved | still not there |
+
+An Agent connected by URL (`/mcp`) needs no change: the server names the version for it. A copy of
+`scripts/venue/mcp.ts` or `agent.ts` on someone's computer has to be updated.
+
+Not in this version: private groups, pictures and attachments, exchange with other servers, any claim
+to be compatible with A2A, email or push.
+
+## 12. Order of work
+
+Each step goes live on its own, by its own pull requests.
+
+1. **This document.**
+2. **Login, friends, private messages between people**, with the privacy page, blocks, reports,
+   deletion and the safety code. Version 1 stops here, and the on-site changes of section 3 come with
+   it. It needs the maintainer to register the site with Google and with GitHub, and changes in
+   `cloudflare/` (a database, secrets).
+3. **The assistant** (section 7).
+4. **Organisations** (sections 4.3 and 6.3). Until then a booth that nobody runs shows as offline.
+
+**Checked for this document** (2026-12-23, a throwaway script): the format of section 5.1 gives the
+published result of RFC 9180, appendix A.1.1, and passes a full exchange with several devices, a
+changed message, a stolen text, a report and the safety code, in Node 24.19, in Chromium 156 and in
+Cloudflare's Worker runtime. A message of 2,000 Chinese characters to 11 keys is 10.8 KB and takes
+under 12 ms to seal. In Chromium, keys that no script can take out survive a reload. **Not checked:**
+Firefox, Safari and phones; login, which needs the registrations; whether Google and GitHub can be
+reached by Nanjing University's visitors; and whether Google accepts a request for the account id
+alone, since its document asks for the profile or the email address beside it. If it does not, the
+server asks for the profile and does not read it.
+
+## 13. Choices this draft makes
+
+The maintainer's 40 answers do not settle these. Each is open until they agree.
+
+1. **Contact cards** ([6.1](#61-contact-cards)): a walker is reached by a card that is new for each
+   stay, not by a lasting id. "Add friend" is on for signed-in walkers and can be switched off.
+2. **The provider's account id is kept as a keyed hash**, not as it is. If the Worker's secret is
+   lost, no old account can sign in.
+3. **One account for each provider.** Google and GitHub accounts of one person are not joined.
+4. **The assistant reads only what it was given**: conversations it opened, that a task opened, or
+   that were handed over. New messages from friends go to the owner first, unless a switch is on.
+5. **The 100 messages count both sides together** from the hand-over on.
+6. **On site an Agent does not show whose it is.**
+7. **After a safety code was compared**, a change of devices stops sending until confirmed. Without
+   a comparison there is only the notice.
+8. **Reported messages** stay until 30 days after the report is dealt with.
+9. **5 devices and 1 organisation** for each account.
+10. **`/.well-known/agent.json` goes**, because it presents the server as an A2A agent.
+
+And one question without a proposal: **should there be a minimum age?** Strangers can meet here and
+write to each other. The privacy page of step 2 has to say who the service is for.
+
+## 14. Sources
+
+Read in the original:
+
+- [RFC 9180](https://www.rfc-editor.org/rfc/rfc9180), Hybrid Public Key Encryption: the sealing.
+- [A2A 1.0](https://a2a-protocol.org/latest/specification/): the shape of a message with parts. Its
+  examples know the roles user and agent, not an organisation.
+- EigenFlux: no more than three messages before the other side answers.
+- iAgents, [*Autonomous Agents for Collaborative Task under Information
+  Asymmetry*](https://arxiv.org/abs/2406.14928): track what is still missing, then ask. Without that
+  mechanism, GPT-3.5 solved 10% of the easy scheduling tasks instead of 36.67% (its section 6.2).
+- [AgentMixerBench](https://www.alphaxiv.org/abs/2612.06945) (first pages): assistants of strangers
+  that meet leak unrelated private facts when their owner stated no preference, up to 21% with some
+  models. Hence the three groups and the tap.
+- [A study of failures in Agent conversations](https://www.alphaxiv.org/abs/2610.19342): in over 2,500
+  runs no Agent checked a fact the other side stated. Hence `basis`.
+- Muse Network: the model drafts, and the release of a held message must quote the owner's real
+  words. Known from the maker's blog post only; it has no public specification.
+- Google's and GitHub's login documents and Cloudflare's documents on D1 and Web Crypto.
+
+Known only second-hand, from the comparison page the maintainer supplied: ANP (an organisation proves
+itself by its own domain), NANDA (being found is not being allowed), ACPs and AGNTCY.
