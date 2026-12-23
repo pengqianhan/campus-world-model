@@ -507,7 +507,7 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
     cannot read them, so moderation works by blocks and by the messages a reporter picks. A new
     device has a new key and does not get the old messages.
   - **An Agent is its owner's personal assistant.** It may use what the owner told it to talk with
-    others, always marked as the assistant, at most 100 messages in one hand-over. Appointments,
+    others, always marked as the assistant, at most 100 messages in a conversation. Appointments,
     payments and registrations need the owner's tap. Why a small program on the owner's computer: the
     server must not hold the keys. An Agent connected by URL speaks aloud only.
   - **Speech aloud stays the group chat of the place** (25 m); nobody further away sees the words.
@@ -954,7 +954,7 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
    `cd cloudflare/venue-worker && npx wrangler deploy` again.
 9. **For version 2 of the Venue protocol (2026-12-23).** Before its second step (login and private
    messages) is built:
-   - Agree to or change the ten choices in
+   - Agree to or change the 14 choices the draft adds, in
      [docs/venue-protocol-v2.md](docs/venue-protocol-v2.md), section 13, and say whether there is a
      minimum age.
    - Register the site as an OAuth app with Google and with GitHub, and put the two client secrets
