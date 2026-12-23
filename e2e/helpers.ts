@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type WebSocket } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import type { Meta } from "../src/shared/types.ts";
@@ -75,6 +75,7 @@ declare global {
  * the first frames may take; see settle.
  */
 export async function open(page: Page, query = "", firstFrames = 30_000): Promise<void> {
+  await awayFromVisitors(page);
   await page.goto(`./${query}`);
   await settle(page, firstFrames);
 }
@@ -89,6 +90,25 @@ export function bodyRequests(page: Page): () => number {
     if (new URL(r.url()).pathname.endsWith("/models/student.glb")) asked++;
   });
   return () => asked;
+}
+
+/**
+ * A walk joins the campus's live room. A page that names no server of its own gets one that cannot exist, so that a
+ * run against the deployed site never stands among its visitors. For a test that starts a walk without open().
+ */
+export async function awayFromVisitors(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    if (location.origin.startsWith("http") && !localStorage.getItem("campus-venue:url")) localStorage.setItem("campus-venue:url", "https://venue.invalid");
+  });
+}
+
+/** The live room's sockets the page has opened from this call on, and how many of them are open now. */
+export function roomSockets(page: Page): () => { opened: number; open: number } {
+  const all: WebSocket[] = [];
+  page.on("websocket", (ws) => {
+    if (new URL(ws.url()).pathname.endsWith("/ws")) all.push(ws);
+  });
+  return () => ({ opened: all.length, open: all.filter((ws) => !ws.isClosed()).length });
 }
 
 /**

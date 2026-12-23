@@ -47,6 +47,8 @@ export interface VenueChatMessage {
   distanceM?: number;
   untrusted?: true;
   self?: boolean;
+  /** Addressed to this visitor, by the id they had when it came: the server gives a new one at each join. */
+  toSelf?: true;
 }
 
 export type RelativeDir = "ahead" | "right" | "behind" | "left";
@@ -190,6 +192,10 @@ let lastPoseSentMs = 0;
 let lastPoseAt: Pt | null = null;
 let lastPoseHeading: number | null = null;
 let localMsgSeq = 0;
+/** How many times this page has begun to join. The server's count of events can begin again, so a message's id has both. */
+let joins = 0;
+/** The room `venueMessages` were heard in. */
+let messagesFrom = "";
 /**
  * What to do if the server refuses each addressed say it has not answered yet, oldest first. It answers them in order:
  * the sender's own event for one it delivered, an error with `to` for one it did not.
@@ -341,7 +347,7 @@ function handleEvent(ev: VenueEvent): void {
         upsertParticipant(ev.participant);
         if (ev.participant.id !== selfId) {
           appendMessage({
-            id: `ev-${ev.seq}`,
+            id: `ev-${joins}-${ev.seq}`,
             seq: ev.seq,
             ts: ev.ts,
             kind: "join",
@@ -358,7 +364,7 @@ function handleEvent(ev: VenueEvent): void {
         removeParticipant(id);
         if (id !== selfId && ev.from) {
           appendMessage({
-            id: `ev-${ev.seq}`,
+            id: `ev-${joins}-${ev.seq}`,
             seq: ev.seq,
             ts: ev.ts,
             kind: "leave",
@@ -397,7 +403,7 @@ function handleEvent(ev: VenueEvent): void {
           boundScene?.venueAvatars.playEmote(id, ev.emote);
         }
         appendMessage({
-          id: `ev-${ev.seq}`,
+          id: `ev-${joins}-${ev.seq}`,
           seq: ev.seq,
           ts: ev.ts,
           kind: "emote",
@@ -416,7 +422,7 @@ function handleEvent(ev: VenueEvent): void {
           boundScene?.venueAvatars.showSpeech(ev.from.id, ev.text);
         }
         appendMessage({
-          id: `ev-${ev.seq}`,
+          id: `ev-${joins}-${ev.seq}`,
           seq: ev.seq,
           ts: ev.ts,
           kind: "say",
@@ -426,13 +432,14 @@ function handleEvent(ev: VenueEvent): void {
           distanceM: ev.distanceM,
           untrusted: ev.untrusted,
           self: ev.from.id === selfId,
+          ...(ev.to && ev.to === selfId ? { toSelf: true as const } : {}),
         });
       }
       break;
     }
     case "guardrail": {
       appendMessage({
-        id: `ev-${ev.seq}`,
+        id: `ev-${joins}-${ev.seq}`,
         seq: ev.seq,
         ts: ev.ts,
         kind: "guardrail",
@@ -512,8 +519,11 @@ export function connect(
   writeStorage(NAME_STORAGE_KEY, cleanName);
 
   let wsUrl: string;
+  let socket: WebSocket;
   try {
     wsUrl = buildVenueWsUrl(cleanUrl, cleanSchool, cleanRoom);
+    // It refuses some addresses at once, such as a plain ws: one from an https: page.
+    socket = new WebSocket(wsUrl);
   } catch (err) {
     wantConnected = false;
     lastConnectArgs = null;
@@ -528,6 +538,10 @@ export function connect(
 
   wantConnected = true;
   lastConnectArgs = { url: cleanUrl, name: cleanName, schoolId: cleanSchool, room: cleanRoom, joinOpts };
+  joins += 1;
+  // The page leaves the room for the map and joins it again: what was said there stays, until it joins another room.
+  const sameRoom = messagesFrom === wsUrl;
+  messagesFrom = wsUrl;
 
   batch(() => {
     venueUrl.value = cleanUrl;
@@ -536,10 +550,9 @@ export function connect(
     venueRoom.value = cleanRoom;
     venueStatus.value = "connecting";
     venueError.value = null;
-    venueMessages.value = [];
+    if (!sameRoom) venueMessages.value = [];
   });
 
-  const socket = new WebSocket(wsUrl);
   ws = socket;
 
   socket.addEventListener("open", () => {
@@ -614,6 +627,7 @@ export function connect(
 /** Cleanly disconnects from the Campus Venue server and removes remote avatars. */
 export function disconnect(): void {
   wantConnected = false;
+  reconnectAttempts = 0;
   lastConnectArgs = null;
   clearReconnectTimer();
   closeActiveSocket(true);

@@ -294,13 +294,13 @@
       "rooms": "Outlines are simplified from the official campus map. Learning spaces (lecture theatres, teaching rooms, labs, studios, study spaces) are named and can be selected. Every other space on the campus map is drawn as a shape with no code or name, so that a floor reads as a floor plan, and its floor is tinted by the campus map's type for it: offices, other labs, toilets, stairs and lifts, services, and areas the map does not describe. Point at a shape, or tap it, to read that type in the campus map's own words. Stairs, lifts, toilets and showers carry a sign. A room among them is found by its code and marked with a pin, and the shape it stands on is outlined. Walls stand on every outline at a height chosen for the drawing; the campus map has no wall heights and no doors, so none are shown. Floors where people live and childcare centres are left blank, and single parking bays are not drawn. Some floors are blank or nearly blank on the campus map itself, most of them in halls of residence; the floor list marks them and the building bar says so. The furniture drawn in a selected room is decoration laid out by rule; it is not a seating plan and says nothing about capacity.",
       "campuses": "Every campus on the official campus map is modelled in 3D. The City, Grafton and Newmarket campuses share one stretch of the city; Tai Tokerau, Tai Tonga, Leigh, Waiheke and Ardmore, and one Grafton building on Carrick Place, each stand in their own patch of surroundings, a few hundred metres across, and the map jumps between them. Positions far from the City Campus are drawn on the same flat map, so shapes at Tai Tokerau, 125 km north, are about 1.4% narrower east to west than they are. The sea is not drawn: OpenStreetMap maps the coast as a line, which this map does not turn into water, so Leigh and Waiheke stand on land to the edge of their patch.",
       "context": "Surrounding buildings, streets and trees come from OpenStreetMap. Where it maps a building in parts or gives a roof a shape, those are drawn, the roof in a simplified form. Where a height is not mapped, a default is used. In the walker views every building but those drawn in detail, the University's and the rest, is drawn with storeys from its height, windows, and walls of plaster, brick, concrete, stone, glass or weatherboard chosen by rule from where it stands; none of it says what a real building looks like, and there are no doors, since none are mapped. The ground there is drawn by rule as well, on the streets, paths, railways, parks and ponds OpenStreetMap maps: asphalt with white lines, kerbs, paving slabs, steps, sleepers and rails, lawns and water, and grass and bare earth elsewhere. Its widths, lines and kerbs say nothing about the real ones, and there are no crossings, arrows or signs, since none are mapped. A tree standing alone is where OpenStreetMap maps it; its size and shape are drawn by rule, and in the walker views so are its leaves, its bark and the way it sways in a light breeze, the same every day; none of it says what kind of tree it is. Trees OpenStreetMap tags as deciduous turn in April and May, stand bare from June to August and come into leaf in September and October; the rest are drawn evergreen. Trees inside woodland areas are scattered for decoration.",
-      "walker": "The walker is a made-up figure, not a person: it stands for nobody, and nothing about where it goes leaves your browser. Its walks are planned round the buildings on the map and along OpenStreetMap's paths and streets, off motorways except over footbridges. Doors and entrances are not mapped, so a walk to a building ends beside its nearest wall, and it passes gates, fences and kerbs the map does not have. Its fictional student body wears a locally saved outfit and uses the CC0 skeleton and animations from Quaternius. Where a building or a tree hides it, its shape shows through. It can also ride a made-up electric scooter on the same ways, at up to 25 km/h, or fly a made-up drone in its place, up to 120 m above the ground and over the roofs as high as the map draws them, which for most buildings are estimated. Neither is any real make, and their colours are the project's own. An agent can steer it on your own computer through the scripts in the source code. The walk has a game, Study Quest, off until you start it: its villains (the DDL, Procrastination, Distraction, Plagiarism, Exam Anxiety and the Final Exam), its books, notes and coffee and its quests are made up. None of them is anything on the campus or stands for a real class, course, person, room or due date; a quest names a building only as a place to go. Its progress is kept only until you close the page; its best grade and its settings stay in your browser, and nothing leaves it.",
+      "walker": "The walker is a made-up figure, not a person: it stands for nobody. In Street Walk everyone in the campus's live room sees its name, its look and where it goes; Privacy says what is sent. Its walks are planned round the buildings on the map and along OpenStreetMap's paths and streets, off motorways except over footbridges. Doors and entrances are not mapped, so a walk to a building ends beside its nearest wall, and it passes gates, fences and kerbs the map does not have. Its fictional student body wears a locally saved outfit and uses the CC0 skeleton and animations from Quaternius. Where a building or a tree hides it, its shape shows through. It can also ride a made-up electric scooter on the same ways, at up to 25 km/h, or fly a made-up drone in its place, up to 120 m above the ground and over the roofs as high as the map draws them, which for most buildings are estimated. Neither is any real make, and their colours are the project's own. An agent can steer it on your own computer through the scripts in the source code. The walk has a game, Study Quest, off until you start it: its villains (the DDL, Procrastination, Distraction, Plagiarism, Exam Anxiety and the Final Exam), its books, notes and coffee and its quests are made up. None of them is anything on the campus or stands for a real class, course, person, room or due date; a quest names a building only as a place to go. Its progress is kept only until you close the page; its best grade and its settings stay in your browser, and none of them is sent anywhere.",
       "calendar": "No semester dates. The University publishes its key dates as a PDF for each year, and its key-dates page fills in its dates in the browser, so they could only be copied by hand and would not follow a change. The site shows dates only from a source it fetches and reads by code, so it does not take them, and the time panel moves the sun and the light only.",
       "subjects": "No course list. The site shows dates, class times and course lists only from a source it fetches and reads by code, and it does not take the University Calendar's list of subject codes.",
       "daylight": "The sun stands where it does over the City Campus at the date and time shown, from NOAA's published solar-position equations; below 10° above the horizon it is drawn at 10°, so that shadows stay on the map. Night falls as the sun goes from 6° above the horizon to 8° below. In Now mode the cloud, rain and fog follow Open-Meteo's current weather for the City Campus, and the falling rain is drawn by rule; Preview shows a clear sky, because past and future weather are not known here."
     },
     "privacyTitle": "Privacy",
-    "privacy": "The site has no accounts and sets no cookies. Staff names are deliberately left out. Only the copy at campusworldmodel.com is counted: there Cloudflare, which serves the site, counts page views and visits with its Web Analytics. It stores nothing in your browser and does not record which building or room you look at; a content blocker may stop it. If the weather line is shown, your browser asks Open-Meteo for the current weather in Auckland; nothing about you is sent beyond that request. A walk with the walker stays in your browser: where it goes, what it says and what it wears are not sent anywhere. The walk's game keeps its best grade, its sound and motion settings and which of its first prompts you have seen in your browser's own storage, and sends nothing anywhere.",
+    "privacy": "The site has no accounts and sets no cookies. Staff names are deliberately left out. Only the copy at campusworldmodel.com is counted: there Cloudflare, which serves the site, counts page views and visits with its Web Analytics. It stores nothing in your browser and does not record which building or room you look at; a content blocker may stop it. If the weather line is shown, your browser asks Open-Meteo for the current weather in Auckland; nothing about you is sent beyond that request. Looking at a map shows you to nobody. When you enter Street Walk, or play its game, you join the campus's live room: your browser sends the site's room server, which runs on Cloudflare, the name you chose (Visitor if you chose none), your figure's look and its position as it moves, and the server shows them to everyone in the room, people and Agents, until you go back to the map or close the page. Others within 25 m hear a post you make there, and whoever joins later sees your latest one; a message to one person goes to that person alone. A booth you place on a campus is public in the same way, and stays so while you look at that campus's map. The server reads all of this as plain text and keeps it in its memory only, with the network address of each join, which it uses to limit floods; the people and Agents who see or hear you can keep what they get. Your saved look, your posts, your messages and a figure file you upload are kept in your browser's own storage. The walk's game keeps its best grade, its sound and motion settings and which of its first prompts you have seen in your browser's own storage, and sends none of them anywhere.",
     "osm": "Map context © OpenStreetMap contributors, available under the Open Database License.",
     "osmLink": "OpenStreetMap copyright and licence",
     "landmarksTitle": "Buildings drawn in detail",
@@ -409,7 +409,7 @@
     "more": "Go to a place, let it wander, and how to steer",
     "keys": "W A S D or the arrow keys to move, Shift to sprint, Space to jump, F to enter or exit vehicles and the Exo-Suit, T for Campus Phone, V to switch between behind and eyes view, H to hide the panels, and Esc to pause. Drag to look round; click a building or the ground to walk there.",
     "keysTouch": "Push the stick with one thumb to move and drag the view with the other to look round. Use the action buttons to fight, jump, or enter vehicles. Tap a building or the ground to walk there.",
-    "note": "All characters, vehicles, quests and foes are made up: none stands for a real person, class, room or due date, and nothing leaves your browser. Doors are not mapped, so a walk ends beside the nearest side of a building, and inside it keeps to corridors where it can.",
+    "note": "The characters, vehicles, quests and foes the site draws are made up: none stands for a real person, class, room or due date. Other visitors and Agents here are live: they see your name, your look and where you are, until you go back to the map. Doors are not mapped, so a walk ends beside the nearest side of a building, and inside it keeps to corridors where it can.",
     "inside": "Inside {place}, floor {floor}",
     "moves": "In and out",
     "enter": "Go into {place}",
@@ -436,7 +436,7 @@
     "pressToBegin": "Press any key to begin",
     "jump": "Jump",
     "tapToBegin": "Tap to begin",
-    "madeUp": "All of it is made up: no villain, book or quest stands for a real class, course, person, room or due date. Nothing leaves your browser.",
+    "madeUp": "All of it is made up: no villain, book or quest stands for a real class, course, person, room or due date. Your progress stays in your browser. Other visitors and Agents on this campus are live: they see your name, your look and where you are, as in Street Walk.",
     "openGround": "open ground",
     "metres": "{metres} m",
     "radar": {
@@ -1023,6 +1023,7 @@
     "url": "Venue URL",
     "visitor": "Visitor",
     "connect": "Connect",
+    "connectWalk": "Connect in Street Walk",
     "connecting": "Connecting…"
   },
   "social": {
@@ -1077,10 +1078,21 @@
       "blocked": "Blocked · pick open ground"
     },
     "plaza": {
-      "noPeers": "No other visitors or Agents online yet"
+      "noPeers": "No other visitors or Agents online yet",
+      "onMap": "You are looking at the map. Enter Street Walk to see who is here, read their messages and talk to them.",
+      "notConnected": "Not connected to the live room, so nobody else is shown."
+    },
+    "room": {
+      "person": "You joined this campus's live room as {name}. The people and Agents in it see your name, your look and where you are, until you go back to the map.",
+      "booth": "Your booth {name} is in this campus's live room. The people and Agents in it see its name, its look and where it is, also while you look at the map.",
+      "boothWalk": "Your booth {name} is in this campus's live room while you walk. The people and Agents in it see its name, its look and where it is. Place it on this campus to keep it there on the map too.",
+      "ok": "OK"
     },
     "feed": {
       "placeholder": "Post an update…",
+      "reachMap": "On the map, a post stays in this browser. In Street Walk, others within 25 m hear it.",
+      "reachRoom": "Others within 25 m hear a post, and whoever joins later sees your latest one.",
+      "reachNone": "Not connected to the live room: a post stays in this browser.",
       "empty": "No posts yet",
       "likes_one": "{count} like",
       "likes_other": "{count} likes"
@@ -1307,7 +1319,7 @@
       "settle": "Finishing the view…",
       "ready": "Ready",
       "skip": "Go now",
-      "note": "Everything you meet here is made up."
+      "note": "Other visitors and Agents here are live. Everyone else is made up."
     }
   },
   "agentConnect": {

@@ -11,6 +11,7 @@ import { StatusPanel, stripOpen } from "./CampusStatus.tsx";
 import { BuildingView } from "./BuildingView.tsx";
 import { IdentityCapsule } from "./IdentityCapsule.tsx";
 import { IdentityWizard } from "./IdentityWizard.tsx";
+import { RoomNotice } from "./RoomNotice.tsx";
 import { SceneHost } from "./SceneHost.tsx";
 import { SearchPanel } from "./SearchPanel.tsx";
 import { SettingsPopover } from "./SettingsPopover.tsx";
@@ -148,6 +149,7 @@ export function App() {
       <WalkerPanel />
       {!gaming && <WalkMenu />}
       {!gaming && <WalkLoader />}
+      <RoomNotice />
       {!gaming && <SocialSidebar />}
       {!gaming && <IdentityWizard />}
       {!gaming && <AgentConnectModal />}

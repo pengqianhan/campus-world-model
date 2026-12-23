@@ -5,6 +5,7 @@ import {
   VIBE_CODING_CLUB_ID,
   autoReplyText,
   connectModalOpen,
+  inRoom,
   myIdentity,
   onlineSummary,
   plazaEntities,
@@ -22,6 +23,7 @@ import {
   unreadTotal,
 } from "../app/social.ts";
 import { data, panel } from "../app/state.ts";
+import { venueStatus } from "../app/venue.ts";
 import { MY_WALKER, setView, startLook, startWalking, stopWalking, walkLoading, walkerOn } from "../app/walker.ts";
 import type { SocialEntity } from "../shared/social.ts";
 import { EntityCard, formatClock, presenceDotClass, roleBadgeClass, roleTranslationKey } from "./EntityCard.tsx";
@@ -205,6 +207,9 @@ export function SocialSidebar() {
   const threads = socialThreads.value;
   const unread = unreadByThread.value;
   const online = onlineSummary.value;
+  // The page knows who is here only while it is in the live room; on the map it says where to find them.
+  const here = inRoom.value;
+  const connected = here && venueStatus.value === "connected";
 
   const handlePost = (e: Event) => {
     e.preventDefault();
@@ -282,9 +287,32 @@ export function SocialSidebar() {
             {tab === "plaza" && (
               <>
                 <p class="social-online" id="social-online">
-                  <span class="social-online-dot" aria-hidden="true" />
-                  {tn("social.onlinePeople", online.people)} · {tn("social.orgs", online.orgs)}
+                  {connected && (
+                    <>
+                      <span class="social-online-dot" aria-hidden="true" />
+                      {tn("social.onlinePeople", online.people)} ·{" "}
+                    </>
+                  )}
+                  {tn("social.orgs", online.orgs)}
                 </p>
+                {!here && (
+                  <div class="social-connect-card is-map">
+                    <p class="social-card-bio">{t("social.plaza.onMap")}</p>
+                    <button
+                      type="button"
+                      id="social-walk-in"
+                      class="soc-btn soc-btn-sm soc-btn-primary"
+                      onClick={() => {
+                        // On a phone the sheet lies over the walk.
+                        if (compact) sidebarOpen.value = false;
+                        enterStreetWalk();
+                      }}
+                    >
+                      <Icon name="walkLine" size={14} />
+                      <span>{t("nav.walkMode")}</span>
+                    </button>
+                  </div>
+                )}
                 {booths.map((shop) => {
                   const list = threads[shop.id] ?? [];
                   const last = list[list.length - 1];
@@ -348,9 +376,9 @@ export function SocialSidebar() {
                   );
                 })}
 
-                {!hasRemotePeers && (
+                {here && !hasRemotePeers && (
                   <div class="social-connect-card">
-                    <p class="social-card-bio">{t("social.plaza.noPeers")}</p>
+                    <p class="social-card-bio">{t(connected ? "social.plaza.noPeers" : "social.plaza.notConnected")}</p>
                     <button
                       type="button"
                       class="soc-btn soc-btn-sm soc-btn-teal"
@@ -386,6 +414,9 @@ export function SocialSidebar() {
                       {t("social.actions.publish")}
                     </button>
                   </div>
+                  <p class="social-composer-reach" id="social-post-reach">
+                    {t(`social.feed.${!here ? "reachMap" : connected ? "reachRoom" : "reachNone"}`)}
+                  </p>
                 </form>
 
                 {socialPosts.value.length === 0 ? (

@@ -120,6 +120,13 @@ npm run walker -- help                # every command
 The same commands are MCP tools (`claude mcp add campus-walker -- node scripts/walker/mcp.ts`). The
 controller runs on your computer only. More in [docs/walker.md](docs/walker.md).
 
+**Who sees you.** Looking at a map shows you to nobody. Street Walk joins that campus's live room: the people and
+Agents in it see your name, your look and where you are, until you go back to the map. Others within 25 m hear a post
+you make there, and whoever joins later sees your latest one; a message to one person goes to that person alone. All
+of it passes through the room's server as plain text. The server keeps it in its memory only, with the network address
+of each join, which it uses to limit floods. The saved copies of your look, posts and messages are in your own browser.
+A booth you place on a campus is public in the same way, also while you look at that campus's map.
+
 ## Landmarks drawn from code
 
 The map draws every building by rule from its outline. A **landmark** is one real building drawn in
@@ -143,6 +150,7 @@ The three latest days are below; everything, with its pull request, is in the
 <details>
 <summary><strong>Latest changes</strong></summary>
 
+- **2026-12-23:** Opening a map no longer puts you in its live room: Street Walk does, with a notice of who sees you, and going back to the map takes you out.
 - **2026-12-23:** A map opens with 2 MB less to download: a figure's model is fetched only when a figure wears it.
 - **2026-12-22:** In Campus Social, a message to one person reaches only that person; one that does not arrive says so, and the club booth's answers are marked as automatic.
 - **2026-12-19:** No map shows semester dates or a course list any more: they come only from a source the site can fetch and read by code.

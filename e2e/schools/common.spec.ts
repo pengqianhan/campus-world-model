@@ -6,9 +6,10 @@ import fs from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import type { Words } from "../../src/shared/school.ts";
 import type { Building, CampusData, Layer, Meta } from "../../src/shared/types.ts";
+import { createVenueServer } from "../../scripts/venue/server.ts";
 import { socialOf } from "../../src/shared/socialPlaces.ts";
 import { lookupWords, overlayWords } from "../../src/shared/words.ts";
-import { bodyRequests, expectRealRender, open, openStrip, params, settle, shot } from "../helpers.ts";
+import { bodyRequests, expectRealRender, open, openStrip, params, roomSockets, settle, shot } from "../helpers.ts";
 
 const SCHOOL = process.env.SCHOOL || "uoa";
 const DAY = "?light=day&time=preview&date=2026-03-20&t=15:00";
@@ -117,6 +118,32 @@ test(`${SCHOOL}: Street Walk starts on open ground beside the school's own first
   // A visitor's own figure is drawn from code, so neither the map nor the walk downloads the 2 MB body.
   expect(asked()).toBe(0);
   await shot(page, `schools-${SCHOOL}-walk-start`);
+});
+
+test(`${SCHOOL}: the map joins no live room; Street Walk joins this school's, says so, and the map leaves it`, async ({ page }) => {
+  const server = createVenueServer({ host: "127.0.0.1", port: 0 });
+  const { url } = await server.listen();
+  try {
+    await page.addInitScript((u) => {
+      if (location.origin.startsWith("http")) localStorage.setItem("campus-venue:url", u);
+    }, url);
+    const sockets = roomSockets(page);
+    await open(page, DAY);
+    await page.waitForTimeout(1000);
+    expect(sockets().opened).toBe(0);
+    await expect(page.locator("#social-sidebar")).toContainText("You are looking at the map");
+    await shot(page, `schools-${SCHOOL}-social-map`);
+    await page.locator("#social-walk-in").click();
+    await expect(page.locator("#walk-loader")).toHaveCount(0, { timeout: 45_000 });
+    await expect(page.locator("#room-notice")).toContainText("your name, your look and where you are");
+    expect(sockets()).toEqual({ opened: 1, open: 1 });
+    await shot(page, `schools-${SCHOOL}-room-notice`);
+    await page.locator("#view-mode-map").click();
+    await expect.poll(() => sockets().open).toBe(0);
+    await expect(page.locator("#room-notice")).toHaveCount(0);
+  } finally {
+    await server.close();
+  }
 });
 
 test(`${SCHOOL}: the campus panel links back to the page of every school's map`, async ({ page }) => {

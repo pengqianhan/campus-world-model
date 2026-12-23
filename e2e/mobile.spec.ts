@@ -1,6 +1,7 @@
 // Criterion 6: on a 390 px wide phone the campus is visible and search leads to building and room details.
 import { expect, test, type Page } from "@playwright/test";
-import { expectRealRender, open, openAbout, params, settle, shot } from "./helpers.ts";
+import { createVenueServer } from "../scripts/venue/server.ts";
+import { expectRealRender, open, openAbout, params, roomSockets, settle, shot } from "./helpers.ts";
 
 test("6. phone: search for a room and see the building and class information", async ({ page }) => {
   await open(page, "?light=day");
@@ -333,4 +334,39 @@ test("phone: the first-visit bubble stands under the Street Walk button, inside 
   await page.locator("#search-button").tap();
   await expect(page.locator("#search-input")).toBeVisible();
   await expect(hint).toHaveCount(0);
+});
+
+test("phone: the Social sheet on the map leads into Street Walk, where a notice inside the screen says who sees the visitor", async ({ page }) => {
+  const server = createVenueServer({ host: "127.0.0.1", port: 0 });
+  const { url } = await server.listen();
+  try {
+    await page.addInitScript((u) => {
+      if (location.origin.startsWith("http")) localStorage.setItem("campus-venue:url", u);
+    }, url);
+    const sockets = roomSockets(page);
+    await open(page, "?light=day&time=preview&date=2026-03-20&t=15:00");
+    await page.locator("#social-toggle").tap();
+    await expect(page.locator("#social-sidebar")).toContainText("You are looking at the map");
+    await page.waitForTimeout(420);
+    await shot(page, "social-mobile-map");
+    expect(sockets().opened).toBe(0);
+    await page.locator("#social-walk-in").tap();
+    // The sheet goes, so that the walk and the notice have the screen.
+    await expect(page.locator("#social-sidebar")).toHaveCount(0);
+    await expect(page.locator("#walk-loader")).toHaveCount(0, { timeout: 45_000 });
+    const notice = page.locator("#room-notice");
+    await expect(notice).toBeVisible();
+    await shot(page, "social-mobile-notice");
+    const box = (await notice.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    for (const id of ["#walker-close", "#walker-hud", "#social-toggle"]) {
+      const b = await page.locator(id).boundingBox();
+      if (b) expect(box.y >= b.y + b.height || box.y + box.height <= b.y || box.x >= b.x + b.width || box.x + box.width <= b.x, id).toBe(true);
+    }
+    await notice.locator("button").tap();
+    await expect(notice).toHaveCount(0);
+  } finally {
+    await server.close();
+  }
 });

@@ -1,5 +1,5 @@
 // Reactive Social Campus store, Personal Agent pairing/hosting state, and built-in Demo entities.
-import { computed, signal } from "@preact/signals";
+import { computed, effect, signal, untracked } from "@preact/signals";
 import { school } from "@school";
 import type { CampusScene } from "../scene/CampusScene.ts";
 import {
@@ -44,6 +44,7 @@ import {
   MY_WALKER,
   setView,
   startWalking,
+  walkerOn,
   walkerView,
   wearAppearance,
 } from "./walker.ts";
@@ -308,6 +309,7 @@ function normalizeEntity(raw: unknown): SocialEntity | null {
     ...(cleanUrl ? { url: cleanUrl } : {}),
     menuItems: Array.isArray(obj.menuItems) ? obj.menuItems : [],
     ...(obj.isDemo ? { isDemo: true } : {}),
+    ...(obj.carried ? { carried: true } : {}),
   };
 }
 
@@ -323,7 +325,7 @@ function firstVisitHere(empty: PersistedSocialState): PersistedSocialState {
       const other = normalizeEntity((JSON.parse(localStorage.getItem(key) ?? "null") as Partial<PersistedSocialState> | null)?.myIdentity);
       if (!other) continue;
       const home = SOCIAL_HOTSPOTS[0]!;
-      return { ...empty, myIdentity: { ...other, at: [home.at[0], home.at[1]], heading: home.heading, indoor: undefined } };
+      return { ...empty, myIdentity: { ...other, at: [home.at[0], home.at[1]], heading: home.heading, indoor: undefined, carried: true } };
     } catch {
       // Another campus's state that cannot be read is left alone.
     }
@@ -393,7 +395,10 @@ function persistState(): void {
 }
 
 let boundScene: CampusScene | undefined;
+let stopRoom: (() => void) | undefined;
 let msgCounter = 0;
+/** Whose a message of this visitor's is while they have no saved identity: the server gives a new id at each join. */
+const LOCAL_SELF = "local-self";
 
 function nextId(prefix: string): string {
   msgCounter += 1;
@@ -419,7 +424,7 @@ function notifyPlacementPreview(): void {
   });
 }
 
-/** Effective entity ID for the local visitor (saved Studio identity ID, or live auto-joined Venue participant ID). */
+/** Effective entity ID for the local visitor (saved Studio identity ID, or the ID the live room gave). */
 export const selfEntityId = computed<string | null>(() => myIdentity.value?.id ?? venueSelf.value?.id ?? null);
 
 /** A live Venue participant as a SocialEntity: orgs stay put; agents and orgs count as agent-online. */
@@ -472,6 +477,7 @@ export const socialEntities = computed<SocialEntity[]>(() => {
   if (me) {
     byId.set(me.id, {
       ...me,
+      ...(!liveSelf && me.role !== "org" ? { presence: "offline-anchor" as const } : {}),
       ...(liveSelf && me.role !== "org" ? { at: liveSelf.at, heading: liveSelf.heading } : {}),
     });
   } else if (liveSelf) {
@@ -528,19 +534,19 @@ export const socialThreads = computed<Record<string, SocialThreadMessage[]>>(() 
     for (const m of msgs) add(tid, m);
   }
 
-  const localId = selfEntityId.peek();
+  const localId = myIdentity.peek()?.id ?? LOCAL_SELF;
   for (const vm of venueMessages.value) {
     if (vm.kind !== "say" || !vm.from) continue;
     const threadId = vm.self ? vm.to : vm.from.id;
     if (!threadId) continue;
-    const senderId = vm.self ? (localId ?? vm.from.id) : vm.from.id;
+    const senderId = vm.self ? localId : vm.from.id;
     const existing = out[threadId] ?? [];
     const dup = existing.some(
       (x) =>
         x.text === vm.text &&
         Math.abs(x.ts - vm.ts) < 5000 &&
         (vm.self
-          ? x.fromId === localId || x.fromId === "local-self" || x.fromId === vm.from!.id
+          ? x.fromId === localId || x.fromId === LOCAL_SELF || x.fromId === vm.from!.id
           : x.fromId === vm.from!.id),
     );
     if (dup) continue;
@@ -550,7 +556,7 @@ export const socialThreads = computed<Record<string, SocialThreadMessage[]>>(() 
       fromId: senderId,
       fromName: vm.from.name,
       fromRole: vm.from.kind === "agent" ? "personal-agent" : "human",
-      toId: vm.to,
+      toId: vm.toSelf ? LOCAL_SELF : vm.to,
       text: vm.text,
       ts: vm.ts,
       kind: "chat",
@@ -601,7 +607,7 @@ export const threadReadAt = signal<Record<string, number>>(
 export const unreadByThread = computed<Record<string, number>>(() => {
   const threads = socialThreads.value;
   const readAt = threadReadAt.value;
-  const selfIds = new Set<string>(["local-self"]);
+  const selfIds = new Set<string>([LOCAL_SELF]);
   for (const id of [selfEntityId.value, venueSelf.value?.id]) if (id) selfIds.add(id);
   const out: Record<string, number> = {};
   for (const [threadId, list] of Object.entries(threads)) {
@@ -663,8 +669,18 @@ function selfActor(): { id: string; name: string; role: ActorRole } {
   const live = venueSelf.peek();
   if (me) return { id: me.id, name: live?.name || me.name, role: me.role };
   if (live) return { id: live.id, name: live.name, role: "human" };
-  return { id: "local-self", name: venueName.peek().trim() || "Visitor", role: "human" };
+  return { id: LOCAL_SELF, name: venueName.peek().trim() || "Visitor", role: "human" };
 }
+
+/**
+ * Whether this page belongs in the campus's live room: while the visitor walks (Street Walk, or Study Quest, which is
+ * the same walk), and on the map too with a booth they have placed on this campus under a public name. Looking at the
+ * map alone puts nobody in it.
+ */
+export const inRoom = computed<boolean>(() => {
+  const me = myIdentity.value;
+  return walkerOn.value || (me?.role === "org" && !me.carried);
+});
 
 /** Connects (or re-joins) the local browser participant to the Campus Venue WebSocket room. */
 export function connectSocialVenue(customUrl?: string): void {
@@ -689,7 +705,7 @@ function writeAppearanceToStorage(appearance: Appearance): void {
   }
 }
 
-/** Saves the local user's identity, updates appearance storage/walker, and connects quietly if online. */
+/** Saves the local user's identity, updates appearance storage/walker, and joins the live room again if the page is in it. */
 export function saveMyIdentity(entity: SocialEntity): void {
   const role: ActorRole = entity.role === "org" ? "org" : "human";
   const pose = boundScene?.walkers.pose(MY_WALKER);
@@ -704,11 +720,14 @@ export function saveMyIdentity(entity: SocialEntity): void {
     name: entity.name.trim() || "Visitor",
     appearance: parseAppearance(entity.appearance),
   };
+  delete normalized.carried;
+  const was = inRoom.peek();
   myIdentity.value = normalized;
 
   wearOrStore(normalized.appearance, normalized.role === "org");
   persistState();
-  connectSocialVenue();
+  // A change of inRoom has joined or left by itself (bindSocialScene).
+  if (was && inRoom.peek()) connectSocialVenue();
 }
 
 /** Puts a person's look on the walker; an org's look is only saved. */
@@ -897,7 +916,7 @@ export function sendEntityMessage(
   appendThreadMessage(entityId, {
     id: msgId,
     threadId: entityId,
-    fromId: me.id,
+    fromId: myIdentity.peek()?.id ?? LOCAL_SELF,
     fromName: me.name,
     fromRole: me.role,
     toId: entityId,
@@ -922,7 +941,7 @@ export function sendEntityMessage(
       fromId: target.id,
       fromName: target.name,
       fromRole: target.role,
-      toId: me.id,
+      toId: LOCAL_SELF,
       toName: me.name,
       text: replyText,
       ts: Date.now() + 1,
@@ -1001,15 +1020,20 @@ export function buildPairingSnippet(mode: PairingSnippetMode): string {
   }
 }
 
-/** Binds the 3D scene to the Social store, and auto-joins the multiplayer Venue room. */
+/** Binds the 3D scene to the Social store, and from then on joins and leaves the campus's live room as `inRoom` says. */
 export function bindSocialScene(scene: CampusScene | undefined): void {
   boundScene = scene;
   notifyPlacementPreview();
-  if (scene) {
-    connectSocialVenue();
-  } else {
+  stopRoom?.();
+  stopRoom = undefined;
+  if (!scene) {
     disconnect();
+    return;
   }
+  stopRoom = effect(() => {
+    const join = inRoom.value;
+    untracked(() => (join ? connectSocialVenue() : disconnect()));
+  });
 }
 
 /** Walks or teleports `MY_WALKER` to ~2.5 m in front of `entityId`, faces it, and enters Walk view if currently in Map view. */

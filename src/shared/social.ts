@@ -49,6 +49,8 @@ export interface SocialEntity {
   following?: boolean;
   cardExchanged?: boolean;
   isDemo?: boolean;
+  /** Made on another campus's map, and not placed on this one: a booth like this is not public here yet. */
+  carried?: true;
 }
 
 const URL_CTRL_RE = /[\x00-\x1f\x7f]/;
