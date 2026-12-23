@@ -966,5 +966,8 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
      user: Australia's social media rules (F2026L00370) count a chat message that can be read only for a
      limited time, and the server deletes a message after 7 days. Look again when New Zealand's
      Parliament sits (its under-16 bill lapsed) and before the UK's draft rules of May 2027.
-   - Register the site as an OAuth app with Google and with GitHub, and put the two client secrets
-     into the Worker's secrets (`npx wrangler secret put`), never into the repository.
+   - The server for accounts is written and closed until it is set up. The steps are in
+     `cloudflare/venue-worker/README.md`, "Accounts": decide the Worker's address, make the D1 database, register the
+     site as an OAuth app with Google and with GitHub, and set five secrets (`npx wrangler secret put`), never in the
+     repository. A domain of the site's own, such as `venue.campusworldmodel.com`, is worth deciding before the
+     registrations: both name the address.

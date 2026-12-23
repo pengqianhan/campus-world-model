@@ -6,6 +6,7 @@ import { openMessage, openReported, parseHead } from "../src/shared/venue2/messa
 import { LIMITS } from "../src/shared/venue2/server/accounts.ts";
 import type { Db } from "../src/shared/venue2/server/db.ts";
 import { rows, sql } from "../src/shared/venue2/server/db.ts";
+import { showReports, type ReportRow } from "../scripts/venue/reports.ts";
 import { PAGE, World, type Person } from "./venue2-client.ts";
 
 const DAY = 24 * 60 * 60_000;
@@ -658,6 +659,12 @@ describe("a report", () => {
     const [shown] = JSON.parse(kept!.messages as string);
     const opened = await openReported(shown, shown.messageKey, shown.sign);
     expect(opened.ok && opened.content).toEqual({ kind: "text", text: "bad words" });
+
+    // What the maintainer sees in the terminal.
+    const page = await showReports([kept as unknown as ReportRow]);
+    for (const part of [alice.party, bob.party, "insult", "signed by the reported party", "bad words"]) expect(page).toContain(part);
+    const changed = JSON.stringify([{ ...shown, sig: "A".repeat(86) }]);
+    expect(await showReports([{ ...(kept as unknown as ReportRow), messages: changed, reason: "x\u001b[2J\u202ey" }])).toMatch(/reason: x\uFFFD\[2J\uFFFDy[^]*does not open: signature/);
 
     // A key that does not open it, words that Bob did not sign, and a message that he did not write.
     expect((await report([{ ...m, messageKey: toBase64Url(await sha256(utf8("x"))) }])).status).toBe(400);
