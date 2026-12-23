@@ -33,6 +33,16 @@ describe("locale files", () => {
     expect(missing).toEqual([]);
   });
 
+  it("a counted text of another language is found by its count, not passed over for the English one", () => {
+    const keys = (node: unknown, at = ""): string[] =>
+      typeof node === "string" ? [at] : Object.entries(node as object).flatMap(([k, v]) => keys(v, at ? `${at}.${k}` : k));
+    const counted = keys(locales.en).flatMap((k) => (k.endsWith("_other") ? [k.slice(0, -"_other".length)] : []));
+    for (const [code, words] of Object.entries(locales)) {
+      const own = new Set(keys(words));
+      expect(counted.filter((k) => own.has(k) && !own.has(`${k}_other`)), code).toEqual([]);
+    }
+  });
+
   it("every key group built with a template literal exists", () => {
     const missing: string[] = [];
     for (const [file, text] of sources) {

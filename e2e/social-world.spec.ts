@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { type BrowserContext, type Page, expect, test } from "@playwright/test";
 import { createVenueServer } from "../scripts/venue/server.ts";
-import { expectRealRender, open, shot } from "./helpers.ts";
+import { randomBoothAppearance } from "../src/shared/appearance.ts";
+import { expectRealRender, open, roomSockets, shot } from "./helpers.ts";
 
 test("zero-gate campus landing, 1-screen Booth Studio with residential exclusion, 2-tab Plaza & Vibe Coding Club", async ({ page }) => {
   await page.addInitScript(() => {
@@ -425,63 +426,165 @@ test("redesigned 9-character 1-screen Studio & in-world campus vehicles with [F]
   await expect.poll(async () => ((await page.evaluate(() => window.__walker!.run("list"))) as { walkers: { ride: string }[] }).walkers[0]!.ride).toBe("walk");
 });
 
-test("two browser tabs auto-connect on load, sync live appearance/name changes, and exchange 1-on-1 chat", async ({ browser }) => {
-  const venueServer = createVenueServer({ host: "127.0.0.1", port: 0 });
-  const listening = await venueServer.listen();
-  const serverUrl = listening.url;
-
-  const ctxA = await browser.newContext();
-  const ctxB = await browser.newContext();
+/** Runs with a Venue server of this test's own. */
+async function withVenue(run: (url: string) => Promise<void>): Promise<void> {
+  const server = createVenueServer({ host: "127.0.0.1", port: 0 });
+  const { url } = await server.listen();
   try {
-    await ctxA.addInitScript((u) => {
-      if (location.origin.startsWith("http")) {
-        localStorage.setItem("campus-venue:url", u);
-      }
-    }, serverUrl);
-    await ctxB.addInitScript((u) => {
-      if (location.origin.startsWith("http")) {
-        localStorage.setItem("campus-venue:url", u);
-      }
-    }, serverUrl);
-
-    const pageA = await ctxA.newPage();
-    const pageB = await ctxB.newPage();
-
-    await open(pageA, "?lang=zh&light=day&time=preview&date=2026-03-20&t=15:00");
-    await open(pageB, "?lang=zh&light=day&time=preview&date=2026-03-20&t=15:00");
-
-    // Both tabs auto-join cleanly without opening Appearance Studio: Visitor + Visitor 2 see each other.
-    await expect(pageA.locator("#social-sidebar")).toContainText("Visitor 2", { timeout: 10_000 });
-    await expect(pageA.locator("#social-sidebar .social-connect-card")).toHaveCount(0);
-    await expect(pageA.locator("#identity-capsule .capsule-live-dot")).toBeVisible();
-    await expect(pageB.locator("#social-sidebar")).toContainText("Visitor", { timeout: 10_000 });
-    await expect(pageB.locator("#identity-capsule .capsule-live-dot")).toBeVisible();
-
-    // Tab A customizes character (Track Boy) & renames to "Alex" -> Tab B sees "Alex" live in sidebar & 3D scene.
-    await pageA.locator("#identity-capsule button").first().click();
-    const studioA = pageA.locator(".identity-wizard");
-    await expect(studioA).toBeVisible();
-    await studioA.locator('[data-preset-id="trackBoy"]').click();
-    await studioA.getByRole("textbox", { name: "名称" }).fill("Alex");
-    await studioA.getByRole("button", { name: "保存外观", exact: true }).click();
-    await expect(studioA).toHaveCount(0);
-
-    await expect(pageB.locator("#social-sidebar")).toContainText("Alex", { timeout: 10_000 });
-    await expect(pageB.locator('[data-label^="venue:"]', { hasText: "Alex" })).toBeVisible({ timeout: 10_000 });
-
-    // Tab B clicks "Alex" and sends a direct message -> arrives live in Tab A without duplication.
-    await pageB.locator("#social-sidebar").getByText("Alex").first().click();
-    await pageB.locator(".entity-reply-form input").fill("你好 Alex！");
-    await pageB.locator('.entity-reply-form button[type="submit"]').click();
-    await expect(pageB.locator(".entity-thread-list .thread-msg")).toHaveCount(1);
-    await expect(pageB.locator(".entity-thread-list")).toContainText("你好 Alex！");
-    await expect(pageB.locator(".thread-msg-note")).toHaveCount(0);
-
-    await pageA.locator("#social-sidebar").getByText("Visitor 2").first().click();
-    await expect(pageA.locator(".entity-thread-list")).toContainText("你好 Alex！", { timeout: 10_000 });
+    await run(url);
   } finally {
-    await ctxA.close();
-    await ctxB.close();
-    await venueServer.close();
+    await server.close();
   }
+}
+/** Every page of `target` joins the server at `url`. */
+const useVenue = (target: Page | BrowserContext, url: string) =>
+  target.addInitScript((u) => {
+    if (location.origin.startsWith("http")) localStorage.setItem("campus-venue:url", u);
+  }, url);
+
+test("the map joins no live room; Street Walk joins it, says who sees the visitor, and the map leaves it", async ({ browser }) => {
+  // Two walker views at once, which software WebGL on CI's two cores draws slowly.
+  test.slow();
+  await withVenue(async (url) => {
+    const viewport = { width: 1100, height: 700 };
+    const ctxA = await browser.newContext({ viewport });
+    const ctxB = await browser.newContext({ viewport });
+    try {
+      await useVenue(ctxA, url);
+      await useVenue(ctxB, url);
+      const pageA = await ctxA.newPage();
+      const pageB = await ctxB.newPage();
+      const socketsA = roomSockets(pageA);
+      const socketsB = roomSockets(pageB);
+      const asked = "?lang=zh&light=day&time=preview&date=2026-03-20&t=15:00";
+      await open(pageA, asked);
+      await open(pageB, asked);
+      const sideA = pageA.locator("#social-sidebar");
+      const sideB = pageB.locator("#social-sidebar");
+
+      // On the map neither page is in the room, and the Plaza does not say that nobody is there: it says where people are.
+      await pageA.waitForTimeout(1000);
+      expect([socketsA().opened, socketsB().opened]).toEqual([0, 0]);
+      await expect(pageA.locator("#identity-capsule .capsule-live-dot")).toHaveCount(0);
+      await expect(pageA.locator("#room-notice")).toHaveCount(0);
+      await expect(sideA).toContainText("你在看地图");
+      await expect(sideA).not.toContainText("暂无其他访客");
+      await expect(pageA.locator("#social-online")).not.toContainText("人在线");
+      await shot(pageA, "social-map-not-joined");
+
+      // The Plaza's own way in. The notice names the visitor and says what others see; it blocks nothing.
+      await sideA.locator("#social-walk-in").click();
+      await expect(pageA.locator("#walker-panel")).toBeVisible();
+      await expect(pageA.locator("#walk-loader")).toHaveCount(0, { timeout: 45_000 });
+      const noticeA = pageA.locator("#room-notice");
+      await expect(noticeA).toContainText("Visitor");
+      await expect(noticeA).toContainText("名字、形象和位置");
+      await expect(pageA.locator("#identity-capsule .capsule-live-dot")).toBeVisible();
+      await expect(sideA).toContainText("暂无其他访客");
+      expect(socketsA()).toEqual({ opened: 1, open: 1 });
+      await shot(pageA, "social-room-notice");
+      await noticeA.locator("button").click();
+      await expect(noticeA).toHaveCount(0);
+
+      // The page on the map is not told who is there, and is not seen there.
+      await expect(sideB).toContainText("你在看地图");
+      expect(socketsB().opened).toBe(0);
+
+      await pageB.locator("#view-mode-walk").click();
+      await expect(sideA).toContainText("Visitor 2", { timeout: 20_000 });
+      await expect(sideB).toContainText("2 人在线", { timeout: 20_000 });
+
+      // Tab A customizes its character (Track Boy) & renames to "Alex" -> Tab B sees "Alex" live in the sidebar & 3D scene.
+      await pageA.locator("#identity-capsule button").first().click();
+      const studioA = pageA.locator(".identity-wizard");
+      await expect(studioA).toBeVisible();
+      await studioA.locator('[data-preset-id="trackBoy"]').click();
+      await studioA.getByRole("textbox", { name: "名称" }).fill("Alex");
+      await studioA.getByRole("button", { name: "保存外观", exact: true }).click();
+      await expect(studioA).toHaveCount(0);
+      await expect(sideB).toContainText("Alex", { timeout: 10_000 });
+      await expect(pageB.locator('[data-label^="venue:"]', { hasText: "Alex" })).toHaveCount(1, { timeout: 10_000 });
+
+      // Tab B clicks "Alex" and sends a direct message -> arrives live in Tab A without duplication.
+      await sideB.getByText("Alex").first().click();
+      await pageB.locator(".entity-reply-form input").fill("你好 Alex！");
+      await pageB.locator('.entity-reply-form button[type="submit"]').click();
+      await expect(pageB.locator(".entity-thread-list .thread-msg")).toHaveCount(1);
+      await expect(pageB.locator(".entity-thread-list")).toContainText("你好 Alex！");
+      await expect(pageB.locator(".thread-msg-note")).toHaveCount(0);
+
+      // Tab A goes back to the map before reading it: B stops seeing Alex, and A is told where to read it.
+      await expect(sideA.locator(".social-list-card .soc-unread")).toHaveText("1", { timeout: 10_000 });
+      await pageA.locator("#view-mode-map").click();
+      await expect(sideB).not.toContainText("Alex", { timeout: 10_000 });
+      await expect(pageB.locator('[data-label^="venue:"]', { hasText: "Alex" })).toHaveCount(0);
+      await expect(sideA).toContainText("读他们的消息");
+      await expect(sideA).not.toContainText("Visitor 2");
+      await expect(pageA.locator("#identity-capsule .capsule-live-dot")).toHaveCount(0);
+      expect(socketsA().open).toBe(0);
+
+      // Back in Street Walk, B is there with the message that was not read.
+      await pageA.locator("#view-mode-walk").click();
+      await sideA.getByText("Visitor 2").first().click({ timeout: 45_000 });
+      await expect(pageA.locator(".entity-thread-list")).toContainText("你好 Alex！");
+    } finally {
+      await ctxA.close();
+      await ctxB.close();
+    }
+  });
+});
+
+test("a booth placed on this campus is in the live room on the map too, and says so", async ({ page }) => {
+  await withVenue(async (url) => {
+    await useVenue(page, url);
+    await page.addInitScript((appearance) => {
+      if (!location.origin.startsWith("http")) return;
+      const booth = { id: "booth-1", name: "Indie Builders", role: "org", presence: "offline-anchor", movable: false, at: [-38, 214], heading: 0, bio: "", tags: [], appearance, menuItems: [] };
+      localStorage.setItem("campus.social.v1", JSON.stringify({ myIdentity: booth, placedAnchors: [], likedPostIds: [], customPosts: [], customThreads: {} }));
+    }, randomBoothAppearance(2));
+    const sockets = roomSockets(page);
+    await open(page, "?light=day&time=preview&date=2026-03-20&t=15:00");
+    await expect(page.locator("#room-notice")).toContainText("Indie Builders");
+    await expect(page.locator("#room-notice")).toContainText("also while you look at the map");
+    expect(sockets()).toEqual({ opened: 1, open: 1 });
+    await expect(page.locator("#identity-capsule .capsule-live-dot")).toBeVisible();
+    // It is in the room, so the Plaza speaks of who is there, not of the way in.
+    await expect(page.locator("#social-sidebar")).toContainText("No other visitors or Agents online yet");
+    await expect(page.locator("#social-walk-in")).toHaveCount(0);
+    await shot(page, "social-booth-notice");
+  });
+});
+
+test("Study Quest is the same walk: it joins the live room and says so", async ({ page }) => {
+  test.slow();
+  await withVenue(async (url) => {
+    await useVenue(page, url);
+    const sockets = roomSockets(page);
+    await open(page, "?game=1&light=day&time=preview&date=2026-03-20&t=15:00");
+    await expect(page.locator("#game-panel")).toBeVisible({ timeout: 45_000 });
+    await expect(page.locator("#room-notice")).toContainText("Visitor");
+    expect(sockets()).toEqual({ opened: 1, open: 1 });
+    await shot(page, "social-game-notice");
+  });
+});
+
+test("a post or a server address on the map says what happens to it there", async ({ page }) => {
+  await open(page, "?light=day&time=preview&date=2026-03-20&t=15:00");
+  // The feed: a post made on the map goes to nobody.
+  await page.locator("#social-sidebar .social-tab").nth(1).click();
+  await expect(page.locator("#social-post-reach")).toContainText("stays in this browser");
+  // The Agent dialog: on the map its button goes into Street Walk, which joins the server named.
+  await page.locator("#identity-capsule button").nth(1).click();
+  const join = page.locator("#venue-connect");
+  await expect(join).toHaveText("Connect in Street Walk");
+  await shot(page, "social-agent-dialog-map");
+  await withVenue(async (url) => {
+    const sockets = roomSockets(page);
+    await page.locator(".venue-url-row input").fill(url);
+    await join.click();
+    await expect(page.locator(".agent-modal")).toHaveCount(0);
+    await expect(page.locator("#walker-panel")).toBeVisible();
+    await expect.poll(() => sockets()).toEqual({ opened: 1, open: 1 });
+    await expect(page.locator("#social-post-reach")).toContainText("within 25 m");
+  });
 });

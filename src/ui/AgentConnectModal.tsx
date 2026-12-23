@@ -5,9 +5,11 @@ import {
   buildPairingSnippet,
   connectModalOpen,
   connectSocialVenue,
+  inRoom,
   type McpClientTarget,
 } from "../app/social.ts";
 import { DEFAULT_VENUE_URL, venueStatus, venueUrl } from "../app/venue.ts";
+import { enterStreetWalk } from "./SocialSidebar.tsx";
 import { Icon } from "./common.tsx";
 
 function copyText(text: string, onDone: () => void): void {
@@ -161,10 +163,19 @@ export function AgentConnectModal() {
                 />
                 <button
                   type="button"
+                  id="venue-connect"
                   class="soc-btn soc-btn-sm"
-                  onClick={() => connectSocialVenue(venueUrl.value)}
+                  onClick={() => {
+                    if (inRoom.value) {
+                      connectSocialVenue(venueUrl.value);
+                      return;
+                    }
+                    // Only a walk joins a room, and it joins the one at this address.
+                    connectModalOpen.value = false;
+                    enterStreetWalk();
+                  }}
                 >
-                  {t(venueStatus.value === "connecting" ? "venue.connecting" : "venue.connect")}
+                  {t(!inRoom.value ? "venue.connectWalk" : venueStatus.value === "connecting" ? "venue.connecting" : "venue.connect")}
                 </button>
               </div>
             </div>

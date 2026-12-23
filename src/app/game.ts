@@ -4,7 +4,8 @@
 // real class, course, person or due date. Progress is kept for the visit only; the best grade and
 // the settings (sound, the music's and the effects' volumes, reduced motion, and the lessons the
 // first minute has taught, so that a returning visitor is not taught again) are kept in this
-// browser's storage, as conveniences, and nothing leaves the browser.
+// browser's storage, as conveniences, and none of it is sent anywhere. The walk under the game is in the
+// campus's live room, as any walk is (inRoom in social.ts).
 //
 // This module, its sounds, the scene's game world and the game's panel are loaded the first time
 // the Game button is pressed (gameState.ts): the rest of the site reads only gameState.ts.

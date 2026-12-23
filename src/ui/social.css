@@ -1035,6 +1035,13 @@
   min-width: 0;
 }
 
+.social-composer-reach {
+  margin: 8px 0 0;
+  color: var(--soc-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .social-composer-author {
   min-width: 0;
   overflow: hidden;
@@ -1184,6 +1191,19 @@
 
 .social-connect-card .soc-btn {
   flex-shrink: 0;
+}
+
+/* On the map the card is the Plaza's answer to who is here, so its words show whole. */
+.social-connect-card.is-map {
+  flex-direction: column;
+  align-items: stretch;
+  border-style: solid;
+}
+
+.social-connect-card.is-map .social-card-bio {
+  display: block;
+  margin: 0;
+  color: var(--soc-ink);
 }
 
 /* ---- Entity Detail Card & Menu Grid ------------------------------------------------------- */
@@ -1913,6 +1933,76 @@
   background: var(--soc-danger);
 }
 
+/* ---- Who sees the visitor, on joining the live room (RoomNotice.tsx) ------------------------ */
+/* Over the panels and the cover's place, under the menus and dialogs; only its button takes a press. */
+.room-notice {
+  position: fixed;
+  top: calc(var(--top) + 12px);
+  right: 0;
+  left: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: min(480px, calc(100vw - 24px));
+  margin-inline: auto;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid var(--soc-border-strong);
+  border-radius: 14px;
+  background: var(--soc-bg);
+  color: var(--soc-ink);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--soc-shadow);
+  font: 500 13px/1.45 var(--font);
+  pointer-events: none;
+}
+
+.room-notice p {
+  margin: 0;
+}
+
+.room-notice .soc-btn {
+  pointer-events: auto;
+}
+
+/* Beside the open sidebar, not over it. */
+@media (min-width: 769px) {
+  .has-social-sidebar .room-notice {
+    right: calc(var(--edge-r) + 372px);
+    max-width: min(480px, calc(100vw - var(--edge-r) - 396px));
+  }
+}
+
+/* On a phone the walk's buttons and its minimap are under the bar, so the notice stands over the capsule at the
+   foot, or under the bar while the Social sheet has the foot. */
+@media (max-width: 960px) {
+  .room-notice {
+    top: auto;
+    bottom: calc(var(--edge-b) + 56px);
+  }
+}
+
+@media (max-width: 768px) {
+  .has-social-sidebar .room-notice {
+    top: calc(var(--top) + 12px);
+    bottom: auto;
+  }
+}
+
+/* Study Quest has its radar, its arms and its money along the top, deeper on a phone held upright. */
+.gaming .room-notice {
+  top: calc(var(--top) + 80px);
+  bottom: auto;
+}
+
+@media (max-width: 720px) {
+  .gaming .room-notice {
+    top: 290px;
+  }
+}
+
 /* ---- Bottom-Left Identity Capsule --------------------------------------------------------- */
 
 .identity-capsule {
@@ -2625,6 +2715,7 @@
 .shot-clean .identity-capsule,
 .shot-clean .identity-wizard-backdrop,
 .shot-clean .placement-banner,
+.shot-clean .room-notice,
 .shot-clean .agent-modal-backdrop,
 .shot-clean .walk-building-menu,
 .shot-clean .walk-teleport-pill,
