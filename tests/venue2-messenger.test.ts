@@ -1,13 +1,16 @@
 // The page's own side of accounts and private messages (src/shared/venue2/client/) against the real server code: two
 // people with a browser each, and what each of them sees.
 import { beforeEach, describe, expect, it } from "vitest";
-import { inviteHash, parseInvite } from "../src/shared/venue2/card.ts";
+import { fromBase64Url, toBase64Url, utf8 } from "../src/shared/venue2/bytes.ts";
+import { inviteHash, openCard, parseInvite } from "../src/shared/venue2/card.ts";
 import { Api, ApiError } from "../src/shared/venue2/client/api.ts";
 import { serverInfo } from "../src/shared/venue2/client/info.ts";
 import { finishLogin, loadSession, startLogin, startedLogin } from "../src/shared/venue2/client/login.ts";
 import { Messenger, type LiveHandlers, type LiveLine } from "../src/shared/venue2/client/messenger.ts";
 import { MemoryStore } from "../src/shared/venue2/client/store.ts";
 import { proposalState, type MessageItem } from "../src/shared/venue2/client/thread.ts";
+import { signStatement, signText, type OwnDevice } from "../src/shared/venue2/device.ts";
+import { sealMessage, signedText } from "../src/shared/venue2/message.ts";
 import { LIMITS } from "../src/shared/venue2/server/accounts.ts";
 import type { LiveSocket } from "../src/shared/venue2/server/live.ts";
 import { PAGE, World } from "./venue2-client.ts";
@@ -22,6 +25,10 @@ class Browser {
   /** The answers that get lost on the way, by what the request's address has in it. */
   lose: string | null = null;
   offline = false;
+  /** Lets the server lie: it gets each answer with the request's address, and gives what the browser gets instead. */
+  bend: ((path: string, answer: any) => unknown) | null = null;
+  /** How often the messenger said that a view has to be drawn again. */
+  changes = 0;
   skew = 0;
   messenger!: Messenger;
   private sockets: { socket: LiveSocket | null; on: LiveHandlers }[] = [];
@@ -42,6 +49,7 @@ class Browser {
       this.lose = null;
       throw new TypeError("Failed to fetch");
     }
+    if (this.bend && answer.ok) return Response.json(await this.bend(new URL(String(input)).pathname.replace("/api/v2", ""), await answer.json()));
     return answer;
   };
 
@@ -88,7 +96,7 @@ class Browser {
       store: this.store,
       session,
       openLive: this.openLive,
-      changed: () => {},
+      changed: () => void this.changes++,
       wait: (run, ms) => {
         const timer = { run, ms };
         this.timers.add(timer);
@@ -170,6 +178,15 @@ describe("signing in", () => {
     expect(await loadSession(d.store, SERVER)).toBeUndefined();
   });
 
+  it("does not finish a login that was begun long ago", async () => {
+    const c = new Browser(world, "10.1.0.3");
+    const code = await c.code("3", "Cleo");
+    world.now += 2 * 60 * 60_000;
+    c.offline = true;
+    expect(await startedLogin(c.api, c.store)).toBeUndefined();
+    await expect(finishLogin(c.api, c.store, code)).rejects.toEqual(refused("UNAUTHORIZED"));
+  });
+
   it("carries what the visitor was about to do across the login", async () => {
     const c = new Browser(world, "10.1.0.3");
     const card = await alice.makeCard("walk");
@@ -238,6 +255,10 @@ describe("friends and messages", () => {
     expect(texts(alice, bob.party)).toEqual(["> Library at three?", "< Yes"]);
     await bob.markRead(alice.party);
     expect(bob.unread(alice.party)).toBe(0);
+    // A view marks a conversation read each time it is drawn: the second time must not draw it again.
+    const drawn = b.changes;
+    await bob.markRead(alice.party);
+    expect(b.changes).toBe(drawn);
     expect((await b.load()).unread(alice.party)).toBe(0);
   });
 
@@ -262,6 +283,11 @@ describe("friends and messages", () => {
     b.runTimers();
     await until(() => bob.unread(alice.party) === 1);
     expect(bob.connection).toBe("on");
+    // Not after it was told to stop.
+    b.drop();
+    bob.stop();
+    b.runTimers();
+    expect(bob.connection).toBe("off");
   });
 
   it("stores a message once when the answer is lost, and says so when it was not sent", async () => {
@@ -272,6 +298,10 @@ describe("friends and messages", () => {
     expect([item.state, item.why]).toEqual(["failed", "OFFLINE"]);
     await alice.sendAgain(bob.party, item.id);
     expect(messages(alice, bob.party)[0]!.state).toBeUndefined();
+    // What was sent is not sent again.
+    a.offline = true;
+    await alice.sendAgain(bob.party, item.id);
+    a.offline = false;
     await until(() => messages(bob, alice.party).length === 1);
     await bob.sync();
     expect(texts(bob, alice.party)).toEqual(["< Hello"]);
@@ -281,6 +311,14 @@ describe("friends and messages", () => {
     await alice.discard(bob.party, messages(alice, bob.party)[1]!.id);
     a.offline = false;
     expect(texts(await a.load(), bob.party)).toEqual(["> Hello"]);
+  });
+
+  it("learns from the server that a message did arrive, when the answer was lost", async () => {
+    await befriend();
+    a.lose = "/messages";
+    await alice.send(bob.party, { kind: "text", text: "Hello" }).catch(() => {});
+    await alice.sync();
+    expect(messages(alice, bob.party).map((m) => [m.state, m.seq !== undefined])).toEqual([[undefined, true]]);
   });
 
   it("sends what was on its way when the page closed", async () => {
@@ -322,6 +360,12 @@ describe("friends and messages", () => {
     const first = messages(alice, bob.party)[0]!;
     await until(() => messages(bob, alice.party).length === 1);
     expect(both(first.hash)).toEqual(["waiting", "waiting"]);
+    // A yes that did not reach the server is none.
+    b.offline = true;
+    await bob.send(alice.party, { kind: "accept", proposal: first.hash }).catch(() => {});
+    b.offline = false;
+    expect(both(first.hash)).toEqual(["waiting", "waiting"]);
+    await bob.discard(alice.party, messages(bob, alice.party)[1]!.id);
     // The proposer's own yes adds nothing.
     await alice.send(bob.party, { kind: "accept", proposal: first.hash });
     await until(() => messages(bob, alice.party).length === 2);
@@ -397,6 +441,18 @@ describe("devices", () => {
     expect(messages(alice, bob.party)).toEqual([]);
     expect((await a.load()).held(bob.party)).toBe(true);
     alice = a.messenger;
+    // Also when they changed while this page was closed, and the first thing it does is to send.
+    await alice.setCompared(bob.party, true);
+    alice.stop();
+    await new Browser(world, "10.1.0.8").signIn("2", "Bob");
+    await expect(alice.send(bob.party, { kind: "text", text: "Hello?" })).rejects.toEqual(refused("HELD"));
+    expect(messages(alice, bob.party)).toEqual([]);
+    // And when this device learns of the change only from the answer to a message.
+    await alice.setCompared(bob.party, true);
+    await new Browser(world, "10.1.0.6").signIn("2", "Bob");
+    await alice.send(bob.party, { kind: "text", text: "Hello?" }).catch(() => {});
+    expect(messages(alice, bob.party).map((m) => [m.state, m.why])).toEqual([["failed", "HELD"]]);
+    await alice.discard(bob.party, messages(alice, bob.party)[0]!.id);
     await alice.setCompared(bob.party, false);
     await alice.send(bob.party, { kind: "text", text: "Hello?" });
     expect(messages(alice, bob.party)[0]!.state).toBeUndefined();
@@ -413,13 +469,137 @@ describe("devices", () => {
   });
 });
 
+describe("a server that lies", () => {
+  const deviceOf = async (browser: Browser): Promise<OwnDevice> => (await loadSession(browser.store, SERVER))!.device;
+  let eve: Messenger;
+  let e: Browser;
+  beforeEach(async () => {
+    await befriend();
+    e = new Browser(world, "10.1.0.7");
+    eve = await e.signIn("9", "Eve");
+  });
+
+  /** What Alice's browser shows of a message that the server puts into her next fetch. */
+  async function shown(from: OwnDevice, more: { at?: number; from?: string; to?: string; toBoth?: true; parties?: (parties: any[]) => any[] } = {}): Promise<string[]> {
+    await bob.look(alice.party);
+    const conv = (await world.db.batch([{ sql: "SELECT id FROM conversations", params: [] }]))[0]![0]!.id as string;
+    const { id: _, ...m } = await sealMessage({
+      device: from,
+      from: more.from ?? bob.party,
+      conv,
+      to: more.to ?? alice.party,
+      readers: [await deviceOf(a)],
+      content: { kind: "text", text: "Meet me outside" },
+      now: world.now,
+    });
+    if (more.toBoth) {
+      m.head = toBase64Url(utf8(JSON.stringify({ ...JSON.parse(new TextDecoder().decode(fromBase64Url(m.head)!)), to: [alice.party, eve.party] })));
+      m.sig = await signText(from, signedText(m));
+    }
+    a.bend = (path, answer) => {
+      if (path === "/messages") return { messages: [{ ...m, seq: 1000, at: more.at ?? world.now }], more: false };
+      return path.endsWith("/keys") && more.parties ? { parties: more.parties(answer.parties) } : answer;
+    };
+    await alice.sync();
+    a.bend = null;
+    return [bob.party, eve.party, alice.party].flatMap((party) => texts(alice, party).filter((t) => t !== "[devices]"));
+  }
+
+  it("cannot show a message as a friend's that no device of theirs signed", async () => {
+    const [bobs, eves] = [await deviceOf(b), await deviceOf(e)];
+    expect(await shown(eves)).toEqual([]);
+    expect(await shown({ ...eves, id: bobs.id })).toEqual([]);
+    expect(await shown(bobs, { from: eve.party })).toEqual([]);
+    expect(await shown(bobs)).toEqual(["< Meet me outside"]);
+  });
+
+  it("cannot show one that was written to somebody else, to two, or in a conversation of three", async () => {
+    const bobs = await deviceOf(b);
+    expect(await shown(bobs, { to: eve.party })).toEqual([]);
+    expect(await shown(bobs, { toBoth: true })).toEqual([]);
+    expect(await shown(bobs, { parties: (p) => [...p, { party: eve.party, name: "Eve", devices: [] }] })).toEqual([]);
+  });
+
+  it("cannot show one from a device that was not there yet, or no longer", async () => {
+    const b2 = new Browser(world, "10.1.0.9");
+    world.now += 60_000;
+    const second = await b2.signIn("2", "Bob");
+    const its = await deviceOf(b2);
+    expect(await shown(its, { at: world.now - 30_000 })).toEqual([]);
+    world.now += 60_000;
+    await bob.removeDevice(second.deviceId);
+    expect(await shown(its, { at: world.now + 30_000 })).toEqual([]);
+    expect(await shown(its, { at: world.now - 30_000 })).toEqual(["< Meet me outside"]);
+  });
+
+  it("cannot put a stranger's request under another name", async () => {
+    const card = await alice.makeCard("link");
+    await eve.requestFriend(card, "Hi, it is me");
+    await until(() => alice.requests.length === 1);
+    expect(alice.requests[0]!.text).toBe("Hi, it is me");
+    const bobs = { party: bob.party, name: "Bob" };
+    // Eve's request with Bob's name on it, with her keys and with her key under his key's id.
+    a.bend = (path, answer) => (path === "/requests" ? { requests: answer.requests.map((r: any) => ({ ...r, from: { ...r.from, ...bobs } })) } : answer);
+    await alice.refreshRequests();
+    expect(alice.requests.map((r) => [r.name, r.text])).toEqual([["Bob", null]]);
+    const [eves, his] = [await deviceOf(e), await deviceOf(b)];
+    const { id: _, ...forged } = await sealMessage({ device: { ...eves, id: his.id }, from: bob.party, conv: card.id, to: card.id, readers: [card], content: { kind: "request", text: "It is Bob" }, now: world.now });
+    a.bend = (path, answer) =>
+      path === "/requests" ? { requests: answer.requests.map((r: any) => ({ ...r, message: forged, from: { ...bobs, devices: [{ ...r.from.devices[0], id: his.id }] } })) } : answer;
+    await alice.refreshRequests();
+    expect(alice.requests.map((r) => r.text)).toEqual([null]);
+  });
+
+  it("cannot add a device of the person's own with a statement made for another, or by one that was removed", async () => {
+    const [a2, a3] = [new Browser(world, "10.1.0.8"), new Browser(world, "10.1.0.9")];
+    const second = await a2.signIn("1", "Alice");
+    await alice.confirmDevice(second.deviceId);
+    expect(alice.newDevices()).toEqual([]);
+    const third = await a3.signIn("1", "Alice");
+    const [first, seconds] = [await deviceOf(a), await deviceOf(a2)];
+    const claim = (by: OwnDevice, fields: { owner: string; key: string }) => {
+      a.bend = async (path, answer) => {
+        if (path !== "/me") return answer;
+        const confirmation = { ...(await signStatement(by, "device", { id: "d_1", at: world.now, ...fields })), by: by.id };
+        return { ...answer, devices: answer.devices.map((d: any) => (d.id === third.deviceId ? { ...d, confirmed: true, confirmation } : d)) };
+      };
+      return alice.refreshMe().then(() => alice.newDevices().map((d) => d.id));
+    };
+    expect(await claim(first, { owner: alice.party, key: second.deviceId })).toEqual([third.deviceId]);
+    expect(await claim(first, { owner: bob.party, key: third.deviceId })).toEqual([third.deviceId]);
+    await alice.removeDevice(second.deviceId);
+    expect(await claim(seconds, { owner: alice.party, key: third.deviceId })).toEqual([third.deviceId]);
+    expect(await claim(first, { owner: alice.party, key: third.deviceId })).toEqual([]);
+  });
+
+  it("cannot read a friend request by giving a key of its own as one of the person's devices", async () => {
+    const second = await new Browser(world, "10.1.0.8").signIn("1", "Alice");
+    await alice.confirmDevice(second.deviceId);
+    const servers = await deviceOf(e);
+    a.bend = (path, answer) => (path === "/me" ? { ...answer, devices: answer.devices.map((d: any) => (d.id === second.deviceId ? { ...d, box: servers.box } : d)) } : answer);
+    await alice.refreshMe();
+    a.bend = null;
+    let made: any;
+    const send = a.api.call.bind(a.api);
+    a.api.call = ((method: string, path: string, body: unknown, device?: OwnDevice) => {
+      if (path === "/contacts") made = body;
+      return send(method, path, body, device);
+    }) as typeof a.api.call;
+    await alice.makeCard("link");
+    expect(await openCard(made, { ...servers, id: second.deviceId })).toBeNull();
+    expect(await openCard(made, await deviceOf(a))).not.toBeNull();
+  });
+});
+
 describe("safety and leaving", () => {
   it("blocks without telling, and reports the chosen messages with a proof", async () => {
     await befriend();
     await bob.send(alice.party, { kind: "text", text: "Something bad" });
     await until(() => alice.unread(bob.party) === 1);
     expect(await alice.report(bob.party, "Threats", [messages(alice, bob.party)[0]!.id])).toBe(true);
+    expect(alice.unread(bob.party)).toBe(1);
     await alice.block(bob.party);
+    expect(alice.unread(bob.party)).toBe(0);
     await until(() => bob.friends[0]!.state === "offline");
     await bob.send(alice.party, { kind: "text", text: "Hello?" });
     expect(messages(bob, alice.party).at(-1)!.state).toBeUndefined();

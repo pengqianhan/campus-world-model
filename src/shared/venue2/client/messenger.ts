@@ -264,7 +264,7 @@ export class Messenger {
     const ms = RETRY_MS[Math.min(this.tries++, RETRY_MS.length - 1)]!;
     this.stopTimer = (this.options.wait ?? later)(() => {
       this.stopTimer = null;
-      if (this.wanted && !this.line) this.dial();
+      this.dial();
     }, ms);
   }
 
@@ -339,6 +339,8 @@ export class Messenger {
 
   async refreshMe(): Promise<void> {
     const me = await this.ask<Me>("GET", "/me");
+    // Under the id of a trusted device, a key of the server's own would open what is sealed to that device.
+    me.devices = await genuine(me.devices);
     await this.trustOwn(me);
     this.me = me;
     this.options.changed();
@@ -355,7 +357,7 @@ export class Messenger {
     for (let grew = true; grew; ) {
       grew = false;
       for (const d of current) {
-        if (trusted.has(d.id) || !(await isDevice(d))) continue;
+        if (trusted.has(d.id)) continue;
         const by = d.confirmation && trusted.has(d.confirmation.by) ? me.devices.find((o) => o.id === d.confirmation!.by) : undefined;
         const said = by && (await openStatement(d.confirmation!, "device", by.sign));
         if (known ? said && said.key === d.id && said.owner === this.party : d.confirmed) {
@@ -569,7 +571,7 @@ export class Messenger {
     }
     if (!fresh.has(head.conv)) fresh.set(head.conv, await this.keysOrNone(head.conv));
     const parties = fresh.get(head.conv);
-    if (!parties || parties.length !== 2 || !parties.some((p) => p.party === party) || !parties.some((p) => p.party === this.party)) return;
+    if (parties?.map((p) => p.party).sort().join() !== [party, this.party].sort().join()) return;
     this.conversations.set(party, head.conv);
     // The key has to have been this person's when the server took the message (5.1).
     const signOf = (h: MessageHead) =>
@@ -615,7 +617,6 @@ export class Messenger {
    * sent. An error before that leaves nothing behind.
    */
   async send(party: string, content: Content, kept?: () => void): Promise<void> {
-    if (this.held(party)) throw new ApiError("HELD", "Their devices changed after you compared the safety code.");
     const conv = await this.conversationWith(party);
     const item = await this.seal(party, conv, content);
     await this.keep(party, item);
@@ -652,6 +653,8 @@ export class Messenger {
 
   private async seal(party: string, conv: string, content: Content): Promise<MessageItem> {
     const parties = this.keys.get(conv) ?? (await this.fetchKeys(conv));
+    // Asked after the keys are here: they may be what tells of the change.
+    if (this.held(party)) throw new ApiError("HELD", "Their devices changed after you compared the safety code.");
     const devices = (who: string) => current(parties.find((p) => p.party === who)?.devices ?? []);
     const readers = [...devices(party), ...devices(this.party).filter((d) => d.id !== this.device.id && this.trusted.includes(d.id))];
     if (devices(party).length === 0) throw new ApiError("NO_DEVICE", "The other person is signed in on no device.");
@@ -838,7 +841,7 @@ function current(devices: readonly ServerDevice[]): ServerDevice[] {
   return devices.filter((d) => d.endedAt === undefined);
 }
 
-async function genuine(devices: readonly ServerDevice[]): Promise<ServerDevice[]> {
+async function genuine<D extends ServerDevice>(devices: readonly D[]): Promise<D[]> {
   const right = await Promise.all(devices.map((d) => isDevice(d)));
   return devices.filter((_, i) => right[i]);
 }

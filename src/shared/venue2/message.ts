@@ -173,7 +173,7 @@ async function commitTo(messageKey: Bytes): Promise<string> {
   return toBase64Url(await sha256(concat(utf8(`${VENUE2} commit\n`), messageKey)));
 }
 
-function signedText(m: Pick<SealedMessage, "head" | "box">): string {
+export function signedText(m: Pick<SealedMessage, "head" | "box">): string {
   return `${VENUE2} message\n${m.head}.${m.box}`;
 }
 

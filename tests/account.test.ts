@@ -1,10 +1,31 @@
 // The door to friends and private messages (src/app/account.ts): what of it is in the page before anyone signs in.
 import { describe, expect, it, vi } from "vitest";
 
-vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {}, key: () => null, length: 0 });
+const kept = new Map<string, string>();
+vi.stubGlobal("localStorage", {
+  getItem: (key: string) => kept.get(key) ?? null,
+  setItem: (key: string, value: string) => void kept.set(key, value),
+  removeItem: (key: string) => void kept.delete(key),
+  key: () => null,
+  length: 0,
+});
 vi.stubGlobal("window", { innerWidth: 1200, location: { hostname: "localhost", search: "" }, addEventListener: () => {} });
+// Somebody comes back from a login.
+const code = "c".repeat(43);
+vi.stubGlobal("location", { hash: `#login=${code}`, pathname: "/uoa/", search: "?walk=1", origin: "https://campusworldmodel.com" });
+const replaceState = vi.fn();
+vi.stubGlobal("history", { replaceState });
+let health: unknown;
+const asked = vi.fn(async () => Response.json(health));
+vi.stubGlobal("fetch", asked);
+
+const ui = { arrive: vi.fn(), walkContact: vi.fn(async () => ({ card: "a_card", key: "k", sign: async () => "" })), restart: vi.fn() };
+vi.mock("../src/ui/Messages.tsx", () => ui);
+let walkContact: () => Promise<unknown>;
+vi.mock("../src/app/venue.ts", async (real) => ({ ...(await real<object>()), setWalkContact: (f: typeof walkContact) => (walkContact = f) }));
 
 const account = await import("../src/app/account.ts");
+const social = await import("../src/app/social.ts");
 const { deviceLabel } = await import("../src/app/messages.ts");
 
 describe("the server that the accounts are on", () => {
@@ -29,6 +50,37 @@ describe("the Messages tab", () => {
     account.accountProviders.value = null;
     account.setSignedIn(true);
     expect(account.messagesOffered.value).toBe(true);
+    account.setSignedIn(false);
+  });
+});
+
+describe("a page that starts", () => {
+  it("takes the login's code out of the address, and gives it to the messages", async () => {
+    account.startAccount();
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/uoa/?walk=1");
+    await vi.waitFor(() => expect(ui.arrive).toHaveBeenCalledWith({ code }));
+  });
+
+  it("offers no login of a server that speaks another version", async () => {
+    social.sidebarOpen.value = false;
+    for (const [protocol, offered] of [["world-venue/1", []], ["world-venue/2", ["github"]]] as const) {
+      health = { protocol, accounts: ["github"] };
+      account.accountServer.value = `https://${protocol.at(-1)}.example`;
+      account.accountProviders.value = null;
+      social.sidebarOpen.value = true;
+      await vi.waitFor(() => expect(account.accountProviders.value).toEqual(offered));
+      social.sidebarOpen.value = false;
+    }
+  });
+
+  it("gives a walk a contact card only for who is signed in and has not switched it off", async () => {
+    expect(await walkContact()).toBeNull();
+    account.setSignedIn(true);
+    expect(await walkContact()).toMatchObject({ card: "a_card" });
+    account.setWalkCardOn(false);
+    expect(await walkContact()).toBeNull();
+    account.setWalkCardOn(true);
+    expect(await walkContact()).toMatchObject({ card: "a_card" });
     account.setSignedIn(false);
   });
 });
