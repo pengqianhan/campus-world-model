@@ -582,6 +582,25 @@ describe("two messages one right after the other", () => {
     expect(texts(alice, bob.party)).toEqual(["> One", "> Two"]);
   });
 
+  it("go out in that order too when the first takes longer to encrypt", async () => {
+    await befriend();
+    const real = crypto.subtle.encrypt.bind(crypto.subtle);
+    let first = true;
+    crypto.subtle.encrypt = async (...input: Parameters<typeof real>) => {
+      const wait = first;
+      first = false;
+      if (wait) await new Promise((resolve) => setTimeout(resolve, 50));
+      return real(...input);
+    };
+    try {
+      await Promise.all(["One", "Two"].map((text) => alice.send(bob.party, { kind: "text", text })));
+    } finally {
+      crypto.subtle.encrypt = real;
+    }
+    await until(() => messages(bob, alice.party).length === 2);
+    expect(texts(bob, alice.party)).toEqual(["< One", "< Two"]);
+  });
+
   it("go out one without the other when the first is refused", async () => {
     await befriend();
     const long = alice.send(bob.party, { kind: "text", text: "字".repeat(9000) });
