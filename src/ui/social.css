@@ -1813,6 +1813,12 @@
   gap: 6px;
 }
 
+.studio-problem {
+  color: var(--soc-danger);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
 .studio-label {
   font-size: 12px;
   font-weight: 700;

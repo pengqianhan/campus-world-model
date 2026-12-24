@@ -39,6 +39,7 @@ import {
   type HeadsetId,
 } from "../shared/appearance.ts";
 import { sanitizeHomepageUrl, type ActorRole, type SocialEntity } from "../shared/social.ts";
+import { cleanName } from "../shared/venue2/names.ts";
 import { Icon } from "./common.tsx";
 
 function cloneAppearance(a: Appearance): Appearance {
@@ -78,6 +79,8 @@ export function IdentityWizard() {
   const [role, setRole] = useState<"human" | "org">("human");
   const [appearance, setAppearance] = useState<Appearance>(() => cloneAppearance(CHARACTER_PRESETS[0]!.appearance));
   const [name, setName] = useState("");
+  const checked = cleanName(name);
+  const nameRefused = "problem" in checked && checked.problem === "refused";
   const [bio, setBio] = useState("");
   const [homepageUrl, setHomepageUrl] = useState("");
   const [vrmUrlDraft, setVrmUrlDraft] = useState("");
@@ -566,6 +569,11 @@ export function IdentityWizard() {
                     placeholder={t("studio.fields.namePlaceholder")}
                     onInput={(e) => setName(e.currentTarget.value)}
                   />
+                  {nameRefused && (
+                    <span class="studio-problem" role="alert">
+                      {t("social.plaza.name", { name: name.trim() })}
+                    </span>
+                  )}
                 </label>
 
                 {isOrg && (
