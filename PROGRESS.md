@@ -529,6 +529,9 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
     Messages stay 7 days, although Australia's rules (F2026L00370) may count them as readable for a limited time
     only, and beside the login is a box "I am 16 or older" that is not checked. The limits in section 10 of the
     document are accepted as written.
+  - **Friends see "Here now" also while a person only looks at the map (the user, 2026-12-25).** It comes from the
+    live connection of who is signed in, and only friends get it: they can tell whether a message arrives now.
+    Strangers still see a person only in Street Walk.
   - Not in the first version: private groups (the format has room for them), pictures, exchange with
     other servers, a claim to be compatible with A2A.
 

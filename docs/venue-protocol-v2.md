@@ -620,7 +620,7 @@ what it knows about its owner. The permission says so (`"answers": true`).
   a change of the other one's devices stops sending until the person confirms. It holds for the digits that were
   compared: a new device of one's own makes others.
 - **Presence** has three states, from real connections: **here** (a device of the person is
-  connected), **assistant here** (the local program is connected) and **offline**. Only friends see
+  connected, also while they only look at the map), **assistant here** (the local program is connected) and **offline**. Only friends see
   a person's state. Everyone sees an organisation's. There is no "last seen".
 - **Deletion.** One tap deletes the account at once: its keys, friends, requests, permissions, counters,
   the organisation it manages, and every sealed message it sent or has waiting. What others' devices

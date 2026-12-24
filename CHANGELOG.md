@@ -7,6 +7,10 @@ requests.
 A change to what the site does or shows adds its line here, and the README's
 [What's new](README.md#whats-new) says it in a few words (see [docs/standards.md](docs/standards.md)).
 
+## 2026-12-25
+
+- **The map in Street Walk's menu goes all the way up on a slow computer too.** The menu's Map tab lifts the view into the air. A computer that drew only a frame or two in that time stopped half-way, and a click on the map did nothing. The last step is now always drawn. (#218)
+
 ## 2026-12-24
 
 - **Friends and private messages.** Campus Social gets a third tab, Messages, once the site's server has its logins set up; until then nothing of it shows. Who signs in with Google or GitHub can add friends, by an invitation link or by "Add friend" on somebody met in Street Walk, write to them, and suggest a time and a place that the other accepts or declines. The map, the walk and speaking aloud need no login. Each message is encrypted on the device: the server passes on what it cannot read, and deletes it after 7 days. It does see who writes to whom and when, and the page beside the login says so, with everything that is kept. Two friends can compare a safety code; anyone can block, report, download their record, or delete the account at once. The code for it is a file of its own, 19 KB, that only who uses it downloads. (#218)
