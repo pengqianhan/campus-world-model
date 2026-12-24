@@ -37,8 +37,8 @@ opens that page instead.
 an agent puts on the page with the commands below; Back to 3D Map leaves, and
 the others stop seeing the visitor at once (`inRoom` in `src/app/social.ts`). A notice says so at each start
 (`src/ui/RoomNotice.tsx`). The room's server gets the visitor's name ("Visitor" if none), look and position, at up to
-10 Hz as they move, and shows them to everyone in the room; a post is heard within 25 m, and whoever joins later sees
-the visitor's latest one. A booth placed on a campus is in that campus's room on the map too. On the map, Campus Social
+10 Hz as they move, and shows them to everyone in the room; a post is heard by those
+within 25 m at that moment. A booth placed on a campus is in that campus's room on the map too. On the map, Campus Social
 says where people are and leads into the walk.
 
 **With an agent:** Claude Code (or any agent that runs shell commands) steers it with

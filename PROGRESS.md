@@ -498,8 +498,8 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
 - **One protocol for people, Agents and organisations, `world-venue/2` (the user, 2026-12-23).**
   Private messages and what happens on site are one protocol, one document and one version
   ([docs/venue-protocol-v2.md](docs/venue-protocol-v2.md)), so that a person, an Agent and an
-  organisation can all write to each other. The document, the encryption and the server for
-  accounts are merged (2026-12-24); no page uses them yet. The user settled 56 questions
+  organisation can all write to each other. Steps 1 and 2 of its section 12 are built
+  (2026-12-24): people, friends and private messages, and rooms of version 2. The assistant and organisations are not. The user settled 56 questions
   in rounds. The answers that change what the site promised before:
   - **Accounts.** Until now the site had none. Login (Google or GitHub) comes only at the first
     friend, private message or booth; the map, walking and speech aloud stay open. The server keeps
@@ -968,12 +968,14 @@ Snapshot: `data/raw/mapsindoors/*.json` (gitignored; URL/date/sha256 in `data/so
    live rooms have each school's own places, and a message to one person reaches only that person.
    CI does not deploy the worker: a change to `src/shared/venueRoom.ts` or to `cloudflare/` needs
    `cd cloudflare/venue-worker && npx wrangler deploy` again.
-9. **For version 2 of the Venue protocol (2026-12-23).** Before the login opens:
+9. **For version 2 of the Venue protocol (2026-12-23).** **Deploy the Worker as soon as the site's release with version 2
+   is live.** Until then the page and the live room are of different versions: Street Walk works alone, and says so. The
+   rooms need nothing else. Before the login opens:
    - The law on a minimum age was looked up on 2026-12-24 (research, not legal advice). Nothing found
      makes the site check ages today. The user decided on the same day: 7 days stay, with a box to tick at the login
      ("Decisions"). Look again when New Zealand's Parliament sits (its under-16 bill lapsed) and before the UK's draft
      rules of May 2027.
-   - The server for accounts is written and closed until it is set up. The steps are in
+   - The server and the pages for accounts are written and closed until they are set up: the site shows no Messages tab. The steps are in
      `cloudflare/venue-worker/README.md`, "Accounts": decide the Worker's address, make the D1 database, register the
      site as an OAuth app with Google and with GitHub, and set five secrets (`npx wrangler secret put`), never in the
      repository. A domain of the site's own, such as `venue.campusworldmodel.com`, is worth deciding before the
