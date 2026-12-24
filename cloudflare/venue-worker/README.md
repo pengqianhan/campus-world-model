@@ -79,7 +79,8 @@ npx wrangler d1 execute world-venue --remote --command "UPDATE reports SET done_
 
 **Suspend an account.** It can still see and delete its own record, and the same login cannot come back. Its open pages are
 cut off at their next request, or within the hour. To end it, delete
-the row. An account that its owner deleted before this leaves no hash, so it cannot be suspended.
+the row. An account that its owner deleted before this cannot be suspended: its hash stays until midnight UTC, but
+nothing says that it belonged to this account.
 
 ```bash
 npx wrangler d1 execute world-venue --remote --command "INSERT INTO suspended (provider, sub_hash, at) SELECT provider, sub_hash, unixepoch() * 1000 FROM accounts WHERE id = 'person_...'"

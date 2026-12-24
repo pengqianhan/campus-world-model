@@ -892,6 +892,26 @@ describe("a report", () => {
   });
 });
 
+describe("a request whose body comes late", () => {
+  const late = async (minutes: number) => {
+    const w = new World();
+    const alice = await w.person("Alice");
+    const patch = await w.askSlowly("PATCH", "/me", { name: "Alice L" }, alice.device);
+    const device = await newDevice();
+    const finish = await w.askSlowly("POST", "/login/finish", { code: await w.codeFor(device, "42"), name: "Bob" }, device);
+    w.now += minutes * 60_000;
+    return [await patch.send(), await finish.send()];
+  };
+
+  it("is taken within 5 minutes of its signature", async () => {
+    expect((await late(4)).map((r) => r.status)).toEqual([200, 200]);
+  });
+
+  it("is refused after that, and so is a login whose code is over", async () => {
+    expect((await late(6)).map((r) => r.body.code)).toEqual(["UNAUTHORIZED", "UNAUTHORIZED"]);
+  });
+});
+
 describe("an account", () => {
   it("leaves nothing behind when it is deleted", async () => {
     const w = new World();
@@ -911,18 +931,70 @@ describe("an account", () => {
     // Every table there is, so that a new one cannot be forgotten here.
     const tables = await rows(w.db, sql("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"));
     expect(tables.length).toBeGreaterThan(10);
-    for (const { name } of tables) {
-      const left = JSON.stringify(await rows(w.db, sql(`SELECT * FROM ${name}`)));
-      for (const trace of [alice.party, alice.device.id, alice.device.sign, hash]) expect(left, `${name}`).not.toContain(trace);
-    }
+    const midnight = Math.ceil(w.now / DAY) * DAY;
+    const traces = async () => {
+      const found: string[] = [];
+      for (const { name } of tables) {
+        const left = JSON.stringify(await rows(w.db, sql(`SELECT * FROM ${name}`)));
+        for (const trace of [alice.party, alice.device.id, alice.device.sign, hash]) if (left.includes(trace)) found.push(`${name} ${trace}`);
+      }
+      return found;
+    };
+    // The login's hash alone, and nothing that says which account it had, until the day's limits start again.
+    expect(await traces()).toEqual([`deleted ${hash}`]);
+    expect(await rows(w.db, sql("SELECT * FROM deleted"))).toEqual([{ provider: "github", sub_hash: hash, until: midnight }]);
     expect(alice.socket!.closed).toBe(true);
     expect(w.live.online(alice.party)).toBe(false);
     expect(bob.news().map((n) => n.type)).toContain("friends");
     expect((await alice.ask("GET", "/me")).status).toBe(401);
     expect((await bob.ask("GET", "/friends")).body.friends).toEqual([]);
+    w.now = midnight;
+    await w.accounts.clean();
+    expect(await traces()).toEqual([]);
     // The same login makes a new account, with nothing of the old one.
     const back = await w.person("Alice", alice.subject);
     expect(back.party).not.toBe(alice.party);
+  });
+
+  it("that was deleted is not made again on the same day, so the day's limits hold", async () => {
+    const w = new World();
+    const alice = await w.person("Alice", "42");
+    const again = async (subject = "42", provider: "github" | "google" = "github") => {
+      const device = await newDevice();
+      return w.ask("POST", "/login/finish", { code: await w.codeFor(device, subject, provider), name: "Alice" }, device);
+    };
+    await alice.ask("DELETE", "/me");
+    const refused = await again();
+    expect(refused).toMatchObject({ status: 403, body: { code: "NOT_ALLOWED", retryAfterMs: DAY - (w.now % DAY) } });
+    expect(refused.body.message).toContain("deleted today");
+    expect(await count(w.db, "accounts")).toBe(0);
+    // Nobody else is held: another person, or the same number at the other provider.
+    expect((await again("43")).status).toBe(200);
+    expect((await again("42", "google")).status).toBe(200);
+
+    // To the last millisecond of the day, also when the cleaning runs. Then at once, also when it has not run.
+    const midnight = Math.ceil(w.now / DAY) * DAY;
+    w.now = midnight - 1;
+    await w.accounts.clean();
+    expect((await again()).body).toMatchObject({ code: "NOT_ALLOWED", retryAfterMs: 1 });
+    // This moves the clock on by the last millisecond.
+    const back = await w.person("Alice", "42");
+    expect(w.now).toBe(midnight);
+    // A second deletion, before the first one's row was cleaned away, holds for its own day.
+    expect((await back.ask("DELETE", "/me")).status).toBe(200);
+    expect((await again()).body).toMatchObject({ code: "NOT_ALLOWED", retryAfterMs: DAY - (w.now % DAY) });
+  });
+
+  it("is deleted on the day the request is complete, not on the day it was opened", async () => {
+    const w = new World();
+    const alice = await w.person("Alice", "42");
+    const midnight = Math.ceil(w.now / DAY) * DAY;
+    w.now = midnight - 1000;
+    const slow = await w.askSlowly("DELETE", "/me", {}, alice.device);
+    w.now = midnight + 1000;
+    expect((await slow.send()).status).toBe(200);
+    expect(await rows(w.db, sql("SELECT until FROM deleted"))).toEqual([{ until: midnight + DAY }]);
+    await expect(w.person("Alice", "42")).rejects.toThrow("deleted today");
   });
 
   it("that is suspended can see and delete itself, and cannot come back", async () => {

@@ -194,8 +194,7 @@ export class VenueAccounts {
     for (const r of this.routes) {
       const m = r.method === request.method ? r.path.exec(path) : null;
       if (!m) continue;
-      const now = this.now();
-      const { caller, body } = await this.signedIn(request, url, r.maxBody ?? SMALL_BODY, now);
+      const { caller, body, now } = await this.signedIn(request, url, r.maxBody ?? SMALL_BODY);
       if (caller.suspended) await this.endLive(caller.account);
       if (caller.suspended && !r.suspended) throw new Refusal("NOT_ALLOWED", SUSPENDED);
       return json(await r.run({ caller, url, body: parseBody(body), now, args: m.slice(1) }));
@@ -205,19 +204,21 @@ export class VenueAccounts {
 
   // ---- Who is asking ---------------------------------------------------------------------------------------------
 
-  private async signedIn(request: Request, url: URL, maxBody: number, now: number): Promise<{ caller: Caller; body: Bytes }> {
+  private async signedIn(request: Request, url: URL, maxBody: number): Promise<{ caller: Caller; body: Bytes; now: number }> {
     const auth = parseAuthorization(request.headers.get("Authorization"));
     if (!auth) throw new Refusal("UNAUTHORIZED", "Sign in first.");
+    const body = await readBody(request, maxBody);
+    // Only now: who holds a body back over midnight would otherwise be counted on the day before.
+    const now = this.now();
     if (Math.abs(now - auth.ts) > REQUEST_WINDOW_MS) {
       throw new Refusal("UNAUTHORIZED", "This device's clock is more than 5 minutes from the server's.", { serverTime: now });
     }
-    const body = await readBody(request, maxBody);
     const caller = await this.callerOf(auth.key);
     if (!caller || !(await verifyRequest(auth, caller.sign, request.method, url.host + url.pathname + url.search, body, now))) {
       throw new Refusal("UNAUTHORIZED", "This device is not signed in.");
     }
     this.limitCalls(caller.account, now);
-    return { caller, body };
+    return { caller, body, now };
   }
 
   /** Slows an account whose program runs wild. */
@@ -331,9 +332,9 @@ export class VenueAccounts {
   /** Adds the device to the account. Signed by the key that started the login, which no other page has. */
   private async finishLogin(request: Request, url: URL, ip: string): Promise<unknown> {
     this.limitLogins("finish", ip);
-    const now = this.now();
     const auth = parseAuthorization(request.headers.get("Authorization"));
     const raw = await readBody(request, SMALL_BODY);
+    const now = this.now();
     const body = parseBody(raw);
     const hash = typeof body.code === "string" ? await codeHash(body.code) : "";
     const login = await first(this.db, sql("SELECT * FROM logins WHERE code_hash = ?1 AND expires_at > ?2", hash, now));
@@ -345,7 +346,7 @@ export class VenueAccounts {
       throw new Refusal("UNAUTHORIZED", "This login is over, or another page started it. Sign in again.");
     }
     const { provider, sub_hash: subHash, key } = login as Record<string, string>;
-    const [held, known, used] = await this.db.batch([
+    const [held, known, used, gone] = await this.db.batch([
       sql("SELECT 1 FROM suspended WHERE provider = ?1 AND sub_hash = ?2", provider!, subHash!),
       sql(
         `SELECT a.id, d.key, d.label, d.added_at FROM accounts a LEFT JOIN devices d ON d.account = a.id AND d.ended_at IS NULL
@@ -354,8 +355,14 @@ export class VenueAccounts {
         subHash!,
       ),
       sql("SELECT account FROM devices WHERE key = ?1", key!),
+      sql("SELECT until FROM deleted WHERE provider = ?1 AND sub_hash = ?2 AND until > ?3", provider!, subHash!, now),
     ]);
     if (held!.length) throw new Refusal("NOT_ALLOWED", SUSPENDED);
+    if (gone!.length) {
+      throw new Refusal("NOT_ALLOWED", "Your account was deleted today. You can make a new one after midnight UTC.", {
+        retryAfterMs: (gone![0]!.until as number) - now,
+      });
+    }
     if (used!.length) throw new Refusal("INVALID_MESSAGE", "A device has these keys already. Make new ones for each login.");
     const isNew = known!.length === 0;
     const current = known!.filter((d) => d.key !== null);
@@ -452,10 +459,19 @@ export class VenueAccounts {
     return { party: caller.account, name };
   }
 
-  /** Everything of the account goes with its row. Reports stay, and so does a suspension. */
-  private async deleteMe({ caller }: Call): Promise<unknown> {
+  /**
+   * Everything of the account goes with its row. Reports stay, and so does a suspension. The login's hash stays for the
+   * rest of the day: a new account at once would start the day's limits again.
+   */
+  private async deleteMe({ caller, now }: Call): Promise<unknown> {
     const friends = await rows(this.db, sql("SELECT friend FROM friends WHERE account = ?1", caller.account));
     await this.db.batch([
+      sql(
+        `INSERT INTO deleted (provider, sub_hash, until) SELECT provider, sub_hash, ?2 FROM accounts WHERE id = ?1
+         ON CONFLICT (provider, sub_hash) DO UPDATE SET until = excluded.until`,
+        caller.account,
+        (dayOf(now) + 1) * DAY,
+      ),
       sql("DELETE FROM logins WHERE (provider, sub_hash) = (SELECT provider, sub_hash FROM accounts WHERE id = ?1)", caller.account),
       sql("DELETE FROM accounts WHERE id = ?1", caller.account),
     ]);
@@ -1092,6 +1108,7 @@ export class VenueAccounts {
       sql("DELETE FROM requests WHERE at <= ?1", old),
       sql("DELETE FROM cards WHERE expires_at <= ?1 AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.card = cards.id)", now),
       sql("DELETE FROM logins WHERE expires_at <= ?1", now),
+      sql("DELETE FROM deleted WHERE until <= ?1", now),
       sql("DELETE FROM devices WHERE ended_at <= ?1", old),
       sql("DELETE FROM counters WHERE day < ?1", dayOf(now)),
       sql("DELETE FROM reports WHERE done_at <= ?1", now - LIMITS.reportKeepMs),
