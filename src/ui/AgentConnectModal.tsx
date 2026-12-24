@@ -10,26 +10,8 @@ import {
 } from "../app/social.ts";
 import { DEFAULT_VENUE_URL, venueStatus, venueUrl } from "../app/venue.ts";
 import { enterStreetWalk } from "./SocialSidebar.tsx";
+import { copyText } from "./copy.ts";
 import { Icon } from "./common.tsx";
-
-function copyText(text: string, onDone: () => void): void {
-  if (navigator.clipboard?.writeText) {
-    void navigator.clipboard.writeText(text).then(onDone, () => {});
-    return;
-  }
-  const ta = document.createElement("textarea");
-  ta.value = text;
-  ta.style.position = "fixed";
-  ta.style.opacity = "0";
-  document.body.appendChild(ta);
-  ta.select();
-  try {
-    document.execCommand("copy");
-    onDone();
-  } finally {
-    ta.remove();
-  }
-}
 
 export function AgentConnectModal() {
   const [mcpTarget, setMcpTarget] = useState<McpClientTarget>("personal");

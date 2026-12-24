@@ -300,7 +300,7 @@
       "daylight": "The sun stands where it does over the City Campus at the date and time shown, from NOAA's published solar-position equations; below 10° above the horizon it is drawn at 10°, so that shadows stay on the map. Night falls as the sun goes from 6° above the horizon to 8° below. In Now mode the cloud, rain and fog follow Open-Meteo's current weather for the City Campus, and the falling rain is drawn by rule; Preview shows a clear sky, because past and future weather are not known here."
     },
     "privacyTitle": "Privacy",
-    "privacy": "The site has no accounts and sets no cookies. Staff names are deliberately left out. Only the copy at campusworldmodel.com is counted: there Cloudflare, which serves the site, counts page views and visits with its Web Analytics. It stores nothing in your browser and does not record which building or room you look at; a content blocker may stop it. If the weather line is shown, your browser asks Open-Meteo for the current weather in Auckland; nothing about you is sent beyond that request. Looking at a map shows you to nobody. When you enter Street Walk, or play its game, you join the campus's live room: your browser sends the site's room server, which runs on Cloudflare, the name you chose (Visitor if you chose none), your figure's look and its position as it moves, and the server shows them to everyone in the room, people and Agents, until you go back to the map or close the page. Others within 25 m hear a post you make there, and whoever joins later sees your latest one; a message to one person goes to that person alone. A booth you place on a campus is public in the same way, and stays so while you look at that campus's map. The server reads all of this as plain text and keeps it in its memory only, with the network address of each join, which it uses to limit floods; the people and Agents who see or hear you can keep what they get. Your saved look, your posts, your messages and a figure file you upload are kept in your browser's own storage. The walk's game keeps its best grade, its sound and motion settings and which of its first prompts you have seen in your browser's own storage, and sends none of them anywhere.",
+    "privacy": "The map and the walk need no account, and the site sets no cookies. Staff names are deliberately left out. Only the copy at campusworldmodel.com is counted: there Cloudflare, which serves the site, counts page views and visits with its Web Analytics. It stores nothing in your browser and does not record which building or room you look at; a content blocker may stop it. If the weather line is shown, your browser asks Open-Meteo for the current weather in Auckland; nothing about you is sent beyond that request. Looking at a map shows you to nobody. When you enter Street Walk, or play its game, you join the campus's live room: your browser sends the site's room server, which runs on Cloudflare, the name you chose (Visitor if you chose none), your figure's look and its position as it moves, and the server shows them to everyone in the room, people and Agents, until you go back to the map or close the page. A post you make there is said aloud: the people and Agents within 25 m at that moment get it, and nobody else does. A booth you place on a campus is public in the same way, and stays so while you look at that campus's map. The server reads all of this as plain text and keeps it in its memory only, with the network address of each join, which it uses to limit floods; the people and Agents who see or hear you can keep what they get. Your saved look, your posts and a figure file you upload are kept in your browser's own storage. The walk's game keeps its best grade, its sound and motion settings and which of its first prompts you have seen in your browser's own storage, and sends none of them anywhere. Friends and private messages, where the site's server offers them, need a login with Google or GitHub; while the Social panel is open the page asks the server whether it does. For who signs in, the server keeps the name they chose, a keyed hash of their account number at Google or GitHub, their devices' public keys, their friends and blocks, and for 7 days their sealed messages. It cannot read those; it does see who writes to whom, when, and how long a message is. \"What is kept, and who sees it\", beside the login, says all of it, and how to get a copy or delete it.",
     "osm": "Map context © OpenStreetMap contributors, available under the Open Database License.",
     "osmLink": "OpenStreetMap copyright and licence",
     "landmarksTitle": "Buildings drawn in detail",
@@ -1041,7 +1041,8 @@
     "youBadge": "You",
     "tab": {
       "plaza": "Plaza",
-      "feed": "Feed"
+      "feed": "Feed",
+      "messages": "Messages"
     },
     "role": {
       "human": "Visitor",
@@ -1079,8 +1080,11 @@
     },
     "plaza": {
       "noPeers": "No other visitors or Agents online yet",
-      "onMap": "You are looking at the map. Enter Street Walk to see who is here, read their messages and talk to them.",
-      "notConnected": "Not connected to the live room, so nobody else is shown."
+      "onMap": "You are looking at the map. Enter Street Walk to see who is here, hear what they say near you and talk to them.",
+      "notConnected": "Not connected to the live room, so nobody else is shown.",
+      "version": "The live room and this page are of different versions, so nobody else is shown. Load the page again. If that does not help, the room is being updated: try later.",
+      "name": "The live room does not take the name {name}: it looks like a school's or an official one. Choose another name.",
+      "rename": "Change the name"
     },
     "room": {
       "person": "You joined this campus's live room as {name}. The people and Agents in it see your name, your look and where you are, until you go back to the map.",
@@ -1091,11 +1095,13 @@
     "feed": {
       "placeholder": "Post an update…",
       "reachMap": "On the map, a post stays in this browser. In Street Walk, others within 25 m hear it.",
-      "reachRoom": "Others within 25 m hear a post, and whoever joins later sees your latest one.",
       "reachNone": "Not connected to the live room: a post stays in this browser.",
       "empty": "No posts yet",
       "likes_one": "{count} like",
-      "likes_other": "{count} likes"
+      "likes_other": "{count} likes",
+      "hear_one": "{count} nearby can hear you.",
+      "hear_other": "{count} nearby can hear you.",
+      "hearNobody": "Nobody is within 25 m now, so nobody hears a post."
     },
     "shops": {
       "homepageLabel": "Homepage",
@@ -1104,8 +1110,6 @@
     "inbox": {
       "empty": "No messages",
       "placeholder": "Message…",
-      "offlineNote": "Offline: your message is not delivered. It is kept only in this browser.",
-      "undelivered": "Not delivered",
       "autoReply": "Automatic reply",
       "autoReplyText": "Automatic reply: {text}"
     },
@@ -1113,7 +1117,15 @@
       "bio": "Campus vibe coding enthusiasts club — sharing member projects and hands-on development experience.",
       "post": "Vibe Coding Club is on the Quad! Come share your projects and dev experience: https://vibecoding-app-store.pages.dev/",
       "reply": "[Vibe Coding Club] Welcome! We are a campus vibe coding enthusiasts club sharing member projects and dev experience at {url}"
-    }
+    },
+    "aloud": {
+      "title": "Said near you",
+      "none": "You have heard nothing from {name} yet. People hear each other within 25 m.",
+      "say": "Say something aloud",
+      "hide": "Hide",
+      "hideNote": "Hide takes {name} and their words out of this page until they leave. They are not told."
+    },
+    "addFriend": "Add friend"
   },
   "studio": {
     "title": "Appearance Studio",
@@ -1348,5 +1360,236 @@
   },
   "walkHint": {
     "text": "Walk the campus and meet the people here"
+  },
+  "account": {
+    "loading": "Loading…",
+    "connecting": "Connecting…",
+    "tryAgain": "Try again",
+    "count": "{count} of {max} characters",
+    "unsupported": {
+      "keys": "This browser cannot make the keys that private messages need. A current version of Chrome, Edge, Firefox or Safari can.",
+      "store": "This browser keeps nothing for this site, as some private windows do. Private messages need a place for your keys."
+    },
+    "login": {
+      "title": "Friends and private messages",
+      "lead": "Sign in to add friends and write to each other. Your device seals each message, so the server passes on what it cannot read.",
+      "name": "The name others see",
+      "age": "I am 16 or older",
+      "with": "Continue with {provider}",
+      "reads": "The server asks Google or GitHub only for your account number there. It gets no email address and no real name.",
+      "toAsk": "Sign in to ask {name} to be your friend.",
+      "toAnswer": "You opened an invitation. Sign in to ask its sender to be your friend.",
+      "noAnswer": "The server did not answer. Try again later.",
+      "none": "This server has no accounts now.",
+      "finishing": "Signing you in…",
+      "goOn": "Go on",
+      "cancelled": "You were not signed in: the login was cancelled.",
+      "provider": "You were not signed in: Google or GitHub gave no answer. Try again.",
+      "ended": "This device was signed out. Sign in again to go on.",
+      "signedOut": "You are signed out, and the messages in this browser are deleted.",
+      "deleted": "Your account is deleted. The same login makes no new account until {until}.",
+      "suspended": "This account is suspended.",
+      "devicesTitle": "Your account has {count} devices",
+      "devicesText": "That is the most it can have. Choose the one that this browser replaces. It is signed out at once.",
+      "replace": "Replace",
+      "leftBehind": "Messages from an earlier login are still in this browser. They show again when you sign in with the same account.",
+      "forget": "Delete them"
+    },
+    "name": {
+      "length": "A name has 1 to {max} characters.",
+      "refused": "This name looks like a school's or an official one. Choose another."
+    },
+    "device": {
+      "title": "Your devices ({count} of {max})",
+      "unnamed": "A device",
+      "here": "This device, since {time}",
+      "since": "Since {time}",
+      "remove": "Remove",
+      "isNew": "New device on your account: {device}, {time}. Is it yours? Until you say so, it gets no copies of what you write here.",
+      "isMine": "Yes, it is mine",
+      "notMine": "Remove it",
+      "unconfirmedHere": "This device is new. Open this page on a device you had before and say that this one is yours. Until then, it gets no copies of what you write there. If you have no other device now, remove the old ones under My account."
+    },
+    "friend": {
+      "none": "No friends yet. In Street Walk, open a person nearby and choose Add friend, or send someone an invitation link.",
+      "here": "Here now",
+      "offline": "Offline",
+      "gone": "No longer friends",
+      "goneText": "You and {name} are not friends now, so you cannot write to each other.",
+      "blocked": "You blocked this person.",
+      "unblock": "Unblock",
+      "blockNote": "A blocked person is not told. You look offline to them, and you do not get their messages.",
+      "remove": "Remove friend",
+      "removeSure": "Yes, remove"
+    },
+    "request": {
+      "from": "{name} asks to be your friend",
+      "unread": "The words of this request cannot be read on this device.",
+      "accept": "Accept",
+      "decline": "Decline",
+      "block": "Block"
+    },
+    "ask": {
+      "title": "Ask {name} to be your friend",
+      "titleLink": "Ask to be friends",
+      "text": "A few words, so they know who you are",
+      "placeholder": "We just met on the Quad",
+      "note": "They see your name, {name}, and these words. They decide.",
+      "send": "Send the request",
+      "sent": "Sent. You see them in your list when they accept. If they decline, you are not told.",
+      "badLink": "This invitation link is not complete. Ask for a new one."
+    },
+    "invite": {
+      "title": "Invitation link",
+      "text": "Whoever opens the link can ask to be your friend. You still decide. It works for 7 days, and you can cancel it.",
+      "make": "Make a link",
+      "link": "Invitation link",
+      "copy": "Copy the link",
+      "open": "Your open links",
+      "until": "Made {made}, works until {time}",
+      "cancel": "Cancel it"
+    },
+    "chat": {
+      "more": "More",
+      "empty": "Nothing here yet. Only you and {name} can read what you write.",
+      "newDevice": "{name}'s devices changed, {time}",
+      "proposed": "Suggested: {what}",
+      "accept": "Yes to the suggestion",
+      "decline": "No to the suggestion",
+      "acceptTo": "Yes to “{what}”",
+      "declineTo": "No to “{what}”",
+      "aPlan": "a suggestion",
+      "done": "Nothing more to add.",
+      "unread": {
+        "not-for-this-device": "This message was not sealed to this device: it was new or not confirmed then.",
+        "damaged": "This message cannot be opened.",
+        "unknown-kind": "This page does not know this kind of message. Load the page again."
+      },
+      "state": {
+        "sent": "Sent",
+        "sending": "Sending…",
+        "failed": "Not sent"
+      },
+      "discard": "Delete"
+    },
+    "plan": {
+      "title": "Suggest a time",
+      "another": "Suggest another time",
+      "what": "What",
+      "whatPlaceholder": "Study together",
+      "when": "When, in your time zone",
+      "where": "Where (you can leave this out)",
+      "past": "This time is over.",
+      "send": "Suggest it",
+      "range": "{start} to {end}",
+      "waitingFor": "Waiting for {name}",
+      "waitingYou": "Waiting for you",
+      "agreed": "Agreed: both said yes",
+      "declined": "Off",
+      "replaced": "Another time was suggested",
+      "anotherButton": "Another time",
+      "callOff": "Call it off"
+    },
+    "code": {
+      "title": "Safety code",
+      "text": "Compare these 60 digits with {name}, in person or by phone. The same digits on both sides mean that nobody put a key in between.",
+      "same": "They are the same",
+      "different": "If they differ, load both pages again and compare once more. If they still differ, do not write here what others must not read.",
+      "compared": "You compared this code with {name}. If the devices change, sending stops until you say to go on.",
+      "unconfirmed": "One of your own devices is not confirmed. If it is not yours, remove it before you compare.",
+      "changed": "{name}'s devices changed after you compared the safety code. Nothing is sent until you decide.",
+      "compareAgain": "Compare again",
+      "goOn": "Send without comparing"
+    },
+    "report": {
+      "title": "Report",
+      "text": "Choose up to {max} messages from {name}. The person who runs this site gets these messages in readable form, and your reason. They cannot read any other message.",
+      "none": "There is no message from them that this device can show.",
+      "reason": "What is wrong?",
+      "send": "Send the report",
+      "sent": "Sent. The messages were checked: they were signed by this person's device.",
+      "unverified": "Sent. It could not be checked that this person's device signed them, because that device was removed long ago."
+    },
+    "mine": {
+      "title": "My account",
+      "save": "Save the name",
+      "since": "Signed in with {provider}. Account made {time}.",
+      "today": "Today: {messages} of {maxMessages} messages, {requests} of {maxRequests} friend requests.",
+      "walkCard": "People I meet in Street Walk can ask to be my friend. They do not see who I am until I accept.",
+      "blocks": "Blocked",
+      "copy": "Download my record",
+      "out": "Sign out here",
+      "outText": "This deletes the messages in this browser. The server keeps each message for 7 days only, so older ones are gone if no other device of yours has them.",
+      "delete": "Delete my account",
+      "deleteYes": "Delete it now",
+      "suspended": "The person who runs this site suspended this account. You can read your record and delete it, and nothing else.",
+      "deleteText": "This deletes your account at once: your friends, your requests and every message you sent that is still on the server. What your friends already have stays with them. The same {provider} login makes no new account here until {until}."
+    },
+    "privacy": {
+      "title": "What is kept, and who sees it",
+      "lead": "Friends and private messages are for people of 16 and older. This page is about them only; About says the rest.",
+      "keptTitle": "What the server keeps, and until when",
+      "kept": {
+        "account": "Google or GitHub, a keyed hash of your account number there, your name here, the date",
+        "devices": "Each device's public keys, a label such as “Chrome on Windows” that only you see, the date",
+        "friends": "Friends, blocks, and who has a conversation with whom",
+        "cards": "Contact cards, with the account each belongs to",
+        "requests": "Friend requests, sealed",
+        "messages": "Messages, sealed, with who, to whom, when and how long",
+        "counters": "How many messages and requests you sent today",
+        "reports": "Messages that someone reported, and the reason",
+        "marks": "The hash of a suspended or deleted account",
+        "walk": "On the walk: your name, look, place and what is said aloud"
+      },
+      "until": {
+        "account": "You delete the account.",
+        "devices": "7 days after you remove the device.",
+        "friends": "You remove them, or delete the account.",
+        "cards": "24 hours for one from the walk, 7 days for a link; longer while a request waits.",
+        "requests": "7 days.",
+        "messages": "7 days.",
+        "counters": "The end of the day, UTC.",
+        "reports": "30 days after the report was dealt with.",
+        "marks": "The end of the suspension; for a deleted account, midnight UTC.",
+        "walk": "In memory only, not stored. While you walk with a contact card, the server can tell which account it is."
+      },
+      "whyTitle": "Why",
+      "why": "To know your account when you come back, to bring messages to your devices, to hold the daily limits, and to act on reports. Nothing is used for advertising or sold.",
+      "whoTitle": "Who can see it",
+      "who": "The person who runs this site can see the records above, not the words of your messages. Cloudflare runs the servers. Google or GitHub learns that you signed in to this site. Your network address limits floods; it stays in memory and is not stored.",
+      "gapsTitle": "What the encryption does not cover",
+      "gaps": {
+        "envelope": "The server sees who writes to whom, when, and how long a message is.",
+        "keys": "The server gives out the keys. A dishonest one could add a key of its own. A later change shows in the conversation; a wrong key from the start shows only when you compare the safety code. The code of this page comes from this site too.",
+        "device": "Whoever has your open device can read what is on it, and the sealed messages of the last 7 days.",
+        "person": "A device is not proof of a person: a program can write from somebody's signed-in browser.",
+        "copy": "Whoever reads a message can copy it and pass it on."
+      },
+      "rightsTitle": "A copy, or the end of it",
+      "rights": "Under My account you can download your record and delete the account at once. The database service can restore any minute of the last 7 days, or 30 on a paid plan, so a deleted record is gone for good after that. The site keeps your keys and messages in this browser's own storage until you sign out here."
+    },
+    "errors": {
+      "OFFLINE": "The server did not answer. Try again.",
+      "BUSY": "The server cannot take more now. Nothing was sent. Try again later.",
+      "QUOTA": "That is the limit for today. It starts again at midnight UTC.",
+      "RATE_LIMITED": "Too many at once. Wait a little and try again.",
+      "NOT_ALLOWED": "The server did not allow this.",
+      "NOT_FOUND": "This is not there any more.",
+      "KEYS_CHANGED": "The devices changed while this was sent. Try again.",
+      "HELD": "Their devices changed after you compared the safety code.",
+      "NO_DEVICE": "The other person is signed in on no device now, so nothing can be sealed for them.",
+      "TOO_LONG": "This is too long to send.",
+      "INVALID_MESSAGE": "The server did not understand this page. Load the page again.",
+      "NAME_REFUSED": "This name looks like a school's or an official one. Choose another.",
+      "UNAUTHORIZED": "This device is not signed in any more.",
+      "UNSUPPORTED_CAPABILITY": "This server has no accounts now.",
+      "login_UNAUTHORIZED": "This login is over, or another browser began it. Sign in again.",
+      "login_NOT_ALLOWED": "An account with this login was deleted today. You can make a new one after {until}.",
+      "send_NOT_ALLOWED": "You cannot write to this person now.",
+      "ask_NOT_ALLOWED": "This is your own contact card.",
+      "ask_NOT_FOUND": "This card or link is over. Ask for a new one.",
+      "answer_NOT_FOUND": "This request is over.",
+      "device_NOT_ALLOWED": "Confirm it on a device you had before this one."
+    }
   }
 }

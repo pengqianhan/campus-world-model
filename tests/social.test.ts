@@ -142,7 +142,7 @@ describe("social store actions", () => {
     expect(sanitizeHomepageUrl("javascript:alert(1)")).toBeUndefined();
   });
 
-  it("closes Studio on placement confirm, generates Vibe Coding Club replies, and stores offline inbox notes", () => {
+  it("closes Studio on placement confirm, and generates Vibe Coding Club replies", () => {
     social.saveMyIdentity({
       id: "user-taylor",
       name: "Taylor",
@@ -157,12 +157,12 @@ describe("social store actions", () => {
       menuItems: [],
     });
 
-    social.sendEntityMessage("vibe-coding-club", "Where can I view member projects?");
+    social.askBooth("vibe-coding-club", "Where can I view member projects?");
     const clubThread = social.socialThreads.value["vibe-coding-club"] ?? [];
     expect(clubThread.some((m) => m.text.includes("Where can I view member projects?"))).toBe(true);
     expect(clubThread.some((m) => m.fromId === "vibe-coding-club" && m.text.includes("vibecoding-app-store"))).toBe(true);
 
-    // Place an offline anchor booth -> studioOpen closes on confirm, messages store in offline inbox.
+    // Place an offline anchor booth -> studioOpen closes on confirm.
     social.studioOpen.value = true;
     social.startPlacementOnMap({
       id: "offline-coffee-cart",
@@ -179,12 +179,6 @@ describe("social store actions", () => {
     });
     expect(social.confirmPlacementAt([60, 60])).toBe(true);
     expect(social.studioOpen.value).toBe(false);
-
-    social.sendEntityMessage("offline-coffee-cart", "Saving an offline note for tomorrow morning");
-    const offlineThread = social.socialThreads.value["offline-coffee-cart"] ?? [];
-    expect(offlineThread).toHaveLength(1);
-    expect(offlineThread[0]?.kind).toBe("inbox");
-    expect(offlineThread[0]?.text).toBe("Saving an offline note for tomorrow morning");
   });
 
   it("walks smoothly to nearby entities and teleports when far (> 45 m)", async () => {

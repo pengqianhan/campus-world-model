@@ -30,6 +30,8 @@ export interface SocialPost {
   likes: number;
   likedByMe?: boolean;
   isDemo?: boolean;
+  /** Said aloud by another near this visitor, not posted by them. */
+  heard?: true;
 }
 
 export interface SocialEntity {
@@ -87,9 +89,6 @@ export interface SocialThreadMessage {
   text: string;
   ts: number;
   kind: "chat" | "inbox" | "card-exchange" | "menu-inquiry";
-  untrusted?: true;
-  /** Sent to someone on the Venue, and it did not reach them. */
-  undelivered?: true;
 }
 
 export type SpotValidationResult =

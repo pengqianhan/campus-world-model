@@ -2,7 +2,8 @@
 // Search, social toggle, and Settings. About is at the site's root since 2026-11-10 (the maintainer);
 // the attribution links there.
 import { pick, t, tn } from "../app/i18n.ts";
-import { sidebarOpen, unreadTotal } from "../app/social.ts";
+import { accountUnread } from "../app/account.ts";
+import { sidebarOpen } from "../app/social.ts";
 import { data, goHome, panel, selBuilding, status, timeMode, type PanelId } from "../app/state.ts";
 import { gameOn } from "../app/gameState.ts";
 import { stopWalking, walkMenu, walkerOn } from "../app/walker.ts";
@@ -10,7 +11,8 @@ import { CampusToggle } from "./CampusStatus.tsx";
 import { Icon, IconButton, noCalendar } from "./common.tsx";
 import { isLite } from "./SceneHost.tsx";
 import { settingsOpen } from "./SettingsPopover.tsx";
-import { enterStreetWalk, UnreadBadge, useCompactSocialBar } from "./SocialSidebar.tsx";
+import { enterStreetWalk, useCompactSocialBar } from "./SocialSidebar.tsx";
+import { UnreadBadge } from "./UnreadBadge.tsx";
 
 export function toggle(id: PanelId): void {
   panel.value = panel.value === id ? "none" : id;
@@ -55,7 +57,7 @@ export function WalkFab() {
 export function TopBar() {
   const preview = timeMode.value === "preview";
   const compactSocial = useCompactSocialBar();
-  const unread = unreadTotal.value;
+  const unread = accountUnread.value;
   const walkMode = walkerOn.value && !gameOn.value;
 
   return (
