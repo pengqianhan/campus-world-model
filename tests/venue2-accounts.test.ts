@@ -892,6 +892,26 @@ describe("a report", () => {
   });
 });
 
+describe("a request whose body comes late", () => {
+  const late = async (minutes: number) => {
+    const w = new World();
+    const alice = await w.person("Alice");
+    const patch = await w.askSlowly("PATCH", "/me", { name: "Alice L" }, alice.device);
+    const device = await newDevice();
+    const finish = await w.askSlowly("POST", "/login/finish", { code: await w.codeFor(device, "42"), name: "Bob" }, device);
+    w.now += minutes * 60_000;
+    return [await patch.send(), await finish.send()];
+  };
+
+  it("is taken within 5 minutes of its signature", async () => {
+    expect((await late(4)).map((r) => r.status)).toEqual([200, 200]);
+  });
+
+  it("is refused after that, and so is a login whose code is over", async () => {
+    expect((await late(6)).map((r) => r.body.code)).toEqual(["UNAUTHORIZED", "UNAUTHORIZED"]);
+  });
+});
+
 describe("an account", () => {
   it("leaves nothing behind when it is deleted", async () => {
     const w = new World();
@@ -963,6 +983,18 @@ describe("an account", () => {
     // A second deletion, before the first one's row was cleaned away, holds for its own day.
     expect((await back.ask("DELETE", "/me")).status).toBe(200);
     expect((await again()).body).toMatchObject({ code: "NOT_ALLOWED", retryAfterMs: DAY - (w.now % DAY) });
+  });
+
+  it("is deleted on the day the request is complete, not on the day it was opened", async () => {
+    const w = new World();
+    const alice = await w.person("Alice", "42");
+    const midnight = Math.ceil(w.now / DAY) * DAY;
+    w.now = midnight - 1000;
+    const slow = await w.askSlowly("DELETE", "/me", {}, alice.device);
+    w.now = midnight + 1000;
+    expect((await slow.send()).status).toBe(200);
+    expect(await rows(w.db, sql("SELECT until FROM deleted"))).toEqual([{ until: midnight + DAY }]);
+    await expect(w.person("Alice", "42")).rejects.toThrow("deleted today");
   });
 
   it("that is suspended can see and delete itself, and cannot come back", async () => {

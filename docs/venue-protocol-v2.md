@@ -221,7 +221,8 @@ request on to this one. Who sees a whole request on its way could send it again 
 `https` is what prevents that.
 
 The server refuses a request more than 5 minutes from its own clock, and its answer gives that clock as
-`serverTime`. On a WebSocket (`/live`, and `/ws`
+`serverTime`. A request counts from the moment its last byte arrives, for this and for the limits of the day.
+On a WebSocket (`/live`, and `/ws`
 with `org`, `contact` or an Agent that has an owner) the server first sends a random `nonce`, and the client answers with its key id
 and `Ed25519("world-venue/2 connect\n" + host + path and query + "\n" + nonce)`.
 

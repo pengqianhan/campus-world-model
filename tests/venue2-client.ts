@@ -127,6 +127,29 @@ export class World {
     return { status: response.status, body: text.startsWith("{") ? JSON.parse(text) : { text, location: response.headers.get("Location") } };
   }
 
+  /** Opens a request now and holds its body back until `send`, as a slow or a cunning client can. */
+  async askSlowly(method: string, path: string, body: unknown, device: OwnDevice): Promise<{ send: () => Promise<Answer> }> {
+    const raw = utf8(JSON.stringify(body));
+    const url = new URL(API + path);
+    let arrive!: () => void;
+    const stream = new ReadableStream<Uint8Array>({
+      start: (c) => {
+        arrive = () => (c.enqueue(raw), c.close());
+      },
+    });
+    const headers = { Authorization: await authorization(device, method, url.host + url.pathname + url.search, raw, this.now) };
+    const answer = this.accounts.handle(new Request(url, { method, headers, body: stream, duplex: "half" } as RequestInit), "10.0.1.1");
+    // The server has taken the request up and waits for the body.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    return {
+      send: async () => {
+        arrive();
+        const response = await answer;
+        return { status: response.status, body: await response.json() };
+      },
+    };
+  }
+
   /** Goes to the provider and back. Gives the one-time code that the page finds after its `#`. */
   async codeFor(device: OwnDevice, subject: string, provider: ProviderId = "github"): Promise<string> {
     const { sign, box } = device;

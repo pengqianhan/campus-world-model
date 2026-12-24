@@ -194,8 +194,7 @@ export class VenueAccounts {
     for (const r of this.routes) {
       const m = r.method === request.method ? r.path.exec(path) : null;
       if (!m) continue;
-      const now = this.now();
-      const { caller, body } = await this.signedIn(request, url, r.maxBody ?? SMALL_BODY, now);
+      const { caller, body, now } = await this.signedIn(request, url, r.maxBody ?? SMALL_BODY);
       if (caller.suspended) await this.endLive(caller.account);
       if (caller.suspended && !r.suspended) throw new Refusal("NOT_ALLOWED", SUSPENDED);
       return json(await r.run({ caller, url, body: parseBody(body), now, args: m.slice(1) }));
@@ -205,19 +204,21 @@ export class VenueAccounts {
 
   // ---- Who is asking ---------------------------------------------------------------------------------------------
 
-  private async signedIn(request: Request, url: URL, maxBody: number, now: number): Promise<{ caller: Caller; body: Bytes }> {
+  private async signedIn(request: Request, url: URL, maxBody: number): Promise<{ caller: Caller; body: Bytes; now: number }> {
     const auth = parseAuthorization(request.headers.get("Authorization"));
     if (!auth) throw new Refusal("UNAUTHORIZED", "Sign in first.");
+    const body = await readBody(request, maxBody);
+    // Only now: who holds a body back over midnight would otherwise be counted on the day before.
+    const now = this.now();
     if (Math.abs(now - auth.ts) > REQUEST_WINDOW_MS) {
       throw new Refusal("UNAUTHORIZED", "This device's clock is more than 5 minutes from the server's.", { serverTime: now });
     }
-    const body = await readBody(request, maxBody);
     const caller = await this.callerOf(auth.key);
     if (!caller || !(await verifyRequest(auth, caller.sign, request.method, url.host + url.pathname + url.search, body, now))) {
       throw new Refusal("UNAUTHORIZED", "This device is not signed in.");
     }
     this.limitCalls(caller.account, now);
-    return { caller, body };
+    return { caller, body, now };
   }
 
   /** Slows an account whose program runs wild. */
@@ -331,9 +332,9 @@ export class VenueAccounts {
   /** Adds the device to the account. Signed by the key that started the login, which no other page has. */
   private async finishLogin(request: Request, url: URL, ip: string): Promise<unknown> {
     this.limitLogins("finish", ip);
-    const now = this.now();
     const auth = parseAuthorization(request.headers.get("Authorization"));
     const raw = await readBody(request, SMALL_BODY);
+    const now = this.now();
     const body = parseBody(raw);
     const hash = typeof body.code === "string" ? await codeHash(body.code) : "";
     const login = await first(this.db, sql("SELECT * FROM logins WHERE code_hash = ?1 AND expires_at > ?2", hash, now));
