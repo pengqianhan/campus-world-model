@@ -13,6 +13,13 @@ export type LiveEvent =
   | { type: "devices"; party: string }
   | { type: "presence"; party: string; state: Presence };
 
+/** How long a connection may stay without signing in. */
+export const SIGN_IN_MS = 30_000;
+/** A WebSocket close code of our own: the client was not let in, or its device is signed out. */
+export const NOT_SIGNED_IN = 4401;
+/** Another: the server could not look. The client tries again. */
+export const TRY_AGAIN = 4503;
+
 /** A connection whose device has signed in to it. */
 export interface LiveSocket {
   readonly account: string;

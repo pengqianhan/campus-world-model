@@ -21,7 +21,6 @@ import {
   MCP_SESSION_HEADER,
   REMOTE_MCP_TOOLS,
   SKILL_RESOURCE_URI,
-  buildA2AAgentCard,
   buildNandaAgentFacts,
   buildVenueSkillMarkdown,
   handleMcpRequest,
@@ -202,8 +201,8 @@ describe("Campus Venue MCP server", () => {
           seq: 11,
         });
       }
-      if (input.endsWith("/act")) {
-        return makeJsonResponse(200, { ok: true, seq: 12 });
+      if (/\/(say|emote|turn|walk_to|stop)$/.test(input)) {
+        return makeJsonResponse(200, { ok: true });
       }
       if (input.includes("/listen?")) {
         listenCount += 1;
@@ -249,7 +248,7 @@ describe("Campus Venue MCP server", () => {
       url: "http://10.0.0.5:8787/",
     });
     expect(joinRes.isError).toBeUndefined();
-    expect(calls[0]?.url).toBe("http://10.0.0.5:8787/api/v1/rooms/uoa/main/join");
+    expect(calls[0]?.url).toBe("http://10.0.0.5:8787/api/v2/worlds/uoa/main/join");
     expect(calls[0]?.body).toMatchObject({
       protocol: VENUE_PROTOCOL,
       name: "ClockTowerBot",
@@ -263,44 +262,45 @@ describe("Campus Venue MCP server", () => {
     expect(calls[1]?.headers.authorization).toBe("Bearer tok_abc");
 
     // Say.
-    const sayRes = await callTool(deps, "venue_say", { text: "Kia ora Alice!", to: "p_alice" });
+    const sayRes = await callTool(deps, "venue_say", { text: "Kia ora Alice!" });
     expect(sayRes.isError).toBeUndefined();
-    expect(calls[2]?.body).toEqual({ type: "say", text: "Kia ora Alice!", to: "p_alice" });
+    expect(calls[2]?.url).toBe("http://10.0.0.5:8787/api/v2/worlds/uoa/main/say");
+    expect(calls[2]?.body).toEqual({ text: "Kia ora Alice!" });
 
     // Emote (valid + invalid).
     const emoteRes = await callTool(deps, "venue_emote", { kind: "wave" });
     expect(emoteRes.isError).toBeUndefined();
-    expect(calls[3]?.body).toEqual({ type: "emote", kind: "wave" });
+    expect(calls[3]?.body).toEqual({ kind: "wave" });
     const badEmote = await callTool(deps, "venue_emote", { kind: "backflip" });
     expect(badEmote.isError).toBe(true);
 
     // Turn (string & number).
     const turnStr = await callTool(deps, "venue_turn", { face: "Alice" });
     expect(turnStr.isError).toBeUndefined();
-    expect(calls[4]?.body).toEqual({ type: "turn_to", face: "Alice" });
+    expect(calls[4]?.body).toEqual({ face: "Alice" });
     const turnNum = await callTool(deps, "venue_turn", { face: 180 });
     expect(turnNum.isError).toBeUndefined();
-    expect(calls[5]?.body).toEqual({ type: "turn_to", face: 180 });
+    expect(calls[5]?.body).toEqual({ face: 180 });
 
     // Walk to & stop.
     const walkRes = await callTool(deps, "venue_walk_to", { to: "Alice", speed: 4 });
     expect(walkRes.isError).toBeUndefined();
-    expect(calls[6]?.body).toEqual({ type: "walk_to", to: "Alice", speed: 4 });
+    expect(calls[6]?.body).toEqual({ to: "Alice", speed: 4 });
     const stopRes = await callTool(deps, "venue_stop", {});
     expect(stopRes.isError).toBeUndefined();
-    expect(calls[7]?.body).toEqual({ type: "stop" });
+    expect(calls.slice(3, 8).map((c) => c.url.split("/").at(-1))).toEqual(["emote", "turn", "turn", "walk_to", "stop"]);
 
     // Listen (clamps waitSeconds > 30 to 30, includes untrusted warning note, logs recent turn).
     const listen1 = await callTool(deps, "venue_listen", { waitSeconds: 99 });
     expect(listen1.isError).toBeUndefined();
-    expect(calls[8]?.url).toBe("http://10.0.0.5:8787/api/v1/rooms/uoa/main/listen?since=11&wait=30");
+    expect(calls[8]?.url).toBe("http://10.0.0.5:8787/api/v2/worlds/uoa/main/listen?since=11&wait=30");
     const listen1Text = ((listen1.content as { text: string }[])[0] ?? { text: "" }).text;
     expect(listen1Text).toContain("untrusted in-world dialogue");
     expect(listen1Text).toContain('"quiet": false');
 
     // Second listen advances since=13 and reports quiet=true.
     const listen2 = await callTool(deps, "venue_listen", { waitSeconds: 5 });
-    expect(calls[9]?.url).toBe("http://10.0.0.5:8787/api/v1/rooms/uoa/main/listen?since=13&wait=5");
+    expect(calls[9]?.url).toBe("http://10.0.0.5:8787/api/v2/worlds/uoa/main/listen?since=13&wait=5");
     const listen2Text = ((listen2.content as { text: string }[])[0] ?? { text: "" }).text;
     expect(listen2Text).toContain('"quiet": true');
 
@@ -331,7 +331,7 @@ describe("Campus Venue MCP server", () => {
     // Leave.
     const leaveRes = await callTool(deps, "venue_leave", {});
     expect(leaveRes.isError).toBeUndefined();
-    expect(calls[10]?.url).toBe("http://10.0.0.5:8787/api/v1/rooms/uoa/main/leave");
+    expect(calls[10]?.url).toBe("http://10.0.0.5:8787/api/v2/worlds/uoa/main/leave");
 
     // After leave, observe fails.
     const afterLeave = await callTool(deps, "venue_observe", {});
@@ -453,8 +453,7 @@ describe("Streamable HTTP Remote MCP (/mcp) & Discovery", () => {
     );
     const obsJson = (await obsRes.json()) as { result: { content: { text: string }[] } };
     const obsData = JSON.parse(obsJson.result.content[0]!.text) as { nearby: { id: string; name: string }[] };
-    const aliceId = obsData.nearby.find((p) => p.name === "Alice")?.id;
-    expect(aliceId).toBeTruthy();
+    expect(obsData.nearby.map((p) => p.name)).toContain("Alice");
 
     // 6. venue_say + venue_emote + venue_turn
     const sayRes = await handleMcpRequest(
@@ -464,7 +463,7 @@ describe("Streamable HTTP Remote MCP (/mcp) & Discovery", () => {
           jsonrpc: "2.0",
           id: 5,
           method: "tools/call",
-          params: { name: "venue_say", arguments: { text: "Kia ora Alice!", to: aliceId } },
+          params: { name: "venue_say", arguments: { text: "Kia ora Alice!" } },
         },
         sessionId!,
       ),
@@ -621,7 +620,7 @@ describe("Streamable HTTP Remote MCP (/mcp) & Discovery", () => {
     expect(room.resolveToken(token)).toBeNull();
   });
 
-  it("builds NANDA AgentFacts and A2A Agent Card discovery documents", () => {
+  it("builds the NANDA AgentFacts discovery document", () => {
     const facts = buildNandaAgentFacts("https://venue.example.com/", "slop-auckland", "main");
     expect(facts["@context"]).toBe("https://nanda.mit.edu/contexts/agent-facts-v1.jsonld");
     expect(facts.type).toBe("AgentFacts");
@@ -630,21 +629,10 @@ describe("Streamable HTTP Remote MCP (/mcp) & Discovery", () => {
     const factsEndpoints = facts.endpoints as Record<string, string>;
     expect(factsEndpoints.mcp).toBe("https://venue.example.com/mcp?world=slop-auckland&room=main");
     expect(factsEndpoints.websocket).toBe("wss://venue.example.com/ws?world=slop-auckland&room=main");
-    expect(factsEndpoints.rest).toBe("https://venue.example.com/api/v1/worlds/slop-auckland/main");
+    expect(factsEndpoints.rest).toBe("https://venue.example.com/api/v2/worlds/slop-auckland/main");
     const factsPolicies = facts.policies as Record<string, unknown>;
     expect(factsPolicies.personalData).toBe("none");
     expect(factsPolicies.untrustedSpeechNotice).toBe(VENUE_UNTRUSTED_SPEECH_NOTICE);
-
-    const card = buildA2AAgentCard("https://venue.example.com", "uoa", "main");
-    expect(card.protocol).toBe(VENUE_PROTOCOL);
-    expect(card.url).toBe("https://venue.example.com/mcp?world=uoa&room=main");
-    const caps = card.capabilities as Record<string, unknown>;
-    expect((caps.mcp as Record<string, string>).endpoint).toBe(
-      "https://venue.example.com/mcp?world=uoa&room=main",
-    );
-    expect(caps.websocket).toBe("wss://venue.example.com/ws?world=uoa&room=main");
-    const skills = card.skills as { id: string }[];
-    expect(skills.map((s) => s.id)).toEqual(REMOTE_MCP_TOOLS.map((t) => t.name));
   });
 
   it("binds Mcp-Session-Id from initialize through venue_join(at), observe, say, and DELETE /mcp, and exposes SKILL.md resources", async () => {
@@ -711,7 +699,9 @@ describe("Streamable HTTP Remote MCP (/mcp) & Discovery", () => {
     expect(skillText).toContain("https://venue.example.com/mcp?world=uoa&room=main");
     expect(skillText).toContain("codex mcp add world-venue");
     expect(skillText).toContain('"serverUrl"');
-    expect(buildVenueSkillMarkdown("https://x.test", "uoa", "quad")).toContain("/api/v1/worlds/uoa/quad/join");
+    const guide = buildVenueSkillMarkdown("https://x.test", "uoa", "quad");
+    for (const action of ["join", "observe", "listen", "say", "emote", "turn", "walk_to", "stop", "leave"]) expect(guide).toContain(`/api/v2/worlds/uoa/quad/${action}`);
+    expect(guide).not.toContain("/api/v1");
 
     const promptList = await handleMcpRequest(room, mcpPost({ jsonrpc: "2.0", id: 7, method: "prompts/list" }));
     const promptJson = (await promptList.json()) as { result: { prompts: { name: string }[] } };

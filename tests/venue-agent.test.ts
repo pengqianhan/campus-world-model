@@ -20,6 +20,8 @@ import {
   type VenueEvent,
 } from "../src/shared/venue.ts";
 import { defaultAppearance } from "../src/shared/appearance.ts";
+import { answerInRoom } from "../src/shared/venueHost.ts";
+import { VenueRoom } from "../src/shared/venueRoom.ts";
 
 let tempDir: string;
 
@@ -174,9 +176,9 @@ describe("buildAgentPrompt", () => {
 });
 
 describe("runAgentTurn & OpenAI backend", () => {
-  it("executes turn_to, walk_to, emote, say, and remember from a mocked LLM turn", async () => {
+  it("executes turn, walk_to, emote, say, and remember from a mocked LLM turn", async () => {
     const memory = new AgentMemory("HaikuBuddy", { dir: tempDir });
-    const actions: Record<string, unknown>[] = [];
+    const actions: unknown[] = [];
 
     const mockFetch: FetchLike = async (input, init) => {
       if (input.endsWith("/observe")) {
@@ -185,8 +187,8 @@ describe("runAgentTurn & OpenAI backend", () => {
           headers: { "Content-Type": "application/json" },
         });
       }
-      if (input.endsWith("/act")) {
-        actions.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+      if (/\/(say|emote|turn|walk_to)$/.test(input)) {
+        actions.push([input.split("/").at(-1), JSON.parse(String(init?.body ?? "{}"))]);
         return new Response(JSON.stringify({ ok: true }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
@@ -208,7 +210,7 @@ describe("runAgentTurn & OpenAI backend", () => {
     ];
 
     const res = await runAgentTurn({
-      apiBase: "http://127.0.0.1:8787/api/v1/rooms/uoa/main",
+      apiBase: "http://127.0.0.1:8787/api/v2/worlds/uoa/main",
       token: "tok_123",
       selfId: "p_self",
       selfName: "HaikuBuddy",
@@ -223,19 +225,17 @@ describe("runAgentTurn & OpenAI backend", () => {
           walk_to: "Alice",
           emote: "wave",
           say: "On my way, Alice!",
-          to: "Alice",
           remember: { subject: "Alice", note: "Waved to me near Clock Tower" },
         }),
     });
 
     expect(res.warnings).toEqual([]);
-    expect(res.executed).toEqual(["turn_to", "walk_to", "emote", "say", "remember"]);
+    expect(res.executed).toEqual(["turn", "walk_to", "emote", "say", "remember"]);
     expect(actions).toEqual([
-      { type: "turn_to", face: "Alice" },
-      { type: "walk_to", to: "Alice" },
-      { type: "emote", kind: "wave" },
-      // The model answered with the name it was shown; the Venue is given that participant's id.
-      { type: "say", text: "On my way, Alice!", to: "p_alice" },
+      ["turn", { face: "Alice" }],
+      ["walk_to", { to: "Alice" }],
+      ["emote", { kind: "wave" }],
+      ["say", { text: "On my way, Alice!" }],
     ]);
 
     const recalled = memory.recall("Alice");
@@ -261,7 +261,7 @@ describe("runAgentTurn & OpenAI backend", () => {
     // Self-authored speech should be skipped without calling backend.
     let backendCalled = false;
     const selfOnly = await runAgentTurn({
-      apiBase: "http://127.0.0.1:8787/api/v1/rooms/uoa/main",
+      apiBase: "http://127.0.0.1:8787/api/v2/worlds/uoa/main",
       token: "tok_123",
       selfId: "p_self",
       selfName: "HaikuBuddy",
@@ -290,7 +290,7 @@ describe("runAgentTurn & OpenAI backend", () => {
 
     // 429 guardrail should warn cleanly without throwing.
     const guarded = await runAgentTurn({
-      apiBase: "http://127.0.0.1:8787/api/v1/rooms/uoa/main",
+      apiBase: "http://127.0.0.1:8787/api/v2/worlds/uoa/main",
       token: "tok_123",
       selfId: "p_self",
       selfName: "HaikuBuddy",
@@ -315,33 +315,32 @@ describe("runAgentTurn & OpenAI backend", () => {
     expect(guarded.warnings[0]).toContain("AGENT_LOOP_GUARD");
   });
 
-  it("answers a say that only it got back to its speaker, and refuses to guess between two people of one name", async () => {
-    const turn = async (from: string, name: string, to: string | undefined, reply: Record<string, unknown>) => {
-      const actions: Record<string, unknown>[] = [];
-      await runAgentTurn({
-        apiBase: "http://127.0.0.1:8787/api/v1/rooms/uoa/main",
-        token: "tok_123",
-        selfId: "p_self",
-        selfName: "HaikuBuddy",
-        persona: "Friendly",
-        incoming: [
-          { type: "event", seq: 15, ts: 8000, kind: "say", from: { id: from, name, kind: "human" }, text: "Free at 3?", untrusted: true, ...(to ? { to } : {}) },
-        ],
-        memory: new AgentMemory("HaikuBuddy", { dir: tempDir }),
-        fetchImpl: async (input, init) => {
-          if (input.endsWith("/observe")) return new Response(JSON.stringify(makeObserve()), { status: 200 });
-          actions.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
-          return new Response("{}", { status: 200 });
-        },
-        log: () => {},
-        invokeBackend: async () => JSON.stringify(reply),
-      });
-      return actions;
-    };
-    expect(await turn("p_far", "Bob", "p_self", { say: "Yes" })).toEqual([{ type: "say", text: "Yes", to: "p_far" }]);
-    expect(await turn("p_far", "Bob", undefined, { say: "Yes" })).toEqual([{ type: "say", text: "Yes" }]);
-    // The speaker is called Alice and so is someone nearby: the name goes as written, and the Venue refuses names.
-    expect(await turn("p_far", "Alice", undefined, { say: "Yes", to: "Alice" })).toEqual([{ type: "say", text: "Yes", to: "Alice" }]);
+  it("does not say aloud what a model meant for one participant", async () => {
+    const room = new VenueRoom();
+    const [agent, bob] = ["HaikuBuddy", "Bob"].map((name) => {
+      const joined = room.join({ name, kind: "agent", at: [0, 0] });
+      if (!joined.ok) throw new Error(joined.error.message);
+      return joined.value;
+    });
+    const heard: VenueEvent[] = [];
+    room.subscribe(bob!.sessionId, (ev) => heard.push(ev));
+    const memory = new AgentMemory("HaikuBuddy", { dir: tempDir });
+    const turn = await runAgentTurn({
+      apiBase: "http://127.0.0.1:8787/api/v2/worlds/uoa/main",
+      token: agent!.token,
+      selfId: agent!.sessionId,
+      selfName: "HaikuBuddy",
+      persona: "Friendly",
+      incoming: [{ type: "event", seq: 15, ts: 8000, kind: "say", from: { id: bob!.sessionId, name: "Bob", kind: "human" }, text: "Free at 3?", untrusted: true }],
+      memory,
+      fetchImpl: (input, init) => answerInRoom(room, new Request(input, init)),
+      log: () => {},
+      invokeBackend: async () => JSON.stringify({ say: "Only for you", to: "Bob" }),
+    });
+    expect(turn.executed).toEqual([]);
+    expect(turn.warnings[0]).toContain("NOT_ALLOWED");
+    expect(heard).toEqual([]);
+    expect(memory.recall().recentLog.map((r) => r.text)).toEqual(["Free at 3?"]);
   });
 
   it("calls OpenAI-compatible /chat/completions endpoint cleanly", async () => {

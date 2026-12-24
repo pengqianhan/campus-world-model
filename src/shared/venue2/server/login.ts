@@ -18,6 +18,30 @@ export interface LoginConfig {
   sites: readonly string[];
 }
 
+/** The settings of a server with accounts, by the names that the Worker's secrets and the local server's environment use. */
+export interface LoginSettings {
+  VENUE_SECRET?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  GITHUB_CLIENT_ID?: string;
+  GITHUB_CLIENT_SECRET?: string;
+}
+
+/** Reads the settings. Null while they are not all there: then the server offers no accounts. */
+export function loginConfigOf(settings: LoginSettings, sites: readonly string[]): LoginConfig | null {
+  const { VENUE_SECRET: secret, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET } = settings;
+  if (!secret || secret.length < 32) return null;
+  const apps: LoginConfig["apps"] = {};
+  if (GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) apps.google = { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET };
+  if (GITHUB_CLIENT_ID && GITHUB_CLIENT_SECRET) apps.github = { clientId: GITHUB_CLIENT_ID, clientSecret: GITHUB_CLIENT_SECRET };
+  return Object.keys(apps).length > 0 ? { secret, apps, sites } : null;
+}
+
+/** The providers a visitor can sign in with. None means that there are no accounts. */
+export function providersOf(login: LoginConfig | null | undefined): ProviderId[] {
+  return PROVIDERS.filter((p) => login?.apps[p]);
+}
+
 export const STATE_TTL_MS = 10 * 60_000;
 export const CODE_TTL_MS = 5 * 60_000;
 

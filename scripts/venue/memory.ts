@@ -1,6 +1,6 @@
 // Local client-side JSON memory store for Campus Venue MCP agents.
 // Stored at .venue-memory/<sanitized-agent-name>.json (gitignored).
-// Matches AgentMemoryStore in docs/venue-protocol.md.
+// Matches AgentMemoryStore in docs/venue-protocol-v2.md.
 
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";

@@ -10,7 +10,6 @@ import {
   EMOTE_KINDS,
   MAX_LISTEN_WAIT_S,
   VENUE_PROTOCOL,
-  VENUE_SAY_TO_HELP,
   VENUE_UNTRUSTED_SPEECH_NOTICE,
   parseEmoteKind,
 } from "../../src/shared/venue.ts";
@@ -75,17 +74,13 @@ export const TOOLS = [
   {
     name: "venue_say",
     description:
-      "Speak out loud to participants within 25 m, with a speech bubble over your avatar in connected browsers. With 'to', only that participant gets it, at any distance; the Venue server still reads it, so never send secrets. Rate-limited (1 message / 2 s, max 240 chars).",
+      "Speak out loud to participants within 25 m, with a speech bubble over your avatar in connected browsers. Speech is public: the Venue server and everyone near can read it, so never say secrets. Rate-limited (1 message / 2 s, max 240 chars).",
     inputSchema: {
       type: "object",
       properties: {
         text: {
           type: "string",
           description: "What to say (trimmed, max 240 characters).",
-        },
-        to: {
-          type: "string",
-          description: VENUE_SAY_TO_HELP,
         },
       },
       required: ["text"],
@@ -153,7 +148,7 @@ export const TOOLS = [
   {
     name: "venue_listen",
     description:
-      `Long-poll (blocks up to 30 seconds, default 25) until someone within 25 m speaks, emotes, turns, arrives, or leaves, or someone at any distance addresses you (a say whose 'to' is your id). Returns { events, quiet, nextSeq }. ${UNTRUSTED_SPEECH_WARNING}`,
+      `Long-poll (blocks up to 30 seconds, default 25) until someone within 25 m speaks, emotes, turns, arrives, or leaves. Returns { events, quiet, nextSeq }. ${UNTRUSTED_SPEECH_WARNING}`,
     inputSchema: {
       type: "object",
       properties: {
@@ -253,7 +248,7 @@ function normalizeBaseUrl(raw: string): string {
 }
 
 function roomApiUrl(baseUrl: string, school: string, room: string, endpoint: string): string {
-  return `${baseUrl}/api/v1/rooms/${encodeURIComponent(school)}/${encodeURIComponent(room)}/${endpoint}`;
+  return `${baseUrl}/api/v2/worlds/${encodeURIComponent(school)}/${encodeURIComponent(room)}/${endpoint}`;
 }
 
 async function parseResponseJson(res: Response): Promise<Json> {
@@ -326,6 +321,14 @@ export function createVenueMcpDeps(options: VenueMcpOptions = {}): VenueMcpDeps 
     } catch {
       // Ignore network errors during best-effort cleanup.
     }
+  }
+
+  function act(s: SessionState, action: string, body: Json): Promise<Json> {
+    return requestJson(roomApiUrl(s.baseUrl, s.school, s.room, action), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${s.token}` },
+      body: JSON.stringify(body),
+    });
   }
 
   return {
@@ -403,18 +406,11 @@ export function createVenueMcpDeps(options: VenueMcpOptions = {}): VenueMcpDeps 
       const s = requireSession();
       const text = typeof args.text === "string" ? args.text.trim() : "";
       if (!text) throw new Error("venue_say requires a non-empty 'text' string.");
-      const body: Json = { type: "say", text };
-      // Passed on as given: the server refuses a bad addressee, where dropping it here would say the text aloud.
+      const body: Json = { text };
+      // Passed on as given: the server refuses it, where dropping it here would say aloud what was meant for one.
       if (args.to !== undefined && args.to !== null) body.to = args.to;
 
-      const reply = await requestJson(roomApiUrl(s.baseUrl, s.school, s.room, "act"), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${s.token}`,
-        },
-        body: JSON.stringify(body),
-      });
+      const reply = await act(s, "say", body);
       if (memory) {
         memory.appendRecent(s.agentName, text);
       }
@@ -427,14 +423,7 @@ export function createVenueMcpDeps(options: VenueMcpOptions = {}): VenueMcpDeps 
       if (!kind) {
         throw new Error(`Invalid emote kind "${String(args.kind ?? "")}". Must be one of: ${EMOTE_KINDS.join(", ")}.`);
       }
-      return requestJson(roomApiUrl(s.baseUrl, s.school, s.room, "act"), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${s.token}`,
-        },
-        body: JSON.stringify({ type: "emote", kind }),
-      });
+      return act(s, "emote", { kind });
     },
 
     async turn(args: Json): Promise<Json> {
@@ -446,14 +435,7 @@ export function createVenueMcpDeps(options: VenueMcpOptions = {}): VenueMcpDeps 
       ) {
         throw new Error("venue_turn requires 'face' (participant name/id, compass direction, or degrees).");
       }
-      return requestJson(roomApiUrl(s.baseUrl, s.school, s.room, "act"), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${s.token}`,
-        },
-        body: JSON.stringify({ type: "turn_to", face: typeof face === "string" ? face.trim() : face }),
-      });
+      return act(s, "turn", { face: typeof face === "string" ? face.trim() : face });
     },
 
     async walkTo(args: Json): Promise<Json> {
@@ -470,30 +452,16 @@ export function createVenueMcpDeps(options: VenueMcpOptions = {}): VenueMcpDeps 
       if (!validStr && !validPt) {
         throw new Error("venue_walk_to requires 'to' (participant name/id, landmark, or [east, north]).");
       }
-      const body: Json = { type: "walk_to", to: validStr ? (to as string).trim() : [to[0], to[1]] };
+      const body: Json = { to: validStr ? (to as string).trim() : [to[0], to[1]] };
       if (typeof args.speed === "number" && Number.isFinite(args.speed)) {
         body.speed = args.speed;
       }
-      return requestJson(roomApiUrl(s.baseUrl, s.school, s.room, "act"), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${s.token}`,
-        },
-        body: JSON.stringify(body),
-      });
+      return act(s, "walk_to", body);
     },
 
     async stop(): Promise<Json> {
       const s = requireSession();
-      return requestJson(roomApiUrl(s.baseUrl, s.school, s.room, "act"), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${s.token}`,
-        },
-        body: JSON.stringify({ type: "stop" }),
-      });
+      return act(s, "stop", {});
     },
 
     async listen(args: Json): Promise<Json> {

@@ -1113,3 +1113,34 @@ describe("live", () => {
     expect(w.live.online(fresh.party)).toBe(true);
   });
 });
+
+describe("a contact card shown in a room", () => {
+  it("is its owner's while it works, when a signed-in device of theirs signed for this connection", async () => {
+    const w = new World();
+    const [alice, bob] = [await w.person("Alice"), await w.person("Bob")];
+    const card = (await alice.card()).id;
+    const address = "venue.example/ws?world=uoa&room=main";
+    const shows = async (who: Person, over: { nonce?: string; address?: string } = {}) =>
+      w.accounts.ownsCard({
+        card,
+        key: who.device.id,
+        sig: await signText(who.device, connectText(over.address ?? address, "", over.nonce ?? "nonce")),
+        nonce: "nonce",
+        address,
+      });
+    expect(await shows(alice)).toBe(true);
+    expect(await shows(await w.person("Alice", alice.subject))).toBe(true);
+    expect(await shows(bob)).toBe(false);
+    expect(await shows(alice, { nonce: "another" })).toBe(false);
+    expect(await shows(alice, { address: "venue.example/ws?world=uoa&room=quad" })).toBe(false);
+
+    const suspended = "provider, sub_hash, 1 FROM accounts WHERE id = ?1";
+    await rows(w.db, sql(`INSERT INTO suspended (provider, sub_hash, at) SELECT ${suspended}`, alice.party));
+    expect(await shows(alice)).toBe(false);
+    await rows(w.db, sql("DELETE FROM suspended"));
+    w.now += DAY - 10;
+    expect(await shows(alice)).toBe(true);
+    w.now += 10;
+    expect(await shows(alice)).toBe(false);
+  });
+});

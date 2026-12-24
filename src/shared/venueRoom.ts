@@ -13,9 +13,8 @@ import {
   MAX_WALK_DISTANCE_M,
   SAY_BURST,
   SAY_COOLDOWN_MS,
-  SAY_TO_MALFORMED,
+  VENUE_CAPABILITIES,
   VENUE_PROTOCOL,
-  VENUE_V1_CAPABILITIES,
   WALK_SPEED_DEFAULT,
   WALK_SPEED_MAX,
   WALK_SPEED_MIN,
@@ -23,6 +22,7 @@ import {
   bearingRad,
   distanceM,
   isPayloadWithinLimit,
+  joinName,
   normalizeHeading,
   normalizeVenueId,
   parseActorKind,
@@ -31,9 +31,7 @@ import {
   parseEmoteKind,
   parseHeading,
   parsePt,
-  parseSayTarget,
   resolveLandmark,
-  sanitizeName,
   sanitizeSayText,
   sanitizeTarget,
   type ActorKind,
@@ -79,6 +77,8 @@ export interface JoinInput {
   at?: unknown;
   heading?: unknown;
   appearance?: unknown;
+  /** The id of a contact card that the caller has shown to be this visitor's. */
+  contact?: string;
   ip?: string | null;
 }
 
@@ -105,6 +105,8 @@ interface InternalParticipant {
   lastSeenMs: number;
   sayTokens: number;
   lastSayRefillMs: number;
+  /** Who heard `participant.lastSay`. */
+  lastSayHeard?: ReadonlySet<string>;
   walk?: ActiveWalk;
 }
 
@@ -114,6 +116,8 @@ interface StoredEvent {
   prevAt?: Pt;
   senderId?: string;
   targetOnlyId?: string;
+  /** On a say: the speaker and everyone within hearing when it was said. Nobody else gets its words, now or later. */
+  heard?: ReadonlySet<string>;
 }
 
 interface SayRecord {
@@ -129,9 +133,6 @@ interface Waiter {
 }
 
 type StreamSubscriber = (event: VenueEvent) => void;
-
-/** What a participant id looks like, so that a name given for one can be told so. */
-const PARTICIPANT_ID_RE = /^p_[0-9a-z]+$/;
 
 function round1(n: number): number {
   return Math.round(n * 10) / 10;
@@ -162,7 +163,7 @@ function randomHex(bytes: number, customRandom?: () => number): string {
 }
 
 /**
- * Pure, runtime-agnostic Campus Venue room state machine (`campus-venue/1`).
+ * Pure, runtime-agnostic Campus Venue room state machine (`world-venue/2`, section 3).
  * Uses zero Node-only APIs so it runs identically in Node.js and Cloudflare Durable Objects.
  */
 export class VenueRoom {
@@ -286,13 +287,14 @@ export class VenueRoom {
 
   getParticipant(id: string): Participant | null {
     const entry = this.participants.get(id);
-    return entry ? this.cloneParticipant(entry.participant) : null;
+    return entry ? this.cloneParticipant(entry.participant, id) : null;
   }
 
-  listParticipants(): Participant[] {
+  /** Everyone here, as one of them may see them: with the last words of those whom `receiver` heard. */
+  listParticipants(receiver?: string): Participant[] {
     const out: Participant[] = [];
     for (const entry of this.participants.values()) {
-      out.push(this.cloneParticipant(entry.participant));
+      out.push(this.cloneParticipant(entry.participant, receiver));
     }
     return out;
   }
@@ -329,12 +331,18 @@ export class VenueRoom {
       return { ok: false, error: makeError("ROOM_FULL", `Room is full (max ${this.maxParticipants}).`) };
     }
 
+    if (input.kind === "org") {
+      return { ok: false, error: makeError("NOT_ALLOWED", "Organisations cannot join this Venue yet. Join as 'human' or 'agent'.") };
+    }
     const nowMs = this.now();
     const kind = parseActorKind(input.kind, "human");
-    const baseName = sanitizeName(input.name, kind === "agent" ? "Agent" : "Visitor");
-    const name = this.deduplicateName(baseName);
-    // The counter keeps an id from ever being given out twice while the room runs: a say addressed to someone who
-    // has left must not reach whoever joins next.
+    const asked = joinName(input.name, kind === "agent" ? "Agent" : "Visitor");
+    const name = asked === null ? null : this.deduplicateName(asked);
+    // Looked at again with its number, which can cut the end off a long name.
+    if (name === null || joinName(name, name) === null) {
+      return { ok: false, error: makeError("NAME_REFUSED", "A name may not look like a school's or like an official one.") };
+    }
+    // The counter keeps an id from ever being given out twice while the room runs: what was heard belongs to an id.
     const id = `p_${randomHex(4, this.customRandom)}${(++this.idCounter).toString(36)}`;
     let token = randomHex(16, this.customRandom);
     while (this.tokenToId.has(token)) {
@@ -355,7 +363,8 @@ export class VenueRoom {
       at,
       heading,
       appearance,
-      capabilities: [...VENUE_V1_CAPABILITIES],
+      ...(input.contact ? { contact: input.contact } : {}),
+      capabilities: [...VENUE_CAPABILITIES],
     };
 
     this.participants.set(id, {
@@ -378,14 +387,14 @@ export class VenueRoom {
       { originAt: participant.at, senderId: id },
     );
 
-    const self = this.cloneParticipant(participant);
+    const self = this.cloneParticipant(participant, id);
     const welcome: WelcomeMessage = {
       type: "welcome",
       protocol: VENUE_PROTOCOL,
       school: this.school,
       room: this.room,
       self,
-      participants: this.listParticipants(),
+      participants: this.listParticipants(id),
       seq: this.seq,
       limits: this.getLimits(),
     };
@@ -448,37 +457,13 @@ export class VenueRoom {
     return { ok: true, value: ev };
   }
 
-  /**
-   * Says `rawText` aloud to everyone within hearing, or, with `rawTo`, to that one participant wherever they are and to
-   * nobody else. A refused say that had an addressee names it in the error's `to`.
-   */
-  say(participantId: string, rawText: unknown, rawTo?: unknown): RoomResult<VenueEvent> {
-    const to = parseSayTarget(rawTo);
-    const res = this.trySay(participantId, rawText, to);
-    return res.ok || !to ? res : { ok: false, error: { ...res.error, to } };
-  }
-
-  private trySay(participantId: string, rawText: unknown, to: string | null | undefined): RoomResult<VenueEvent> {
+  /** Says `rawText` aloud. Everyone within hearing now gets it, and nobody else later. */
+  say(participantId: string, rawText: unknown): RoomResult<VenueEvent> {
     const entry = this.participants.get(participantId);
     if (!entry) return { ok: false, error: makeError("NOT_FOUND", "Participant not found.") };
 
     const text = sanitizeSayText(rawText);
     if (!text) return { ok: false, error: makeError("INVALID_MESSAGE", "say requires non-empty 'text'.") };
-    if (to === null) return { ok: false, error: makeError("INVALID_MESSAGE", SAY_TO_MALFORMED) };
-    if (to !== undefined && !this.participants.has(to)) {
-      return {
-        ok: false,
-        error: makeError(
-          "NOT_FOUND",
-          PARTICIPANT_ID_RE.test(to)
-            ? `Not delivered: nobody with the id '${to}' is in this room. They may have left.`
-            : `Not delivered: 'to' takes a participant id, not a name ('${to}'). Use the 'id' of someone in observe's 'nearby', or 'from.id' of an event.`,
-        ),
-      };
-    }
-    if (to === participantId) {
-      return { ok: false, error: makeError("INVALID_MESSAGE", "Not delivered: 'to' is your own id.") };
-    }
 
     const nowMs = this.now();
     entry.lastSeenMs = nowMs;
@@ -520,18 +505,22 @@ export class VenueRoom {
       ts: nowMs,
     });
 
-    if (to === undefined) entry.participant.lastSay = { text, atMs: nowMs };
+    const heard = new Set([participantId]);
+    for (const [id, other] of this.participants) {
+      if (distanceM(other.participant.at, entry.participant.at) <= this.hearRadiusM) heard.add(id);
+    }
+    entry.participant.lastSay = { text, atMs: nowMs };
+    entry.lastSayHeard = heard;
 
     const ev = this.emitEvent(
       {
         kind: "say",
         from: this.asSender(entry.participant),
         at: [entry.participant.at[0], entry.participant.at[1]],
-        ...(to !== undefined ? { to } : {}),
         text,
         untrusted: true,
       },
-      { originAt: entry.participant.at, senderId: participantId },
+      { originAt: entry.participant.at, senderId: participantId, heard },
     );
     return { ok: true, value: ev };
   }
@@ -789,6 +778,29 @@ export class VenueRoom {
     };
   }
 
+  /** `listen` as a promise: it ends with the first events, after `waitMs`, or when `signal` says that nobody waits. */
+  listenFor(participantId: string, sinceSeq: number, waitMs: number, signal?: AbortSignal): Promise<ListenResponse> {
+    return new Promise((resolve) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let cancel: (() => void) | undefined;
+      let settled = false;
+      const finish = (res: ListenResponse) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", quiet);
+        cancel?.();
+        resolve(res);
+      };
+      const quiet = () => finish({ events: [], nextSeq: this.seq, quiet: true });
+      cancel = this.listen(participantId, sinceSeq, finish);
+      if (settled) return;
+      if (waitMs <= 0 || signal?.aborted) return quiet();
+      signal?.addEventListener("abort", quiet);
+      timer = setTimeout(quiet, waitMs);
+    });
+  }
+
   pruneIdle(): string[] {
     const nowMs = this.now();
     const removed: string[] = [];
@@ -819,7 +831,7 @@ export class VenueRoom {
       const dist = distanceM(self.at, other.participant.at);
       if (dist <= this.hearRadiusM) {
         nearby.push({
-          ...this.cloneParticipant(other.participant),
+          ...this.cloneParticipant(other.participant, self.id),
           distanceM: round1(dist),
           bearingDeg: bearingDeg(self.at, other.participant.at),
         });
@@ -848,7 +860,7 @@ export class VenueRoom {
     return {
       school: this.school,
       room: this.room,
-      self: this.cloneParticipant(self),
+      self: this.cloneParticipant(self, self.id),
       nearby,
       landmarks,
       recentEvents: recent,
@@ -868,7 +880,7 @@ export class VenueRoom {
 
   private emitEvent(
     payload: Omit<VenueEvent, "type" | "seq" | "ts">,
-    meta: { originAt?: Pt; prevAt?: Pt; senderId?: string; targetOnlyId?: string },
+    meta: { originAt?: Pt; prevAt?: Pt; senderId?: string; targetOnlyId?: string; heard?: ReadonlySet<string> },
   ): VenueEvent {
     const event: VenueEvent = {
       type: "event",
@@ -883,6 +895,7 @@ export class VenueRoom {
       prevAt: meta.prevAt ? [meta.prevAt[0], meta.prevAt[1]] : undefined,
       senderId: meta.senderId,
       targetOnlyId: meta.targetOnlyId,
+      heard: meta.heard,
     };
 
     this.events.push(stored);
@@ -915,16 +928,16 @@ export class VenueRoom {
   }
 
   private personalizeForRecipient(stored: StoredEvent, recipient: Participant, forObserve: boolean): VenueEvent | null {
-    const { event, originAt, senderId, targetOnlyId } = stored;
+    const { event, originAt, senderId, targetOnlyId, heard } = stored;
     if (targetOnlyId) {
       return targetOnlyId === recipient.id ? { ...event } : null;
     }
 
     const isSender = senderId === recipient.id;
     const dist = originAt ? distanceM(recipient.at, originAt) : undefined;
-    if (event.kind === "say" && event.to !== undefined) {
-      if (!isSender && event.to !== recipient.id) return null;
-    } else if (event.kind === "say" || event.kind === "emote" || event.kind === "turn") {
+    if (heard) {
+      if (!heard.has(recipient.id)) return null;
+    } else if (event.kind === "emote" || event.kind === "turn") {
       if (!isSender && dist !== undefined && dist > this.hearRadiusM) return null;
     }
     if (forObserve && event.kind === "pose") return null;
@@ -933,7 +946,7 @@ export class VenueRoom {
   }
 
   private personalizeForListen(stored: StoredEvent, recipient: Participant): VenueEvent | null {
-    const { event, originAt, prevAt, senderId, targetOnlyId } = stored;
+    const { event, originAt, prevAt, senderId, targetOnlyId, heard } = stored;
     if (targetOnlyId) {
       return targetOnlyId === recipient.id ? { ...event } : null;
     }
@@ -947,9 +960,9 @@ export class VenueRoom {
       return { ...event, distanceM: round1(dist) };
     }
 
-    if (event.kind === "say" && event.to !== undefined) {
-      if (event.to !== recipient.id) return null;
-    } else if (event.kind === "say" || event.kind === "emote" || event.kind === "turn") {
+    if (heard) {
+      if (!heard.has(recipient.id)) return null;
+    } else if (event.kind === "emote" || event.kind === "turn") {
       if (dist === undefined || dist > this.hearRadiusM) return null;
     }
 
@@ -1101,18 +1114,20 @@ export class VenueRoom {
     if (!taken.has(base.toLowerCase())) return base;
     for (let n = 2; n < 1000; n++) {
       const suffix = ` ${n}`;
-      const candidate = `${base.slice(0, MAX_NAME_CHARS - suffix.length).trim()}${suffix}`;
+      const candidate = `${[...base].slice(0, MAX_NAME_CHARS - suffix.length).join("").trim()}${suffix}`;
       if (!taken.has(candidate.toLowerCase())) return candidate;
     }
-    return `${base.slice(0, MAX_NAME_CHARS - 5)}_${randomHex(2, this.customRandom)}`;
+    return `${[...base].slice(0, MAX_NAME_CHARS - 5).join("")}_${randomHex(2, this.customRandom)}`;
   }
 
   private asSender(p: Participant): EventSender {
     return { id: p.id, name: p.name, kind: p.kind };
   }
 
-  private cloneParticipant(p: Participant): Participant {
+  /** A copy as `receiver` may see it: with the last words only when they heard them. */
+  private cloneParticipant(p: Participant, receiver?: string): Participant {
     const nowMs = this.now();
+    const heard = receiver !== undefined && this.participants.get(p.id)?.lastSayHeard?.has(receiver);
     const emote = p.emote && p.emote.untilMs > nowMs ? { ...p.emote } : undefined;
     return {
       id: p.id,
@@ -1122,7 +1137,8 @@ export class VenueRoom {
       heading: p.heading,
       appearance: { ...p.appearance, palette: { ...p.appearance.palette } },
       ...(emote ? { emote } : {}),
-      ...(p.lastSay ? { lastSay: { ...p.lastSay } } : {}),
+      ...(p.lastSay && heard ? { lastSay: { ...p.lastSay } } : {}),
+      ...(p.contact ? { contact: p.contact } : {}),
       capabilities: [...p.capabilities],
     };
   }

@@ -1,6 +1,7 @@
 // Accounts, friends and private messages of world-venue/2 (docs/venue-protocol-v2.md, 4 to 6, 8 and 9). It runs wherever
 // there is a `Request`: in the Worker's Durable Object and in the local server. It never sees a private key or the words
 // of a message.
+import { LIMITS } from "../limits.ts";
 import { fromBase64Url, fromUtf8, isId, newId, randomBytes, toBase64Url, type Bytes } from "../bytes.ts";
 import { cardIdOf } from "../card.ts";
 import { connectText, keyIdOf, openStatement, parseAuthorization, verifyRequest, verifyText, REQUEST_WINDOW_MS } from "../device.ts";
@@ -39,31 +40,7 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
 /** The numbers of section 10. */
-export const LIMITS = {
-  devices: 5,
-  messagesPerDay: 500,
-  requestsPerDay: 20,
-  reportsPerDay: 10,
-  messagesPerReport: 20,
-  reasonChars: 500,
-  labelChars: 40,
-  liveCards: 50,
-  loginsPerMinute: 12,
-  /**
-   * Signed requests of an account: so many at once, and the store of them fills up again at so many a day. Like the
-   * logins it is counted in memory, so the count starts again when the host has slept: it slows a flood and is no quota.
-   */
-  callsAtOnce: 1000,
-  callsPerDay: 10_000,
-  /** Live connections of one device. */
-  connections: 10,
-  /** How long the server keeps a sealed message, a request, and a key that ended. The one place that says so. */
-  keepMs: 7 * DAY,
-  walkCardMs: DAY,
-  linkCardMs: 7 * DAY,
-  reportKeepMs: 30 * DAY,
-  page: 100,
-} as const;
+export { LIMITS };
 
 const SMALL_BODY = 4 * 1024;
 const MESSAGE_BODY = MAX_SEALED_BYTES + 1024;
@@ -78,6 +55,16 @@ export interface AccountsOptions {
   now?: () => number;
   /** For the calls to Google and GitHub. */
   fetch?: typeof fetch;
+}
+
+/** What shows a room that a contact card is a visitor's: one of its owner's devices signed the room's nonce. */
+export interface CardProof {
+  card: string;
+  key: string;
+  sig: string;
+  nonce: string;
+  /** The host with the path and the query that the client connected to. */
+  address: string;
 }
 
 /** The signed-in device that sent a request. */
@@ -1003,9 +990,21 @@ export class VenueAccounts {
       return null;
     }
     if (said?.type !== "connect" || !isId(said.key, "k")) return null;
-    const caller = await this.callerOf(said.key);
-    if (!caller || caller.suspended || !(await verifyText(caller.sign, said.sig, connectText(address, "", nonce)))) return null;
-    return { account: caller.account, key: caller.key };
+    const caller = await this.signer(said.key, said.sig, nonce, address);
+    return caller && { account: caller.account, key: caller.key };
+  }
+
+  /** Whether a visitor of a room may show this contact card. The room gets a yes or a no, never whose card it is. */
+  async ownsCard({ card, key, sig, nonce, address }: CardProof): Promise<boolean> {
+    const caller = await this.signer(key, sig, nonce, address);
+    if (!caller) return false;
+    return (await first(this.db, sql("SELECT 1 FROM cards WHERE id = ?1 AND account = ?2 AND expires_at > ?3", card, caller.account, this.now()))) !== null;
+  }
+
+  /** The signed-in device that signed the nonce of a connection to this address. */
+  private async signer(key: string, sig: unknown, nonce: string, address: string): Promise<Caller | null> {
+    const caller = await this.callerOf(key);
+    return caller && !caller.suspended && (await verifyText(caller.sign, sig, connectText(address, "", nonce))) ? caller : null;
   }
 
   /**
