@@ -61,23 +61,6 @@ export interface WalkContact {
   sign: (host: string, pathAndQuery: string, nonce: string) => Promise<string>;
 }
 
-export type RelativeDir = "ahead" | "right" | "behind" | "left";
-
-export interface NearbyVenueParticipant {
-  participant: Participant;
-  distanceM: number;
-  direction: RelativeDir;
-}
-
-function relativeDirection(selfAt: Pt, selfHeadingRad: number, targetAt: Pt): RelativeDir {
-  const bearingRad = Math.atan2(targetAt[0] - selfAt[0], targetAt[1] - selfAt[1]);
-  const diffDeg = ((((bearingRad - selfHeadingRad) * 180) / Math.PI) % 360 + 540) % 360 - 180;
-  if (Math.abs(diffDeg) <= 45) return "ahead";
-  if (diffDeg > 45 && diffDeg < 135) return "right";
-  if (diffDeg < -45 && diffDeg > -135) return "left";
-  return "behind";
-}
-
 function isLoopbackHost(hostname: string): boolean {
   const h = hostname.toLowerCase();
   return h === "localhost" || h === "127.0.0.1" || h === "[::1]" || h === "::1";
@@ -168,23 +151,11 @@ export function hideVenueParticipant(id: string): void {
   venueMessages.value = venueMessages.peek().filter((m) => m.from?.id !== id);
 }
 
-/** Remote participants currently within hearing radius (<= 25 m). */
-export const venueNearbyParticipants = computed<NearbyVenueParticipant[]>(() => {
+/** How many can hear this visitor now: hiding somebody does not stop them from hearing. */
+export const venueHearers = computed<number>(() => {
   const me = venueSelf.value;
-  const radius = venueLimits.value.hearRadiusM;
-  if (!me) return [];
-  const out: NearbyVenueParticipant[] = [];
-  for (const p of venueRemoteParticipants.value) {
-    const d = distanceM(me.at, p.at);
-    if (d <= radius) {
-      out.push({
-        participant: p,
-        distanceM: Math.round(d * 10) / 10,
-        direction: relativeDirection(me.at, me.heading, p.at),
-      });
-    }
-  }
-  return out.sort((a, b) => a.distanceM - b.distanceM);
+  if (!me) return 0;
+  return venueParticipants.value.filter((p) => p.id !== me.id && distanceM(me.at, p.at) <= venueLimits.value.hearRadiusM).length;
 });
 
 export interface ConnectJoinOptions {
@@ -473,6 +444,7 @@ function handleEvent(ev: VenueEvent): void {
 function handleServerMessage(msg: ServerMessage): void {
   switch (msg.type) {
     case "welcome": {
+      if (msg.protocol !== VENUE_PROTOCOL) return giveUp("version");
       reconnectAttempts = 0;
       joiningWith = null;
       takenIn = true;
@@ -540,6 +512,17 @@ async function answerNonce(nonce: string): Promise<void> {
   if (ws === socket) sendRaw({ type: "connect", key: contact.key, sig });
 }
 
+/** Another try would end the same way. */
+function giveUp(problem: VenueProblem): void {
+  wantConnected = false;
+  clearReconnectTimer();
+  closeActiveSocket(false);
+  batch(() => {
+    venueProblem.value = problem;
+    venueStatus.value = "error";
+  });
+}
+
 /** The room refused the join. */
 function notTakenIn(code: VenueErrorCode): void {
   if (joiningWith && code === "NOT_ALLOWED") {
@@ -550,16 +533,7 @@ function notTakenIn(code: VenueErrorCode): void {
   }
   // A room of version 1 does not know this page's version, and says so as INVALID_MESSAGE.
   const problem: VenueProblem | null = code === "NAME_REFUSED" ? "name" : code === "UPGRADE_REQUIRED" || code === "INVALID_MESSAGE" ? "version" : null;
-  if (problem) {
-    wantConnected = false;
-    clearReconnectTimer();
-    closeActiveSocket(false);
-    batch(() => {
-      venueProblem.value = problem;
-      venueStatus.value = "error";
-    });
-    return;
-  }
+  if (problem) return giveUp(problem);
   // Full, or too many joins: the close starts the wait for the next try.
   ws?.close();
 }

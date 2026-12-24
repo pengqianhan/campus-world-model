@@ -23,7 +23,7 @@ import {
 } from "../app/social.ts";
 import { accountUnread, loadMessages, messagesOffered, messagesUi } from "../app/account.ts";
 import { data, panel } from "../app/state.ts";
-import { venueName, venueNearbyParticipants, venueProblem, venueStatus } from "../app/venue.ts";
+import { venueHearers, venueName, venueProblem, venueStatus } from "../app/venue.ts";
 import { MY_WALKER, setView, startLook, startWalking, stopWalking, walkLoading, walkerOn } from "../app/walker.ts";
 import type { SocialEntity } from "../shared/social.ts";
 import { EntityCard, formatClock, presenceDotClass, roleBadgeClass, roleTranslationKey } from "./EntityCard.tsx";
@@ -209,7 +209,7 @@ export function SocialSidebar() {
   const here = inRoom.value;
   const connected = here && venueStatus.value === "connected";
   const problem = here ? venueProblem.value : null;
-  const hearers = venueNearbyParticipants.value.length;
+  const hearers = venueHearers.value;
 
   const handlePost = (e: Event) => {
     e.preventDefault();

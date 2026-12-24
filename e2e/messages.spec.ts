@@ -5,7 +5,7 @@ import { type Browser, type BrowserContext, type Locator, type Page, expect, tes
 import { openLocalDb } from "../scripts/venue/db.ts";
 import { createVenueServer } from "../scripts/venue/server.ts";
 import { APPS, Providers } from "../tests/venue2-client.ts";
-import { open, shot } from "./helpers.ts";
+import { holdRoomNotice, open, shot } from "./helpers.ts";
 
 const PREVIEW = "light=day&time=preview&date=2026-03-20&t=15:00";
 const DESKTOP = { viewport: { width: 1100, height: 720 } };
@@ -235,6 +235,7 @@ test("a walker who is signed in can be asked to be friends, and one who is not s
 });
 
 test("the page says what is wrong when the room is of version 1, and offers no messages without accounts", async ({ page }) => {
+  await holdRoomNotice(page);
   await page.addInitScript(() => {
     if (location.origin.startsWith("http")) localStorage.setItem("campus-venue:url", "https://venue.example");
   });

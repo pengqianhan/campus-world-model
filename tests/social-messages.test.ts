@@ -138,6 +138,24 @@ describe("speech in the room", () => {
     expect(venue.venueRemoteParticipants.value.map((p) => p.id)).toEqual(["p_ann"]);
     expect(social.socialEntities.value.map((e) => e.id)).not.toContain("p_bob");
   });
+
+  it("still counts a hidden walker among those who can hear this visitor", async () => {
+    await connect();
+    expect(venue.venueHearers.value).toBe(2);
+    venue.hideVenueParticipant("p_bob");
+    expect(venue.venueHearers.value).toBe(2);
+  });
+});
+
+describe("a room of another version", () => {
+  it("is not joined, also when it takes the page in", async () => {
+    const ws = await open();
+    const self = person("p_me", "Me", []);
+    ws.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ type: "welcome", protocol: "world-venue/1", school: "uoa", room: "main", self, participants: [self], seq: 1, limits: {} }) }));
+    expect(venue.venueProblem.value).toBe("version");
+    expect(venue.venueStatus.value).not.toBe("connected");
+    expect(ws.readyState).toBe(3);
+  });
 });
 
 describe("the join", () => {
