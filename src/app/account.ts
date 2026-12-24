@@ -12,8 +12,8 @@ type MessagesUi = typeof import("../ui/Messages.tsx");
 
 const SIGNED_IN_KEY = "campus-account:signed-in:";
 const WALK_CARD_KEY = "campus-account:walk-card";
-/** How long a walk waits for its contact card before it joins the room without one. */
-const CARD_WAIT_MS = 5_000;
+/** How long a walk waits for its contact card before it joins the room without one: so many steps of so long. */
+const CARD_WAIT = { steps: 20, ms: 250 };
 
 /** What the address brought: the end of a login, or an invitation. */
 export type Arrival = { code: string } | { failed: "cancelled" | "provider" } | { invite: string };
@@ -144,6 +144,15 @@ function followServer(): void {
   messagesUi.peek()?.restart();
 }
 
+/**
+ * The wait for a contact card. In steps, because the page stands still while a slow computer draws the walk for the
+ * first time: that can take longer than the whole wait, and the answer that came meanwhile is read only after it.
+ */
+async function cardWait(): Promise<null> {
+  for (let step = 0; step < CARD_WAIT.steps; step++) await new Promise((resolve) => setTimeout(resolve, CARD_WAIT.ms));
+  return null;
+}
+
 /** Reads the address before the map writes it anew, and wakes the rest for who is signed in here. Call once. */
 export function startAccount(): void {
   readAddress();
@@ -153,7 +162,7 @@ export function startAccount(): void {
     followServer();
     if (!signedIn.peek() || !walkCardOn.peek()) return null;
     const ui = await loadMessages();
-    return Promise.race([ui.walkContact(), new Promise<null>((resolve) => setTimeout(resolve, CARD_WAIT_MS, null))]);
+    return Promise.race([ui.walkContact(), cardWait()]);
   });
   effect(() => {
     const status = venueStatus.value;

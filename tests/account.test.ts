@@ -1,5 +1,5 @@
 // The door to friends and private messages (src/app/account.ts): what of it is in the page before anyone signs in.
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const kept = new Map<string, string>();
 vi.stubGlobal("localStorage", {
@@ -103,6 +103,39 @@ describe("a page that starts", () => {
     await walkContact();
     expect(account.accountServer.value).toBe("https://three.example");
     venue.venueStatus.value = "disconnected";
+  });
+
+  describe("a walk that waits for its contact card", () => {
+    // A hundredth of the time, so that nobody waits 5 seconds here.
+    const real = globalThis.setTimeout;
+    beforeEach(() => {
+      vi.stubGlobal("setTimeout", (f: (...a: unknown[]) => void, ms = 0, ...a: unknown[]) => real(f, ms / 100, ...a));
+      account.setSignedIn(true);
+    });
+    afterEach(() => {
+      vi.stubGlobal("setTimeout", real);
+      account.setSignedIn(false);
+    });
+
+    it("has the card that came while the page stood still", async () => {
+      let asked = false;
+      ui.walkContact.mockImplementationOnce(async () => {
+        asked = true;
+        for (let turn = 0; turn < 3; turn++) await new Promise((resolve) => real(resolve, 1));
+        return { card: "a_card", key: "k", sign: async () => "" };
+      });
+      const waiting = walkContact();
+      while (!asked) await Promise.resolve();
+      await new Promise((resolve) => real(resolve, 0));
+      // Drawing the walk for the first time can take a slow computer longer than the whole wait.
+      for (const end = performance.now() + 100; performance.now() < end; );
+      expect(await waiting).toMatchObject({ card: "a_card" });
+    });
+
+    it("goes on without one when the server does not answer", async () => {
+      ui.walkContact.mockImplementationOnce(() => new Promise(() => {}));
+      expect(await walkContact()).toBeNull();
+    });
   });
 
   it("gives a walk a contact card only for who is signed in and has not switched it off", async () => {
