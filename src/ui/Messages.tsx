@@ -1,6 +1,7 @@
 // The Messages tab: signing in, friends, requests and private messages (docs/venue-protocol-v2.md, 4 to 6 and 8). It is
 // a chunk of its own, with src/app/messages.ts and the encryption (src/app/account.ts loads it).
 import type { ComponentChildren } from "preact";
+import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { school } from "@school";
 import { accountProviders, setWalkCardOn, walkCardOn } from "../app/account.ts";
@@ -19,6 +20,7 @@ import {
   leftBehind,
   mine,
   nextUtcDay,
+  problemWords,
   sendTo,
   signIn,
   signOut,
@@ -613,26 +615,26 @@ function Chat({ m, party }: { m: Messenger; party: string }) {
 }
 
 /** What was typed and not sent, for each person: it survives a look at another view. */
-const drafts = new Map<string, string>();
+const drafts = signal<Readonly<Record<string, string>>>({});
 
 function Composer({ party, plan }: { party: string; plan: () => void }) {
-  const [text, setText] = useState(drafts.get(party) ?? "");
-  const { problem, run } = useAction("send");
+  const text = drafts.value[party] ?? "";
+  const [problem, setProblem] = useState("");
   const over = charCount(text) > MAX_TEXT_CHARS;
-  const write = (value: string) => {
-    drafts.set(party, value);
-    setText(value);
-  };
+  const write = (value: string) => void (drafts.value = { ...drafts.peek(), [party]: value });
   const submit = () => {
     const said = text.trim();
     if (!said || over) return;
-    // From then on the message stands in the conversation, and says there when it was not sent.
-    run((over) =>
-      sendTo(party, { kind: "text", text: said }, () => {
-        write("");
-        over();
-      }),
-    );
+    // The field is free at once for the next words.
+    write("");
+    setProblem("");
+    let kept = false;
+    sendTo(party, { kind: "text", text: said }, () => (kept = true)).catch((error: unknown) => {
+      // A message that was kept stands in the conversation, and says there that it was not sent.
+      if (kept) return;
+      write([said, drafts.peek()[party]].filter(Boolean).join("\n"));
+      setProblem(problemWords(error, "send"));
+    });
   };
   return (
     <form

@@ -563,6 +563,35 @@ describe("signing out", () => {
   });
 });
 
+describe("two messages one right after the other", () => {
+  it("go out in the order they were written, however slow the first is", async () => {
+    await befriend();
+    let first = true;
+    a.slow = async (method, path) => {
+      if (method !== "POST" || path !== "/messages" || !first) return;
+      first = false;
+      await until(() => messages(alice, bob.party).length === 2);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    };
+    const kept: string[] = [];
+    const say = (text: string) => alice.send(bob.party, { kind: "text", text }, () => kept.push(text));
+    await Promise.all([say("One"), say("Two")]);
+    expect(kept).toEqual(["One", "Two"]);
+    await until(() => messages(bob, alice.party).length === 2);
+    expect(texts(bob, alice.party)).toEqual(["< One", "< Two"]);
+    expect(texts(alice, bob.party)).toEqual(["> One", "> Two"]);
+  });
+
+  it("go out one without the other when the first is refused", async () => {
+    await befriend();
+    const long = alice.send(bob.party, { kind: "text", text: "字".repeat(9000) });
+    const short = alice.send(bob.party, { kind: "text", text: "Short" });
+    await expect(long).rejects.toEqual(refused("TOO_LONG"));
+    await short;
+    await until(() => texts(bob, alice.party).includes("< Short"));
+  });
+});
+
 describe("friends again", () => {
   it("write in the conversation that the server has now", async () => {
     await befriend();

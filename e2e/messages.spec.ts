@@ -168,7 +168,8 @@ test("two people sign in, become friends by a link, write, agree on a time, and 
 
     // The whole form can be reached on a phone, by a finger and not only by a script.
     await kiri.locator("#chat-plan").click();
-    await kiri.locator("#chat-list").hover();
+    // The page itself brings the form into view, which works in a box that no finger can scroll too.
+    await panel(kiri).locator(".social-body").evaluate((el) => (el.scrollTop = 0));
     await kiri.locator("#chat-plan-form h4").hover();
     await kiri.mouse.wheel(0, 2000);
     const bottom = async (part: Locator) => part.evaluate((el) => el.getBoundingClientRect().bottom);
@@ -250,7 +251,22 @@ test("a second device, a safety code that no longer holds, a report, a block, an
     await write(alex, "Before the phone");
     await expect(line(alex, "Before the phone")).toContainText("Sent");
 
-    // Two words one after the other both go out. An Enter that ends a word in Safari's Chinese input sends nothing.
+    // Words that could not even be sealed come back to the field, before what was typed since.
+    await alex.evaluate(() => {
+      const real = crypto.subtle.encrypt.bind(crypto.subtle);
+      let calls = 0;
+      crypto.subtle.encrypt = async (...a: Parameters<typeof real>) => {
+        // Slow, as on an old phone: the second message is written before the first is sealed.
+        if (calls < 5) await new Promise((resolve) => setTimeout(resolve, 400));
+        if (calls++ === 0) throw new Error("no");
+        return real(...a);
+      };
+    });
+    await write(alex, "Come back");
+    await alex.locator("#chat-text").fill("and more");
+    await expect(alex.locator("#chat-text")).toHaveValue("Come back\nand more");
+    await expect(panel(alex).getByRole("alert")).toBeVisible();
+    // Two messages one right after the other both go out. An Enter that ends a word in Safari's Chinese input sends nothing.
     await alex.locator("#chat-text").fill("你好");
     await alex.locator("#chat-text").evaluate((el) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true, cancelable: true })));
     await expect(alex.locator("#chat-text")).toHaveValue("你好");

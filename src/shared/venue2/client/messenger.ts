@@ -166,6 +166,9 @@ export class Messenger {
   private forgotten = false;
   /** The messages that this tab is sending. */
   private readonly posting = new Set<string>();
+  /** The last message to be sealed, and the last to go out: the next one follows it. */
+  private sealing: Promise<unknown> = Promise.resolve();
+  private leaving: Promise<unknown> = Promise.resolve();
 
   constructor(options: MessengerOptions) {
     this.options = options;
@@ -653,17 +656,23 @@ export class Messenger {
   }
 
   /**
-   * Seals and sends. The message stands in the conversation at once, when `kept` is called, and says so when it was not
-   * sent. An error before that leaves nothing behind.
+   * Seals and sends, in the order of the calls. The message stands in the conversation when `kept` is called, and says so
+   * when it was not sent. An error before that leaves nothing behind.
    */
   async send(party: string, content: Content, kept?: () => void): Promise<void> {
-    const conv = await this.conversationWith(party);
-    const item = await this.seal(party, conv, content);
-    this.posting.add(item.id);
-    await this.keep(party, item);
+    const sealed = this.sealing.then(async () => {
+      const item = await this.seal(party, await this.conversationWith(party), content);
+      this.posting.add(item.id);
+      await this.keep(party, item);
+      return item;
+    });
+    this.sealing = sealed.catch(() => {});
+    const item = await sealed;
+    const sent = this.leaving.then(() => this.post(party, item));
+    this.leaving = sent.catch(() => {});
     this.options.changed();
     kept?.();
-    await this.post(party, item);
+    await sent;
   }
 
   /** Sends a message that was not sent again, with the same id: the server stores it once. */

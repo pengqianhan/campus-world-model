@@ -15,6 +15,8 @@ export class Browser {
   /** The answers that get lost on the way, by what the request's address has in it. */
   lose: string | null = null;
   offline = false;
+  /** Holds a request back on its way out, for as long as it wants. */
+  slow: ((method: string, path: string) => Promise<void> | void) | null = null;
   /** Lets the server lie: it gets each answer with the request's address, and gives what the browser gets instead. */
   bend: ((path: string, answer: any) => unknown) | null = null;
   /** How often the messenger said that a view has to be drawn again. */
@@ -36,6 +38,7 @@ export class Browser {
 
   readonly fetch: typeof fetch = async (input, init) => {
     if (this.offline) throw new TypeError("Failed to fetch");
+    await this.slow?.(init?.method ?? "GET", new URL(String(input)).pathname.replace("/api/v2", ""));
     const answer = await this.world.accounts.handle(new Request(input as string, init), this.ip);
     if (this.lose && String(input).includes(this.lose)) {
       this.lose = null;

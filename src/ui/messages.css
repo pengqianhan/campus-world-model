@@ -164,7 +164,7 @@
 }
 
 /* A conversation takes the panel's height: the messages scroll, and what is written stays below them. Where that leaves
-   no room for them, as with an open form on a phone, the whole panel scrolls. */
+   no room for them, as with an open form on a phone, the whole panel scrolls, also by a finger on the messages. */
 .msg-list {
   display: flex;
   flex: 1;
@@ -172,7 +172,6 @@
   gap: 7px;
   min-height: 90px;
   overflow-y: auto;
-  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
 }
