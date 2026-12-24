@@ -3760,6 +3760,9 @@ export class CampusScene {
   private glideCamera(): number {
     const g = this.camGlide;
     if (!g) return 1;
+    // The last step is drawn too: on a slow computer the one before it can be far from the end.
+    this.needsRender = true;
+    this.needsLabels = true;
     const t = Math.min(1, (performance.now() - g.start) / AERIAL.glide);
     if (t >= 1) {
       this.camGlide = undefined;
@@ -3769,8 +3772,6 @@ export class CampusScene {
     this.persp.position.lerpVectors(g.pos, this.persp.position, e);
     this._glideQuat.copy(this.persp.quaternion);
     this.persp.quaternion.slerpQuaternions(g.quat, this._glideQuat, e);
-    this.needsRender = true;
-    this.needsLabels = true;
     return e;
   }
 

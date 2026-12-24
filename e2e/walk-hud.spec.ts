@@ -73,6 +73,34 @@ test("beside the drone its keys show, with ascend and descend, and aboard all of
   await expect(aboard).toHaveCount(0);
 });
 
+test("the menu's map is drawn where the rise ends when a computer draws only two frames of it", async ({ page }) => {
+  await open(page, `?walk=1&${QUERY}`);
+  await page.waitForFunction(() => window.__walker?.ready(), undefined, { timeout: 30_000 });
+  // Two frames of the rise, then none until it is over; and how many were drawn up to there and after it.
+  await page.evaluate(() => {
+    const scene = window.__scene as unknown as { aerialOn: boolean; aerialSettled: boolean; frames: number };
+    const seen = window as unknown as { __rise?: { during: number; after?: number } };
+    let rising = 0;
+    let over = 0;
+    const look = () => {
+      if (scene.aerialOn && ++rising === 2) {
+        seen.__rise = { during: scene.frames };
+        for (const end = performance.now() + 900; performance.now() < end; );
+      }
+      if (seen.__rise && scene.aerialSettled && ++over === 3) seen.__rise.after = scene.frames;
+      else requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.keyboard.press("Escape");
+  const rise = await page.waitForFunction(() => {
+    const { __rise } = window as unknown as { __rise?: { during: number; after?: number } };
+    return __rise?.after === undefined ? undefined : __rise;
+  });
+  const { during, after } = (await rise.jsonValue())!;
+  expect(after).toBeGreaterThan(during);
+});
+
 test("Esc opens the Street Walk menu: Map, Settings and Controls, Q and E between them, Esc to resume", async ({ page }) => {
   await open(page, `?walk=1&${QUERY}`);
   await page.waitForFunction(() => window.__walker?.ready(), undefined, { timeout: 30_000 });
