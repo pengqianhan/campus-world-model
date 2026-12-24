@@ -5,133 +5,17 @@ import { fromBase64Url, toBase64Url, utf8 } from "../src/shared/venue2/bytes.ts"
 import { inviteHash, openCard, parseInvite } from "../src/shared/venue2/card.ts";
 import { Api, ApiError } from "../src/shared/venue2/client/api.ts";
 import { serverInfo } from "../src/shared/venue2/client/info.ts";
-import { finishLogin, loadSession, startLogin, startedLogin } from "../src/shared/venue2/client/login.ts";
-import { Messenger, type LiveHandlers, type LiveLine } from "../src/shared/venue2/client/messenger.ts";
+import { finishLogin, interruptedLogin, loadSession, startLogin, startedLogin } from "../src/shared/venue2/client/login.ts";
+import { Messenger } from "../src/shared/venue2/client/messenger.ts";
 import { MemoryStore } from "../src/shared/venue2/client/store.ts";
 import { proposalState, type MessageItem } from "../src/shared/venue2/client/thread.ts";
 import { signStatement, signText, type OwnDevice } from "../src/shared/venue2/device.ts";
 import { sealMessage, signedText } from "../src/shared/venue2/message.ts";
 import { LIMITS } from "../src/shared/venue2/server/accounts.ts";
-import type { LiveSocket } from "../src/shared/venue2/server/live.ts";
+import { Browser, SERVER, until } from "./venue2-browser.ts";
 import { PAGE, World } from "./venue2-client.ts";
 
-const SERVER = "https://venue.example";
 const DAY = 24 * 60 * 60_000;
-
-/** A browser: its storage, its clock and its connection. */
-class Browser {
-  readonly store = new MemoryStore();
-  readonly api: Api;
-  /** The answers that get lost on the way, by what the request's address has in it. */
-  lose: string | null = null;
-  offline = false;
-  /** Lets the server lie: it gets each answer with the request's address, and gives what the browser gets instead. */
-  bend: ((path: string, answer: any) => unknown) | null = null;
-  /** How often the messenger said that a view has to be drawn again. */
-  changes = 0;
-  skew = 0;
-  messenger!: Messenger;
-  private sockets: { socket: LiveSocket | null; on: LiveHandlers }[] = [];
-  private readonly timers = new Set<{ run: () => void; ms: number }>();
-  private readonly world: World;
-  private readonly ip: string;
-
-  constructor(world: World, ip: string) {
-    this.world = world;
-    this.ip = ip;
-    this.api = new Api(SERVER, { fetch: this.fetch, now: () => world.now + this.skew });
-  }
-
-  readonly fetch: typeof fetch = async (input, init) => {
-    if (this.offline) throw new TypeError("Failed to fetch");
-    const answer = await this.world.accounts.handle(new Request(input as string, init), this.ip);
-    if (this.lose && String(input).includes(this.lose)) {
-      this.lose = null;
-      throw new TypeError("Failed to fetch");
-    }
-    if (this.bend && answer.ok) return Response.json(await this.bend(new URL(String(input)).pathname.replace("/api/v2", ""), await answer.json()));
-    return answer;
-  };
-
-  readonly openLive = (url: string, on: LiveHandlers): LiveLine => {
-    const { nonce, text } = this.world.accounts.greeting();
-    const entry: { socket: LiveSocket | null; on: LiveHandlers } = { socket: null, on };
-    this.sockets.push(entry);
-    const address = new URL(url).host + new URL(url).pathname;
-    queueMicrotask(() => on.message(text));
-    return {
-      send: (said) => {
-        if (said === "ping") return on.message("pong");
-        void this.world.accounts.connect(said, nonce, address).then(async (who) => {
-          if (!who) return on.close(4401);
-          entry.socket = { ...who, send: (t) => on.message(t), close: () => on.close(4401) };
-          await this.world.accounts.arrived(entry.socket);
-        });
-      },
-      close: () => {
-        if (entry.socket) void this.world.accounts.departed(entry.socket);
-      },
-    };
-  };
-
-  /** Goes to the provider and back. */
-  async code(subject: string, name: string): Promise<string> {
-    const url = await startLogin(this.api, this.store, { provider: "github", name, label: "Test", returnTo: PAGE });
-    const back = new URL(this.world.providers.approve(url, subject));
-    const answer = await this.fetch(back.href);
-    return /#login=([\w-]+)$/.exec(answer.headers.get("Location")!)![1]!;
-  }
-
-  async signIn(subject: string, name: string): Promise<Messenger> {
-    this.world.now++;
-    await finishLogin(this.api, this.store, await this.code(subject, name));
-    return this.load();
-  }
-
-  /** The page opens again with what is stored. */
-  async load(): Promise<Messenger> {
-    const session = (await loadSession(this.store, SERVER))!;
-    this.messenger = new Messenger({
-      api: this.api,
-      store: this.store,
-      session,
-      openLive: this.openLive,
-      changed: () => void this.changes++,
-      wait: (run, ms) => {
-        const timer = { run, ms };
-        this.timers.add(timer);
-        return () => this.timers.delete(timer);
-      },
-    });
-    await this.messenger.open();
-    this.messenger.start();
-    await until(() => this.messenger.loaded || this.messenger.ended);
-    return this.messenger;
-  }
-
-  /** The connection drops without a word. */
-  drop(): void {
-    const last = this.sockets.at(-1)!;
-    if (last.socket) void this.world.accounts.departed(last.socket);
-    last.on.close(1006);
-  }
-
-  /** Lets the time for the next try come. */
-  runTimers(): void {
-    for (const t of [...this.timers]) {
-      this.timers.delete(t);
-      t.run();
-    }
-  }
-}
-
-async function until(check: () => boolean): Promise<void> {
-  for (let i = 0; i < 400; i++) {
-    if (check()) return;
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  throw new Error(`it did not happen: ${check}`);
-}
 
 const refused = (code: string) => expect.objectContaining({ code });
 const texts = (m: Messenger, party: string) =>
@@ -185,6 +69,44 @@ describe("signing in", () => {
     c.offline = true;
     expect(await startedLogin(c.api, c.store)).toBeUndefined();
     await expect(finishLogin(c.api, c.store, code)).rejects.toEqual(refused("UNAUTHORIZED"));
+  });
+
+  it.each([6, -6, 26 * 60])("works on a device whose clock is %i minutes off", async (minutes) => {
+    const c = new Browser(world, "10.1.0.3");
+    c.skew = minutes * 60_000;
+    const cleo = await c.signIn("3", "Cleo");
+    expect(cleo.me?.name).toBe("Cleo");
+    // And once more, with a clock that the first login has set right.
+    await cleo.signOut();
+    expect((await c.signIn("3", "Cleo")).me?.name).toBe("Cleo");
+  });
+
+  it("goes on after a reload in the middle, and is not ended by a link with somebody else's code", async () => {
+    const c = new Browser(world, "10.1.0.3");
+    const code = await c.code("3", "Cleo");
+    expect(await interruptedLogin(c.api, c.store)).toBeUndefined();
+    await expect(finishLogin(c.api, c.store, "x")).rejects.toEqual(refused("UNAUTHORIZED"));
+    expect(await interruptedLogin(c.api, c.store)).toBeUndefined();
+    // The server signs the device in, and the page is gone before it hears of it.
+    const { fetch } = c;
+    const api = new Api(SERVER, { fetch: async (...a) => (await fetch(...a), new Promise<never>(() => {})), now: () => world.now });
+    void finishLogin(api, c.store, code);
+    await until(() => world.db.batch([{ sql: "SELECT 1 FROM accounts WHERE name = 'Cleo'", params: [] }]).then((r) => r[0]!.length === 1));
+    const again = await interruptedLogin(c.api, c.store);
+    expect(again).toBe(code);
+    await finishLogin(c.api, c.store, again!);
+    const cleo = await c.load();
+    expect([cleo.confirmed, cleo.me!.devices.length]).toEqual([true, 1]);
+  });
+
+  it("knows its own new device after it was signed out from another one", async () => {
+    const a2 = new Browser(world, "10.1.0.9");
+    const second = await a2.signIn("1", "Alice");
+    await alice.confirmDevice(second.deviceId);
+    await second.removeDevice(alice.deviceId);
+    await until(() => alice.ended);
+    alice = await a.signIn("1", "Alice");
+    expect(alice.newDevices()).toEqual([]);
   });
 
   it("carries what the visitor was about to do across the login", async () => {
@@ -418,12 +340,12 @@ describe("devices", () => {
     await alice.send(bob.party, { kind: "text", text: "Not for the thief" });
     await other.sync();
     expect(texts(other, bob.party)).toEqual(["> not-for-this-device"]);
+    await expect(other.confirmDevice(alice.deviceId)).rejects.toEqual(refused("NOT_ALLOWED"));
     // A server that lies about the confirmation does not get the copy: it only gets no message at all.
     await world.db.batch([{ sql: "UPDATE devices SET confirmed = 1 WHERE key = ?1", params: [other.deviceId] }]);
     await alice.refreshMe();
     expect(alice.newDevices()).toHaveLength(1);
     await expect(alice.send(bob.party, { kind: "text", text: "Still not" })).rejects.toEqual(refused("KEYS_CHANGED"));
-    await expect(other.confirmDevice(alice.deviceId)).rejects.toBeInstanceOf(ApiError);
     await alice.removeDevice(other.deviceId);
     await until(() => other.ended);
     expect(await loadSession(thief.store, SERVER)).toBeUndefined();
@@ -434,7 +356,7 @@ describe("devices", () => {
     const code = await alice.safetyCode(bob.party);
     expect(code).toHaveLength(12);
     expect(await bob.safetyCode(alice.party)).toEqual(code);
-    await alice.setCompared(bob.party, true);
+    await alice.compare(bob.party, code);
     await new Browser(world, "10.1.0.9").signIn("2", "Bob");
     await until(() => alice.held(bob.party));
     await expect(alice.send(bob.party, { kind: "text", text: "Hello?" })).rejects.toEqual(refused("HELD"));
@@ -442,20 +364,144 @@ describe("devices", () => {
     expect((await a.load()).held(bob.party)).toBe(true);
     alice = a.messenger;
     // Also when they changed while this page was closed, and the first thing it does is to send.
-    await alice.setCompared(bob.party, true);
+    await alice.compare(bob.party, await alice.safetyCode(bob.party));
     alice.stop();
     await new Browser(world, "10.1.0.8").signIn("2", "Bob");
+    alice = await a.load();
     await expect(alice.send(bob.party, { kind: "text", text: "Hello?" })).rejects.toEqual(refused("HELD"));
     expect(messages(alice, bob.party)).toEqual([]);
     // And when this device learns of the change only from the answer to a message.
-    await alice.setCompared(bob.party, true);
+    await alice.compare(bob.party, await alice.safetyCode(bob.party));
+    alice.stop();
     await new Browser(world, "10.1.0.6").signIn("2", "Bob");
     await alice.send(bob.party, { kind: "text", text: "Hello?" }).catch(() => {});
     expect(messages(alice, bob.party).map((m) => [m.state, m.why])).toEqual([["failed", "HELD"]]);
     await alice.discard(bob.party, messages(alice, bob.party)[0]!.id);
-    await alice.setCompared(bob.party, false);
+    await alice.goOn(bob.party);
     await alice.send(bob.party, { kind: "text", text: "Hello?" });
     expect(messages(alice, bob.party)[0]!.state).toBeUndefined();
+  });
+
+  it("tells of a device that came and went while this page was closed", async () => {
+    await befriend();
+    await alice.compare(bob.party, await alice.safetyCode(bob.party));
+    alice.stop();
+    const thief = await new Browser(world, "10.1.0.9").signIn("2", "Bob");
+    await thief.send(alice.party, { kind: "text", text: "Lend me 200 dollars" });
+    await bob.removeDevice(thief.deviceId);
+    alice = await a.load();
+    await until(() => messages(alice, bob.party).length === 1);
+    expect(texts(alice, bob.party)).toContain("[devices]");
+    expect(alice.held(bob.party)).toBe(true);
+    // Once is enough.
+    await alice.goOn(bob.party);
+    await alice.look(bob.party);
+    expect(texts(alice, bob.party).filter((x) => x === "[devices]")).toHaveLength(1);
+    expect(alice.held(bob.party)).toBe(false);
+  });
+
+  it("no longer calls the code compared when a device of one's own came, and tells of one that came right after the yes", async () => {
+    const invite = parseInvite(inviteHash(await alice.makeCard("link")))!;
+    await bob.requestFriend(invite, "Hi");
+    await until(() => alice.requests.length === 1);
+    await alice.accept(alice.requests[0]!.id);
+    await new Browser(world, "10.1.0.8").signIn("2", "Bob");
+    await alice.look(bob.party);
+    expect(texts(alice, bob.party)).toEqual(["[devices]"]);
+    await alice.compare(bob.party, await alice.safetyCode(bob.party));
+    await new Browser(world, "10.1.0.9").signIn("1", "Alice");
+    expect(alice.isCompared(bob.party, await alice.safetyCode(bob.party))).toBe(false);
+    expect(alice.held(bob.party)).toBe(false);
+  });
+
+  it("says nothing of a device that had gone before the two were friends", async () => {
+    const old = await new Browser(world, "10.1.0.9").signIn("2", "Bob");
+    await bob.removeDevice(old.deviceId);
+    await befriend();
+    await alice.look(bob.party);
+    await bob.look(alice.party);
+    expect([texts(alice, bob.party), texts(bob, alice.party)]).toEqual([[], []]);
+  });
+
+  it("goes on when the device that confirmed another one is gone", async () => {
+    await befriend();
+    const [laptop, phone] = [new Browser(world, "10.1.0.8"), new Browser(world, "10.1.0.9")];
+    const second = await laptop.signIn("1", "Alice");
+    await alice.confirmDevice(second.deviceId);
+    alice.stop();
+    const third = await phone.signIn("1", "Alice");
+    await until(() => second.newDevices().length === 1);
+    await second.confirmDevice(third.deviceId);
+    await second.signOut();
+    alice = await a.load();
+    expect(alice.newDevices().map((d) => d.id)).toEqual([third.deviceId]);
+    await alice.confirmDevice(third.deviceId);
+    expect(alice.newDevices()).toEqual([]);
+    await alice.send(bob.party, { kind: "text", text: "Back at the office" });
+    expect(messages(alice, bob.party)[0]!.state).toBeUndefined();
+  });
+
+  it("keeps a compared code and the stop after it in both of a browser's tabs", async () => {
+    await befriend();
+    const other = await a.tab();
+    await other.look(bob.party);
+    await alice.compare(bob.party, await alice.safetyCode(bob.party));
+    const digits = await alice.safetyCode(bob.party);
+    await until(() => other.isCompared(bob.party, digits));
+    await new Browser(world, "10.1.0.9").signIn("2", "Bob");
+    await until(() => alice.held(bob.party) && other.held(bob.party));
+    for (const tab of [alice, other]) await expect(tab.send(bob.party, { kind: "text", text: "Hello?" })).rejects.toEqual(refused("HELD"));
+    expect((await a.load()).held(bob.party)).toBe(true);
+    // The tab that did not hear of it asks the store.
+    const [first, second] = [await a.tab(), await a.tab()];
+    second.told = async () => {};
+    await second.look(bob.party);
+    await first.goOn(bob.party);
+    await second.send(bob.party, { kind: "text", text: "Hello?" });
+  });
+
+  it("stops sending in a tab that did not hear of the comparison in another one", async () => {
+    await befriend();
+    const other = await a.tab();
+    await other.look(bob.party);
+    other.told = async () => {};
+    await alice.compare(bob.party, await alice.safetyCode(bob.party));
+    alice.stop();
+    await new Browser(world, "10.1.0.9").signIn("2", "Bob");
+    await until(() => other.held(bob.party));
+  });
+
+  it("sends a message once when it is sealed anew while another tab is open", async () => {
+    await befriend();
+    const other = await a.tab();
+    await alice.look(bob.party);
+    // This tab does not hear of Bob's new device, so the server refuses the first try.
+    alice.stop();
+    await new Browser(world, "10.1.0.9").signIn("2", "Bob");
+    await alice.send(bob.party, { kind: "text", text: "Once" });
+    await until(() => messages(other, bob.party).some((m) => m.seq !== undefined));
+    expect(messages(other, bob.party)).toHaveLength(1);
+    await other.refresh();
+    await until(() => messages(bob, alice.party).length > 0);
+    await bob.sync();
+    expect(texts(bob, alice.party)).toEqual(["< Once"]);
+  });
+
+  it("shows a change of friends in the browser's other tab too", async () => {
+    await befriend();
+    const other = await a.tab();
+    await alice.unfriend(bob.party);
+    await until(() => other.friends.length === 0);
+  });
+
+  it("takes no safety code that changed while the two were reading it", async () => {
+    await befriend();
+    const code = await alice.safetyCode(bob.party);
+    await new Browser(world, "10.1.0.9").signIn("2", "Bob");
+    await expect(alice.compare(bob.party, code)).rejects.toEqual(refused("KEYS_CHANGED"));
+    expect(alice.isCompared(bob.party, code)).toBe(false);
+    await alice.compare(bob.party, await alice.safetyCode(bob.party));
+    expect(alice.isCompared(bob.party, await alice.safetyCode(bob.party))).toBe(true);
   });
 
   it("drops a key that the server gives under another key's id", async () => {
@@ -466,6 +512,88 @@ describe("devices", () => {
     await world.db.batch([{ sql: "UPDATE devices SET box = ?1 WHERE key = ?2", params: [box!, bob.deviceId] }]);
     alice = await a.load();
     await expect(alice.send(bob.party, { kind: "text", text: "Two" })).rejects.toEqual(refused("NO_DEVICE"));
+  });
+});
+
+describe("signing out", () => {
+  it("leaves nothing behind, also when messages were still coming in", async () => {
+    await befriend();
+    alice.stop();
+    for (let i = 0; i < 12; i++) await bob.send(alice.party, { kind: "text", text: `Message ${i}` });
+    alice = await a.load();
+    a.messenger.stop();
+    await a.store.put({ [`m|${SERVER}|${alice.party}|cursor`]: 0 });
+    await a.store.clear(`m|${SERVER}|${alice.party}|i|`);
+    const fresh = new Messenger({ api: a.api, store: a.store, session: (await loadSession(a.store, SERVER))!, openLive: a.openLive, changed: () => {} });
+    await fresh.open();
+    const fetching = fresh.sync().catch(() => {});
+    await until(() => fresh.conversation(bob.party).length > 2);
+    const sending = fresh.send(bob.party, { kind: "text", text: "Last words" }).catch(() => {});
+    await fresh.signOut();
+    await Promise.all([fetching, sending]);
+    expect(await a.store.list("")).toEqual([]);
+  });
+
+  it("ends the browser's other tab, which then writes nothing more, also without a connection", async () => {
+    await befriend();
+    await bob.send(alice.party, { kind: "text", text: "Hello" });
+    const other = await a.tab();
+    await until(() => messages(other, bob.party).length === 1);
+    other.stop();
+    await alice.signOut();
+    await until(() => other.ended);
+    await other.markRead(bob.party);
+    expect(await a.store.list("")).toEqual([]);
+  });
+
+  it("sends an old message that did not go out with the keys of the new login", async () => {
+    await befriend();
+    await alice.look(bob.party);
+    a.offline = true;
+    await alice.send(bob.party, { kind: "text", text: "Hello" }).catch(() => {});
+    a.offline = false;
+    const a2 = await new Browser(world, "10.1.0.9").signIn("1", "Alice");
+    await alice.confirmDevice(a2.deviceId);
+    await a2.removeDevice(alice.deviceId);
+    await until(() => alice.ended);
+    alice = await a.signIn("1", "Alice");
+    await alice.sendAgain(bob.party, messages(alice, bob.party)[0]!.id);
+    expect(messages(alice, bob.party).map((m) => m.state)).toEqual([undefined]);
+    await until(() => texts(bob, alice.party).includes("< Hello"));
+  });
+});
+
+describe("friends again", () => {
+  it("write in the conversation that the server has now", async () => {
+    await befriend();
+    await alice.send(bob.party, { kind: "text", text: "Hello" });
+    await alice.unfriend(bob.party);
+    await until(() => bob.friends.length === 0);
+    world.now += 7 * DAY + 1;
+    await world.accounts.clean();
+    await befriend();
+    await alice.send(bob.party, { kind: "text", text: "Hello again" });
+    await until(() => texts(bob, alice.party).includes("< Hello again"));
+  });
+});
+
+describe("a message on its way when the page closed", () => {
+  it("says why it cannot go out with the keys of a new login", async () => {
+    await befriend();
+    await alice.look(bob.party);
+    a.offline = true;
+    await alice.send(bob.party, { kind: "text", text: "Hello" }).catch(() => {});
+    a.offline = false;
+    const item = { ...messages(alice, bob.party)[0]!, state: "sending" };
+    const a2 = await new Browser(world, "10.1.0.9").signIn("1", "Alice");
+    await alice.confirmDevice(a2.deviceId);
+    await a2.removeDevice(alice.deviceId);
+    await until(() => alice.ended);
+    await a.store.put({ [`m|${SERVER}|${alice.party}|i|${bob.party}|${item.id}`]: { party: bob.party, item } });
+    a.bend = (path, answer) => (path.endsWith("/keys") ? { parties: answer.parties.map((p: any) => (p.party === bob.party ? { ...p, devices: [] } : p)) } : answer);
+    alice = await a.signIn("1", "Alice");
+    await until(() => messages(alice, bob.party)[0]!.state === "failed");
+    expect(messages(alice, bob.party)[0]!.why).toBe("NO_DEVICE");
   });
 });
 
@@ -570,6 +698,15 @@ describe("a server that lies", () => {
     await alice.removeDevice(second.deviceId);
     expect(await claim(seconds, { owner: alice.party, key: third.deviceId })).toEqual([third.deviceId]);
     expect(await claim(first, { owner: alice.party, key: third.deviceId })).toEqual([]);
+  });
+
+  it("cannot make this device forget which of the person's devices it trusts", async () => {
+    a.bend = (path, answer) => (path === "/me" ? { ...answer, devices: [] } : answer);
+    await alice.refreshMe();
+    const servers = await deviceOf(e);
+    a.bend = (path, answer) => (path === "/me" ? { ...answer, devices: [...answer.devices, { id: servers.id, sign: servers.sign, box: servers.box, label: "", addedAt: 1, confirmed: true }] } : answer);
+    await alice.refreshMe();
+    expect(alice.newDevices().map((d) => d.id)).toEqual([servers.id]);
   });
 
   it("cannot read a friend request by giving a key of its own as one of the person's devices", async () => {

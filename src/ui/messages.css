@@ -163,11 +163,8 @@
   margin: 2px 0 0;
 }
 
-/* A conversation takes the panel's height: the messages scroll, and what is written stays below them. */
-.social-body:has(> .msg-list) {
-  overflow: hidden;
-}
-
+/* A conversation takes the panel's height: the messages scroll, and what is written stays below them. Where that leaves
+   no room for them, as with an open form on a phone, the whole panel scrolls. */
 .msg-list {
   display: flex;
   flex: 1;
@@ -246,8 +243,6 @@
 }
 
 #chat-plan-form {
-  max-height: 60%;
-  overflow-y: auto;
   padding: 10px;
   border: 1px solid var(--soc-border);
   border-radius: 13px;

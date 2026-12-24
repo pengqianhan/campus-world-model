@@ -3,6 +3,8 @@
 
 export interface Store {
   get<T>(key: string): Promise<T | undefined>;
+  /** Reads one value and writes what `to` makes of it, with no other write between the two. Gives the new value. */
+  change<T>(key: string, to: (before: T | undefined) => T): Promise<T>;
   /** Writes all of them or none. A value of undefined deletes its key. */
   put(entries: Record<string, unknown>): Promise<void>;
   /** The values of every key that begins with `prefix`, in the order of the keys. */
@@ -16,6 +18,12 @@ export class MemoryStore implements Store {
 
   async get<T>(key: string): Promise<T | undefined> {
     return this.all.get(key) as T | undefined;
+  }
+
+  async change<T>(key: string, to: (before: T | undefined) => T): Promise<T> {
+    const after = to(this.all.get(key) as T | undefined);
+    this.all.set(key, after);
+    return after;
   }
 
   async put(entries: Record<string, unknown>): Promise<void> {

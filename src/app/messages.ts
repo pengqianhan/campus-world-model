@@ -5,8 +5,8 @@ import { parseInvite } from "../shared/venue2/card.ts";
 import { hasDeviceCrypto } from "../shared/venue2/device.ts";
 import type { Content, Reader } from "../shared/venue2/message.ts";
 import { Api, ApiError } from "../shared/venue2/client/api.ts";
-import { dropLogin, finishLogin, loadSession, startLogin, startedLogin, type Intent, type Session } from "../shared/venue2/client/login.ts";
-import { Messenger, type LiveHandlers, type LiveLine } from "../shared/venue2/client/messenger.ts";
+import { dropLogin, finishLogin, interruptedLogin, loadSession, startLogin, startedLogin, type Intent, type Session } from "../shared/venue2/client/login.ts";
+import { Messenger, type LiveHandlers, type LiveLine, type Told } from "../shared/venue2/client/messenger.ts";
 import type { Store } from "../shared/venue2/client/store.ts";
 import type { ProviderId } from "../shared/venue2/server/login.ts";
 import { accountServer, accountUnread, setSignedIn, type Arrival } from "./account.ts";
@@ -40,6 +40,7 @@ export type View =
   | { at: "code"; party: string }
   | { at: "report"; party: string }
   | { at: "ask"; card: string | Reader; name?: string }
+  | { at: "badLink" }
   | { at: "invite" }
   | { at: "account" }
   | { at: "privacy" };
@@ -56,6 +57,11 @@ const views = signal<View[]>([{ at: "home" }]);
 let api = new Api("https://invalid.invalid");
 let store: Store | null = null;
 let messenger: Messenger | null = null;
+interface TabNews {
+  server: string;
+  what: Told;
+}
+
 /** Other tabs of the site, which keep the same store. */
 const tabs = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("campus-account");
 /** The contact card of this stay in a room. */
@@ -166,7 +172,7 @@ export async function forgetLeftovers(): Promise<void> {
 }
 
 async function enter(session: Session): Promise<void> {
-  messenger = new Messenger({ api, store: store!, session, openLive, changed, stored: () => tabs?.postMessage(api.server) });
+  messenger = new Messenger({ api, store: store!, session, openLive, changed, stored: (what) => tabs?.postMessage({ server: api.server, what } satisfies TabNews) });
   await messenger.open();
   leftBehind.value = false;
   setSignedIn(true);
@@ -194,6 +200,8 @@ async function begin(): Promise<void> {
   const session = await loadSession(store, api.server);
   if (session) return enter(session);
   setSignedIn(false);
+  const code = await interruptedLogin(api, store);
+  if (code) return finish(code);
   stage.value = { at: "out" };
   await lookForLeftovers();
 }
@@ -212,6 +220,7 @@ export async function arrive(arrival: Arrival): Promise<void> {
     const card = parseInvite(arrival.invite);
     if (card) askFriend({ card });
     else if (stage.peek().at === "out") stage.value = { at: "out", problem: t("account.ask.badLink") };
+    else if (stage.peek().at === "in") views.value = [{ at: "home" }, { at: "badLink" }];
     return;
   }
   // Another tab may have finished the login already.
@@ -241,7 +250,7 @@ export async function finish(code: string, change: { name?: string; replace?: st
     else if (error.code === "QUOTA" && Array.isArray(error.extra.devices)) stage.value = { at: "devices", code, name, devices: error.extra.devices as FullDevice[] };
     else if (error.code === "OFFLINE" || error.code === "BUSY" || error.code === "RATE_LIMITED") stage.value = { at: "again", code, name, problem };
     else {
-      await dropLogin(store!, api.server);
+      if (error.code !== "UNAUTHORIZED") await dropLogin(store!, api.server);
       stage.value = { at: "out", problem: error.code === "NOT_ALLOWED" && error.retryAfterMs === undefined ? t("account.login.suspended") : problem };
     }
   }
@@ -270,6 +279,8 @@ export function deviceLabel(agent: string): string {
 export async function signOut(): Promise<void> {
   farewell = t("account.login.signedOut");
   await messenger!.signOut().finally(() => (farewell = null));
+  // The server's own notice may have shown the login before everything was deleted.
+  await lookForLeftovers();
 }
 
 /** The next midnight UTC, until when the same login makes no new account. */
@@ -281,6 +292,7 @@ export function nextUtcDay(): number {
 export async function deleteAccount(): Promise<void> {
   farewell = t("account.login.deleted", { until: clockWords(nextUtcDay()) });
   await messenger!.deleteAccount().finally(() => (farewell = null));
+  await lookForLeftovers();
 }
 
 /** Opens a friend request to the owner of this card, after a login when there is none. */
@@ -313,5 +325,6 @@ effect(() => {
 });
 
 tabs?.addEventListener("message", (e) => {
-  if (e.data === api.server) void messenger?.reread();
+  const { server, what } = e.data as TabNews;
+  if (server === api.server) void messenger?.told(what).catch(() => {});
 });

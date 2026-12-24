@@ -4,15 +4,16 @@ import { problemWords } from "../app/messages.ts";
 interface Action {
   busy: boolean;
   problem: string;
-  run: (what: () => Promise<unknown>) => void;
+  /** `over` ends it early: what happens after that is shown somewhere else. */
+  run: (what: (over: () => void) => Promise<unknown>) => void;
 }
 
 /** Runs one request at a time, and says what went wrong. */
 export function useAction(action?: string): Action {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  const shown = useRef(true);
-  useEffect(() => () => void (shown.current = false), []);
+  const current = useRef(0);
+  useEffect(() => () => void (current.current = -1), []);
   return {
     busy,
     problem,
@@ -20,9 +21,17 @@ export function useAction(action?: string): Action {
       if (busy) return;
       setBusy(true);
       setProblem("");
-      what()
-        .catch((error: unknown) => shown.current && setProblem(problemWords(error, action)))
-        .finally(() => shown.current && setBusy(false));
+      const mine = ++current.current;
+      const end = (words: string) => {
+        if (current.current !== mine) return;
+        current.current++;
+        setBusy(false);
+        setProblem(words);
+      };
+      what(() => end("")).then(
+        () => end(""),
+        (error: unknown) => end(problemWords(error, action)),
+      );
     },
   };
 }

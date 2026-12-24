@@ -44,8 +44,8 @@ export function serverOrigin(url: string): string {
 
 /** The Venue server this page's accounts are on: the one whose rooms it joins. */
 export const accountServer = signal(serverOrigin(venueUrl.peek()));
-/** The logins that the server offers. Null: it was not asked, or gave no answer. */
-export const accountProviders = signal<string[] | null>(null);
+/** The logins that the server offers. Undefined: it has not said yet. Null: it gave no answer. */
+export const accountProviders = signal<string[] | null | undefined>(undefined);
 export const signedIn = signal(readFlag(SIGNED_IN_KEY + accountServer.peek()) !== null);
 /** Messages that nobody has read here, and friend requests that wait. */
 export const accountUnread = signal(0);
@@ -53,6 +53,8 @@ export const accountUnread = signal(0);
 export const walkCardOn = signal(readFlag(WALK_CARD_KEY) !== "off");
 export const messagesUi = signal<MessagesUi | undefined>(undefined);
 const arrived = signal<Arrival | null>(null);
+/** The arrival that the messages have not taken yet, because their code is not here. */
+let toHandOver: Arrival | null = null;
 
 /** The Messages tab shows where the server has accounts, and for who is signed in or came for it. */
 export const messagesOffered = computed(() => signedIn.value || arrived.value !== null || (accountProviders.value?.length ?? 0) > 0);
@@ -70,7 +72,12 @@ export function setWalkCardOn(on: boolean): void {
 let loading: Promise<MessagesUi> | undefined;
 export function loadMessages(): Promise<MessagesUi> {
   loading ??= import("../ui/Messages.tsx").then(
-    (ui) => (messagesUi.value = ui),
+    (ui) => {
+      messagesUi.value = ui;
+      if (toHandOver) void ui.arrive(toHandOver);
+      toHandOver = null;
+      return ui;
+    },
     (error: unknown) => {
       loading = undefined;
       throw error;
@@ -107,21 +114,22 @@ function readAddress(): void {
   arrived.value = arrival;
   socialTab.value = "messages";
   sidebarOpen.value = true;
-  void loadMessages().then(
-    (ui) => ui.arrive(arrival),
-    () => {},
-  );
+  const ui = messagesUi.peek();
+  if (ui) return void ui.arrive(arrival);
+  toHandOver = arrival;
+  void loadMessages().catch(() => {});
 }
 
-let asked = "";
+let asked: string | null = null;
 /** Asks the server once whether it has accounts. A server that gave no answer is asked again at the next occasion. */
 async function askServer(): Promise<void> {
   const server = accountServer.peek();
-  if (!server || asked === server) return;
+  if (asked === server) return;
   asked = server;
-  const info = await serverInfo(server);
+  accountProviders.value = undefined;
+  const info = server ? await serverInfo(server) : null;
   if (accountServer.peek() !== server) return;
-  if (!info) asked = "";
+  if (!info) asked = null;
   accountProviders.value = info && (info.protocol === VENUE_PROTOCOL ? info.accounts : []);
 }
 
@@ -130,7 +138,7 @@ function followServer(): void {
   const server = serverOrigin(venueUrl.peek());
   if (server === accountServer.peek()) return;
   accountServer.value = server;
-  accountProviders.value = null;
+  accountProviders.value = undefined;
   accountUnread.value = 0;
   signedIn.value = readFlag(SIGNED_IN_KEY + server) !== null;
   messagesUi.peek()?.restart();
@@ -142,6 +150,7 @@ export function startAccount(): void {
   window.addEventListener("hashchange", readAddress);
   if (signedIn.peek()) void loadMessages().catch(() => {});
   setWalkContact(async () => {
+    followServer();
     if (!signedIn.peek() || !walkCardOn.peek()) return null;
     const ui = await loadMessages();
     return Promise.race([ui.walkContact(), new Promise<null>((resolve) => setTimeout(resolve, CARD_WAIT_MS, null))]);
@@ -150,7 +159,8 @@ export function startAccount(): void {
     const status = venueStatus.value;
     const open = sidebarOpen.value;
     untracked(() => {
-      if (status === "connecting") followServer();
+      // While one server still answers, another address can be chosen: the status then stays "connecting".
+      if (status === "connecting" || status === "connected") followServer();
       if (open || status === "connected") void askServer();
     });
   });

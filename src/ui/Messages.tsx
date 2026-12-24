@@ -62,7 +62,7 @@ function Page({ title, children, side }: { title: ComponentChildren; children: C
         <button type="button" class="soc-btn soc-btn-sm soc-btn-ghost" onClick={back} aria-label={t("social.actions.backToList")}>
           <Icon name="back" size={15} />
         </button>
-        <h3 class="msg-title">{title}</h3>
+        <h3 class="msg-title" tabIndex={-1}>{title}</h3>
         {side}
       </div>
       {children}
@@ -73,6 +73,13 @@ function Page({ title, children, side }: { title: ComponentChildren; children: C
 export function Messages() {
   const s = stage.value;
   const v = view();
+  const before = useRef(v);
+  useEffect(() => {
+    if (before.current === v) return;
+    before.current = v;
+    // The button that led here is gone, and the focus with it: who goes by keyboard or listens goes on from the title.
+    if (document.activeElement === document.body) document.querySelector<HTMLElement>("#social-sidebar .msg-title")?.focus({ preventScroll: true });
+  }, [v]);
   if (v.at === "privacy") return <Privacy />;
   switch (s.at) {
     case "loading":
@@ -130,12 +137,12 @@ function Login({ problem }: { problem: string }) {
   const wants = intent.value;
   return (
     <div class="msg-card" id="account-login">
-      <h3 class="msg-title">{t("account.login.title")}</h3>
+      <h3 class="msg-title" tabIndex={-1}>{t("account.login.title")}</h3>
       <Problem text={failed || problem} />
       {wants.card && <p class="msg-note is-strong">{wants.name ? t("account.login.toAsk", { name: wants.name }) : t("account.login.toAnswer")}</p>}
       <p class="msg-note">{t("account.login.lead")}</p>
-      {providers === null || providers.length === 0 ? (
-        <p class="msg-note is-strong">{t(providers === null ? "account.login.noAnswer" : "account.login.none")}</p>
+      {!providers?.length ? (
+        <p class="msg-note is-strong" role="status">{t(providers === undefined ? "account.connecting" : providers === null ? "account.login.noAnswer" : "account.login.none")}</p>
       ) : (
         <>
           <NameField value={name} onInput={setName} />
@@ -265,7 +272,13 @@ function SignedIn({ view: v }: { view: View }) {
     case "report":
       return <Report m={m} party={v.party} />;
     case "ask":
-      return <Ask m={m} card={v.card} name={v.name} />;
+      return <Ask key={typeof v.card === "string" ? v.card : v.card.id} m={m} card={v.card} name={v.name} />;
+    case "badLink":
+      return (
+        <Page title={t("account.ask.titleLink")}>
+          <p class="msg-problem" role="alert">{t("account.ask.badLink")}</p>
+        </Page>
+      );
     case "invite":
       return <Invite m={m} />;
     case "account":
@@ -282,8 +295,8 @@ function Home({ m }: { m: Messenger }) {
   return (
     <>
       <div class="msg-head">
-        <h3 class="msg-title">{m.me?.name ?? ""}</h3>
-        {m.connection !== "on" && <span class="msg-note" role="status">{t("account.connecting")}</span>}
+        <h3 class="msg-title" tabIndex={-1}>{m.me?.name ?? ""}</h3>
+        {m.connection !== "on" && !m.me?.suspended && <span class="msg-note" role="status">{t("account.connecting")}</span>}
         <button type="button" class="soc-btn soc-btn-sm" id="account-open" onClick={() => go({ at: "account" })}>
           <Icon name="settings" size={14} />
           <span>{t("account.mine.title")}</span>
@@ -514,7 +527,7 @@ function Chat({ m, party }: { m: Messenger; party: string }) {
   const [planning, setPlanning] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const action = useAction("send");
-  const last = items.at(-1)?.id;
+  const last = `${items.length}|${items.at(-1)?.id}`;
   const open = sidebarOpen.value;
   const canWrite = !!friend && !friend.blocked && !m.me?.suspended;
 
@@ -531,7 +544,7 @@ function Chat({ m, party }: { m: Messenger; party: string }) {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [last]);
 
-  const answer = (kind: "accept" | "decline", proposal: string) => action.run(() => sendTo(party, { kind, proposal }, () => {}));
+  const answer = (kind: "accept" | "decline", proposal: string) => action.run((over) => sendTo(party, { kind, proposal }, over));
 
   return (
     <Page
@@ -577,7 +590,7 @@ function Chat({ m, party }: { m: Messenger; party: string }) {
             <button type="button" class="soc-btn soc-btn-sm soc-btn-primary" onClick={() => go({ at: "code", party })}>
               {t("account.code.compareAgain")}
             </button>
-            <button type="button" class="soc-btn soc-btn-sm" onClick={() => void m.setCompared(party, false)}>
+            <button type="button" class="soc-btn soc-btn-sm" onClick={() => void m.goOn(party)}>
               {t("account.code.goOn")}
             </button>
           </div>
@@ -585,6 +598,7 @@ function Chat({ m, party }: { m: Messenger; party: string }) {
       )}
       {canWrite && !m.held(party) && planning && (
         <Plan
+          key={instead?.id ?? ""}
           instead={instead}
           close={() => {
             setPlanning(false);
@@ -612,7 +626,13 @@ function Composer({ party, plan }: { party: string; plan: () => void }) {
   const submit = () => {
     const said = text.trim();
     if (!said || over) return;
-    run(() => sendTo(party, { kind: "text", text: said }, () => write("")));
+    // From then on the message stands in the conversation, and says there when it was not sent.
+    run((over) =>
+      sendTo(party, { kind: "text", text: said }, () => {
+        write("");
+        over();
+      }),
+    );
   };
   return (
     <form
@@ -632,8 +652,8 @@ function Composer({ party, plan }: { party: string; plan: () => void }) {
         placeholder={t("social.inbox.placeholder")}
         onInput={(e) => write(e.currentTarget.value)}
         onKeyDown={(e) => {
-          // Enter also ends a word in Chinese or Japanese input: that Enter sends nothing.
-          if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+          // Enter also ends a word in Chinese or Japanese input: that Enter sends nothing. In Safari only its number, 229, says so.
+          if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229) return;
           e.preventDefault();
           submit();
         }}
@@ -673,8 +693,14 @@ function Plan({ instead, close, send }: PlanProps) {
   const { busy, problem, run } = useAction("send");
   const start = new Date(when).getTime();
   const past = Number.isFinite(start) && start < Date.now();
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    form.current?.scrollIntoView({ block: "nearest" });
+    form.current?.querySelector("h4")?.focus({ preventScroll: true });
+  }, []);
   return (
     <form
+      ref={form}
       class="msg-composer"
       id="chat-plan-form"
       onSubmit={(e) => {
@@ -694,7 +720,7 @@ function Plan({ instead, close, send }: PlanProps) {
         );
       }}
     >
-      <h4 class="entity-section-title">{t(instead ? "account.plan.another" : "account.plan.title")}</h4>
+      <h4 class="entity-section-title" tabIndex={-1}>{t(instead ? "account.plan.another" : "account.plan.title")}</h4>
       <label class="msg-field">
         <span class="studio-label">{t("account.plan.what")}</span>
         <input class="soc-input" name="what" maxLength={200} value={what} placeholder={t("account.plan.whatPlaceholder")} onInput={(e) => setWhat(e.currentTarget.value)} />
@@ -866,7 +892,7 @@ function ChatMenu({ m, party, friend, done }: { m: Messenger; party: string; fri
 function SafetyCode({ m, party }: { m: Messenger; party: string }) {
   useChanges();
   const [code, setCode] = useState<string[]>([]);
-  const { problem, run } = useAction();
+  const { busy, problem, run } = useAction("code");
   const name = m.nameOf(party);
   const keys = (m.me?.devices ?? []).filter((d) => d.endedAt === undefined).map((d) => d.id).join();
   useEffect(() => run(async () => setCode(await m.safetyCode(party))), [party, keys]);
@@ -883,17 +909,24 @@ function SafetyCode({ m, party }: { m: Messenger; party: string }) {
             ))}
           </div>
         )}
-        {m.isCompared(party) && !m.held(party) ? (
+        {m.isCompared(party, code) && !m.held(party) ? (
           <p class="msg-note is-strong">{t("account.code.compared", { name })}</p>
         ) : (
           <button
             type="button"
             class="soc-btn soc-btn-primary"
-            disabled={code.length === 0}
-            onClick={() => {
-              void m.setCompared(party, true);
-              back();
-            }}
+            disabled={code.length === 0 || busy}
+            onClick={() =>
+              run(async () => {
+                try {
+                  await m.compare(party, code);
+                  back();
+                } catch (error) {
+                  setCode(await m.safetyCode(party));
+                  throw error;
+                }
+              })
+            }
           >
             {t("account.code.same")}
           </button>
@@ -965,7 +998,7 @@ function Account({ m }: { m: Messenger }) {
   useChanges();
   const me = m.me;
   const [name, setName] = useState(me?.name ?? "");
-  const naming = useAction("login");
+  const naming = useAction();
   const devices = useAction("device");
   const blocks = useAction();
   const ending = useAction();
@@ -981,9 +1014,9 @@ function Account({ m }: { m: Messenger }) {
           naming.run(() => m.rename(name.trim()));
         }}
       >
-        <NameField value={name} onInput={setName} />
+        {me.suspended ? <Problem text={t("account.mine.suspended")} /> : <NameField value={name} onInput={setName} />}
         <Problem text={naming.problem} />
-        {name.trim() !== me.name && (
+        {!me.suspended && name.trim() !== me.name && (
           <button type="submit" class="soc-btn soc-btn-sm soc-btn-primary" disabled={naming.busy || !usable(name)}>
             {t("account.mine.save")}
           </button>
@@ -992,18 +1025,20 @@ function Account({ m }: { m: Messenger }) {
         <p class="msg-note">{t("account.mine.today", { messages: me.today.messages, requests: me.today.requests, maxMessages: LIMITS.messagesPerDay, maxRequests: LIMITS.requestsPerDay })}</p>
       </form>
 
-      <label class="msg-card msg-tick">
-        <input
-          type="checkbox"
-          id="account-walk-card"
-          checked={walkCardOn.value}
-          onChange={(e) => {
-            setWalkCardOn(e.currentTarget.checked);
-            if (inRoom.peek()) connectSocialVenue();
-          }}
-        />
-        <span>{t("account.mine.walkCard")}</span>
-      </label>
+      {!me.suspended && (
+        <label class="msg-card msg-tick">
+          <input
+            type="checkbox"
+            id="account-walk-card"
+            checked={walkCardOn.value}
+            onChange={(e) => {
+              setWalkCardOn(e.currentTarget.checked);
+              if (inRoom.peek()) connectSocialVenue();
+            }}
+          />
+          <span>{t("account.mine.walkCard")}</span>
+        </label>
+      )}
 
       <section class="msg-card" id="account-devices">
         <h4 class="entity-section-title">{t("account.device.title", { count: now.length, max: LIMITS.devices })}</h4>
@@ -1020,9 +1055,9 @@ function Account({ m }: { m: Messenger }) {
         ))}
       </section>
 
-      <Links m={m} />
+      {!me.suspended && <Links m={m} />}
 
-      {me.blocks.length > 0 && (
+      {!me.suspended && me.blocks.length > 0 && (
         <section class="msg-card">
           <h4 class="entity-section-title">{t("account.mine.blocks")}</h4>
           <Problem text={blocks.problem} />

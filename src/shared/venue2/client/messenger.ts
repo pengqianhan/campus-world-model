@@ -20,7 +20,7 @@ import {
 import { safetyCode } from "../safety.ts";
 import type { LiveEvent, Presence } from "../server/live.ts";
 import { Api, ApiError } from "./api.ts";
-import { endSession, type Session } from "./login.ts";
+import { endSession, loadSession, type Session } from "./login.ts";
 import type { Store } from "./store.ts";
 import { inOrder, unreadCount, type Item, type MessageItem } from "./thread.ts";
 
@@ -75,7 +75,7 @@ export interface FriendRequest {
   name: string;
   /** Null when it cannot be opened on this device, or was not signed by who the server says it is from. */
   text: string | null;
-  keys: string[];
+  devices: ServerDevice[];
 }
 
 /** What this device remembers of another person. */
@@ -84,8 +84,10 @@ interface Peer {
   name: string;
   /** The ids of their devices, as last seen. Absent until this device has looked. */
   keys?: string[];
-  /** The two compared the safety code. */
-  compared?: true;
+  /** Those that had ended by then: one that came and went between two looks is not among them, and is told of. */
+  past?: string[];
+  /** The digits of the safety code that the two compared. */
+  compared?: string;
   /** Their devices changed after that: nothing is sent until the person says it is all right. */
   hold?: true;
 }
@@ -109,11 +111,14 @@ export interface MessengerOptions {
   openLive: (url: string, on: LiveHandlers) => LiveLine;
   /** Called after anything that a view shows has changed. */
   changed: () => void;
-  /** Called when the stored messages changed, so that the site's other tabs can read them again. */
-  stored?: () => void;
+  /** Called when the site's other tabs have to look again (`told`): at the store, or at what the server knows. */
+  stored?: (what: Told) => void;
   /** For the tests. */
   wait?: (run: () => void, ms: number) => () => void;
 }
+
+/** The server does not tell a device what that device did itself, and two tabs are one device. */
+export type Told = "store" | "server";
 
 /** Close codes of `/live` (9.2). */
 const NOT_SIGNED_IN = 4401;
@@ -147,7 +152,7 @@ export class Messenger {
   private readonly conversations = new Map<string, string>();
   /** The parties of a conversation as the server last gave them. */
   private readonly keys = new Map<string, Party[]>();
-  /** The person's own devices that this one seals to: 4.2, "Your own devices are told too". */
+  /** The person's own devices that this one seals to: 4.2, "Your own devices are told too". None before the first look. */
   private trusted: string[] = [];
   private cursor = 0;
   private line: LiveLine | null = null;
@@ -157,6 +162,10 @@ export class Messenger {
   private stopPing: (() => void) | null = null;
   private syncing: Promise<void> | null = null;
   private again = false;
+  /** The account left this browser: nothing of it is written any more. */
+  private forgotten = false;
+  /** The messages that this tab is sending. */
+  private readonly posting = new Set<string>();
 
   constructor(options: MessengerOptions) {
     this.options = options;
@@ -177,17 +186,33 @@ export class Messenger {
     this.options.changed();
   }
 
-  /** Reads the stored messages again: another tab of the site wrote some. */
+  /** Another tab of the site wrote to the store, signed out, or changed something on the server. */
+  async told(what: Told): Promise<void> {
+    if (this.ended) return;
+    if ((await loadSession(this.store, this.api.server))?.device.id !== this.device.id) {
+      this.forgotten = true;
+      this.ended = true;
+      return this.stop();
+    }
+    if (what === "store") await this.reread();
+    else await Promise.all([this.refreshMe(), this.refreshFriends(), this.refreshRequests()]);
+  }
+
+  private async write(entries: Record<string, unknown>): Promise<void> {
+    if (!this.forgotten) await this.store.put(entries);
+  }
+
+  /** Reads what is stored of messages and people. */
   async reread(): Promise<void> {
     const [items, peers, reads] = await Promise.all([
       this.store.list<{ party: string; item: Item }>(`${this.root}i|`),
       this.store.list<Peer>(`${this.root}p|`),
       this.store.list<{ party: string; at: number }>(`${this.root}r|`),
     ]);
-    // Only a message that was not sent can be taken away again.
+    // Another tab took away a message that was not sent, or sealed its words anew under another id.
     const there = new Set(items.map((i) => i.item.id));
     for (const thread of this.items.values()) {
-      for (const i of [...thread.values()]) if (i.kind === "message" && i.state === "failed" && !there.has(i.id)) thread.delete(i.id);
+      for (const i of [...thread.values()]) if (i.kind === "message" && i.state && !this.posting.has(i.id) && !there.has(i.id)) thread.delete(i.id);
     }
     for (const { party, item } of items) this.thread(party).set(item.id, item);
     for (const p of peers) this.peers.set(p.party, p);
@@ -347,13 +372,13 @@ export class Messenger {
   }
 
   /**
-   * Which of the person's own devices this one seals to. The first time it takes those that the server calls confirmed.
-   * After that only a statement signed by one it trusts adds another, so the server alone cannot.
+   * Which of the person's own devices this one seals to: itself, and the first time those that the server calls
+   * confirmed. After that only a statement signed by one it trusts adds another, so the server alone cannot.
    */
   private async trustOwn(me: Me): Promise<void> {
     const current = me.devices.filter((d) => d.endedAt === undefined);
     const known = this.trusted.length > 0;
-    const trusted = new Set(known ? this.trusted.filter((k) => current.some((d) => d.id === k)) : [this.device.id]);
+    const trusted = new Set([this.device.id, ...this.trusted.filter((k) => current.some((d) => d.id === k))]);
     for (let grew = true; grew; ) {
       grew = false;
       for (const d of current) {
@@ -367,12 +392,16 @@ export class Messenger {
       }
     }
     this.trusted = [...trusted];
-    await this.store.put({ [`${this.root}trusted`]: this.trusted });
+    await this.write({ [`${this.root}trusted`]: this.trusted });
   }
 
   /** The person's other devices that wait for a yes on this one. */
   newDevices(): MyDevice[] {
-    return (this.me?.devices ?? []).filter((d) => d.endedAt === undefined && !this.trusted.includes(d.id));
+    return (this.me?.devices ?? []).filter((d) => d.endedAt === undefined && !this.trusts(d));
+  }
+
+  private trusts(d: ServerDevice): boolean {
+    return this.trusted.includes(d.id);
   }
 
   /** Whether another device has confirmed this one, or it is the only one. */
@@ -391,8 +420,10 @@ export class Messenger {
 
   async refreshFriends(): Promise<void> {
     const { friends } = await this.ask<{ friends: Friend[] }>("GET", "/friends");
+    // The conversation with somebody who is a friend again may be another one: the server deletes one without friends.
+    for (const party of this.conversations.keys()) if (!friends.some((f) => f.party === party)) this.conversations.delete(party);
     this.friends = friends;
-    for (const f of friends) await this.remember(f.party, { name: f.name });
+    for (const f of friends) if (this.peers.get(f.party)?.name !== f.name) await this.remember(f.party, () => ({ name: f.name }));
     this.options.changed();
   }
 
@@ -408,7 +439,7 @@ export class Messenger {
         party: r.from.party,
         name: r.from.name,
         text: await this.openRequest(r.card, r.message, r.from),
-        keys: current(r.from.devices).map((d) => d.id),
+        devices: r.from.devices,
       })),
     );
     this.options.changed();
@@ -441,8 +472,9 @@ export class Messenger {
   private async takeKeys(conv: string, given: Party[]): Promise<Party[]> {
     // A key under another key's id would open the way to a key in between.
     const parties = await Promise.all(given.map(async (p) => ({ ...p, devices: await genuine(p.devices) })));
-    this.keys.set(conv, parties);
+    // First what the change means for sending, then the keys to send with.
     for (const p of parties) if (p.party !== this.party) await this.sawDevices(p);
+    this.keys.set(conv, parties);
     return parties;
   }
 
@@ -454,24 +486,32 @@ export class Messenger {
 
   /** Friends are told (4.2): a change of devices is a line in the conversation, whoever made it. */
   private async sawDevices(p: Party): Promise<void> {
-    const now = current(p.devices).map((d) => d.id).sort();
-    const before = this.peers.get(p.party)?.keys;
-    const changed = before !== undefined && before.join() !== now.join();
-    if (changed) {
-      const times = p.devices.flatMap((d) => (before.includes(d.id) ? (d.endedAt ?? []) : d.addedAt));
-      const at = times.length > 0 ? Math.max(...times) : this.api.now();
-      await this.keep(p.party, { kind: "devices", id: `n|${at}|${now.join()}`, at });
-    }
-    await this.remember(p.party, { name: p.name, keys: now, ...(changed && this.peers.get(p.party)?.compared ? { hold: true } : {}) });
-    if (changed) this.options.changed();
+    const { keys, past } = idsOf(p.devices);
+    let before: Peer | undefined;
+    let changed = false;
+    await this.remember(p.party, (known) => {
+      before = known;
+      changed = !!known?.keys && (known.keys.join() !== keys.join() || past.some((id) => !known.keys!.includes(id) && !known.past?.includes(id)));
+      return { name: p.name, keys, past, ...(changed && known?.compared ? { hold: true } : {}) };
+    });
+    if (!changed) return;
+    const times = p.devices.flatMap((d) => (before!.past?.includes(d.id) ? [] : (d.endedAt ?? (before!.keys!.includes(d.id) ? [] : d.addedAt))));
+    const at = times.length > 0 ? Math.max(...times) : this.api.now();
+    await this.keep(p.party, { kind: "devices", id: `n|${at}|${keys.join()}`, at });
+    this.options.changed();
   }
 
-  private async remember(party: string, what: Partial<Peer>): Promise<void> {
-    const before = this.peers.get(party);
-    const after: Peer = { name: "", ...before, ...what, party };
-    if (before && JSON.stringify(before) === JSON.stringify(after)) return;
+  /** Changes what is stored of a person. The site's other tabs do the same, so it begins from the store and not from here. */
+  private async remember(party: string, what: (before: Peer | undefined) => Partial<Peer>): Promise<void> {
+    if (this.forgotten) return;
+    let same = false;
+    const after = await this.store.change<Peer>(`${this.root}p|${party}`, (before) => {
+      const next = { name: "", ...before, ...what(before), party };
+      same = JSON.stringify(before) === JSON.stringify(next);
+      return next;
+    });
     this.peers.set(party, after);
-    await this.store.put({ [`${this.root}p|${party}`]: after });
+    if (!same) this.options.stored?.("store");
   }
 
   // ---- Conversations -----------------------------------------------------------------------------------------------
@@ -484,8 +524,8 @@ export class Messenger {
 
   private async keep(party: string, item: Item, more: Record<string, unknown> = {}): Promise<void> {
     this.thread(party).set(item.id, item);
-    await this.store.put({ [`${this.root}i|${party}|${item.id}`]: { party, item }, ...more });
-    this.options.stored?.();
+    await this.write({ [`${this.root}i|${party}|${item.id}`]: { party, item }, ...more });
+    this.options.stored?.("store");
   }
 
   conversation(party: string): Item[] {
@@ -511,8 +551,8 @@ export class Messenger {
     for (const i of this.items.get(party)?.values() ?? []) if (i.kind === "message" && !i.mine) last = Math.max(last, i.at);
     if (last <= (this.readAt.get(party) ?? 0)) return;
     this.readAt.set(party, last);
-    await this.store.put({ [`${this.root}r|${party}`]: { party, at: last } });
-    this.options.stored?.();
+    await this.write({ [`${this.root}r|${party}`]: { party, at: last } });
+    this.options.stored?.("store");
     this.options.changed();
   }
 
@@ -550,7 +590,7 @@ export class Messenger {
         this.cursor = m.seq;
       }
       if (page.messages.length > 0) {
-        await this.store.put({ [`${this.root}cursor`]: this.cursor });
+        await this.write({ [`${this.root}cursor`]: this.cursor });
         this.options.changed();
       }
       more = page.more;
@@ -619,6 +659,7 @@ export class Messenger {
   async send(party: string, content: Content, kept?: () => void): Promise<void> {
     const conv = await this.conversationWith(party);
     const item = await this.seal(party, conv, content);
+    this.posting.add(item.id);
     await this.keep(party, item);
     this.options.changed();
     kept?.();
@@ -637,8 +678,8 @@ export class Messenger {
     const item = this.thread(party).get(id);
     if (item?.kind !== "message" || item.state !== "failed") return;
     this.thread(party).delete(id);
-    await this.store.put({ [`${this.root}i|${party}|${id}`]: undefined });
-    this.options.stored?.();
+    await this.write({ [`${this.root}i|${party}|${id}`]: undefined });
+    this.options.stored?.("store");
     this.options.changed();
   }
 
@@ -646,17 +687,19 @@ export class Messenger {
   private async sendWaiting(): Promise<void> {
     for (const [party, thread] of this.items) {
       for (const i of inOrder(thread.values())) {
-        if (i.kind === "message" && i.state === "sending") await this.post(party, i).catch(() => {});
+        if (i.kind === "message" && i.state === "sending" && !this.posting.has(i.id)) await this.post(party, i).catch(() => {});
       }
     }
   }
 
   private async seal(party: string, conv: string, content: Content): Promise<MessageItem> {
     const parties = this.keys.get(conv) ?? (await this.fetchKeys(conv));
-    // Asked after the keys are here: they may be what tells of the change.
+    // Asked after the keys are here, which may be what tells of the change, and of the store, which another tab writes too.
+    const peer = await this.store.get<Peer>(`${this.root}p|${party}`);
+    if (peer) this.peers.set(party, peer);
     if (this.held(party)) throw new ApiError("HELD", "Their devices changed after you compared the safety code.");
     const devices = (who: string) => current(parties.find((p) => p.party === who)?.devices ?? []);
-    const readers = [...devices(party), ...devices(this.party).filter((d) => d.id !== this.device.id && this.trusted.includes(d.id))];
+    const readers = [...devices(party), ...devices(this.party).filter((d) => d.id !== this.device.id && this.trusts(d))];
     if (devices(party).length === 0) throw new ApiError("NO_DEVICE", "The other person is signed in on no device.");
     const now = this.api.now();
     let sealed: SealedMessage & { id: string };
@@ -670,41 +713,55 @@ export class Messenger {
     return { kind: "message", id, at: now, mine: true, content, hash: await messageHash(message), sealed: message, state: "sending" };
   }
 
+  /** The server stored nothing of `item`. The same words get a new id and a new key. */
+  private async sealAnew(party: string, item: MessageItem): Promise<MessageItem> {
+    const next = await this.seal(party, await this.conversationWith(party), item.content!);
+    this.posting.add(next.id);
+    this.thread(party).delete(item.id);
+    await this.keep(party, next, { [`${this.root}i|${party}|${item.id}`]: undefined });
+    return next;
+  }
+
   private async post(party: string, item: MessageItem): Promise<void> {
     let sending: MessageItem = { ...item, state: "sending", why: undefined };
-    for (let sealedAgain = false; ; sealedAgain = true) {
+    this.posting.add(item.id);
+    // A message from before this browser signed in anew has a key that ended.
+    let anew = parseHead(item.sealed.head)?.key !== this.device.id;
+    for (let changes = 0; ; ) {
       try {
+        if (anew) sending = await this.sealAnew(party, sending);
         const { seq, at } = await this.ask<{ seq: number; at: number }>("POST", "/messages", sending.sealed);
         await this.keep(party, sentItem(sending, seq, at));
+        this.posting.delete(sending.id);
         this.options.changed();
         return;
       } catch (error) {
         if (!(error instanceof ApiError)) throw error;
         let why = error.code;
-        if (error.code === "KEYS_CHANGED" && Array.isArray(error.extra.parties) && sending.content) {
-          const conv = parseHead(sending.sealed.head)!.conv;
-          await this.takeKeys(conv, error.extra.parties as Party[]);
+        if (error.code === "KEYS_CHANGED" && Array.isArray(error.extra.parties)) {
+          await this.takeKeys(parseHead(sending.sealed.head)!.conv, error.extra.parties as Party[]);
+          anew = true;
           if (this.held(party)) why = "HELD";
-          else if (!sealedAgain) {
-            // The server stored nothing. The same words get a new id and a new key.
-            const next = await this.seal(party, conv, sending.content);
-            this.thread(party).delete(sending.id);
-            await this.keep(party, next, { [`${this.root}i|${party}|${sending.id}`]: undefined });
-            sending = next;
-            continue;
-          }
+          else if (changes++ === 0) continue;
         }
         await this.keep(party, { ...sending, state: "failed", why });
+        this.posting.delete(sending.id);
         this.options.changed();
         throw error;
       }
     }
   }
 
+  /** After a change that this device made on the server: what it means here and in the site's other tabs. */
+  private async did(...looks: Promise<void>[]): Promise<void> {
+    this.options.stored?.("server");
+    await Promise.all(looks);
+  }
+
   // ---- Meeting (6) -------------------------------------------------------------------------------------------------
 
   private ownReaders(): Reader[] {
-    const mine = (this.me?.devices ?? []).filter((d) => d.endedAt === undefined && this.trusted.includes(d.id));
+    const mine = (this.me?.devices ?? []).filter((d) => d.endedAt === undefined && this.trusts(d));
     return mine.some((d) => d.id === this.device.id) ? mine : [this.device, ...mine];
   }
 
@@ -712,13 +769,13 @@ export class Messenger {
   async makeCard(kind: "walk" | "link"): Promise<Reader> {
     const card = await newCard(this.ownReaders().map(({ id, box }) => ({ id, box })));
     await this.ask("POST", "/contacts", { ...card, kind });
-    if (kind === "link") await this.refreshMe();
+    if (kind === "link") await this.did(this.refreshMe());
     return { id: card.id, box: card.box };
   }
 
   async cancelCard(id: string): Promise<void> {
     await this.ask("DELETE", `/contacts/${id}`);
-    await this.refreshMe();
+    await this.did(this.refreshMe());
   }
 
   /** `card` is an id from the walk, or the whole card from a link. */
@@ -731,32 +788,32 @@ export class Messenger {
 
   async accept(id: string): Promise<string> {
     const { party, name } = await this.ask<{ party: string; name: string }>("POST", `/requests/${id}/accept`);
-    const keys = this.requests.find((r) => r.id === id)?.keys;
-    await this.remember(party, { name, ...(keys ? { keys: [...keys].sort() } : {}) });
-    await Promise.all([this.refreshFriends(), this.refreshRequests()]);
+    const devices = this.requests.find((r) => r.id === id)?.devices;
+    await this.remember(party, () => ({ name, ...(devices ? idsOf(devices) : {}) }));
+    await this.did(this.refreshFriends(), this.refreshRequests());
     return party;
   }
 
   async decline(id: string): Promise<void> {
     await this.ask("POST", `/requests/${id}/decline`);
-    await this.refreshRequests();
+    await this.did(this.refreshRequests());
   }
 
   async unfriend(party: string): Promise<void> {
     await this.ask("DELETE", `/friends/${party}`);
-    await this.refreshFriends();
+    await this.did(this.refreshFriends());
   }
 
   // ---- Safety (8) --------------------------------------------------------------------------------------------------
 
   async block(party: string): Promise<void> {
     await this.ask("POST", "/blocks", { party });
-    await Promise.all([this.refreshMe(), this.refreshFriends(), this.refreshRequests()]);
+    await this.did(this.refreshMe(), this.refreshFriends(), this.refreshRequests());
   }
 
   async unblock(party: string): Promise<void> {
     await this.ask("DELETE", `/blocks/${party}`);
-    await Promise.all([this.refreshMe(), this.refreshFriends(), this.refreshRequests()]);
+    await this.did(this.refreshMe(), this.refreshFriends(), this.refreshRequests());
   }
 
   /** The messages the reporter chose, each with its one key. Gives false when a signature could no longer be checked. */
@@ -775,13 +832,21 @@ export class Messenger {
     return safetyCode(side(this.party), side(party));
   }
 
-  isCompared(party: string): boolean {
-    return this.peers.get(party)?.compared === true;
+  /** Whether the two compared this code. A new device on either side makes another one. */
+  isCompared(party: string, code: readonly string[]): boolean {
+    return this.peers.get(party)?.compared === code.join("");
   }
 
-  /** The two compared the code, or the person says that the change is all right (`compared` false: it is not compared). */
-  async setCompared(party: string, compared: boolean): Promise<void> {
-    await this.remember(party, { compared: compared || undefined, hold: undefined });
+  /** The two read each other this code. Throws KEYS_CHANGED when the devices, and so the code, are others by now. */
+  async compare(party: string, code: readonly string[]): Promise<void> {
+    if ((await this.safetyCode(party)).join() !== code.join()) throw new ApiError("KEYS_CHANGED", "The code changed while it was compared.");
+    await this.remember(party, () => ({ compared: code.join(""), hold: undefined }));
+    this.options.changed();
+  }
+
+  /** Goes on sending after a change of their devices, without comparing the code again. */
+  async goOn(party: string): Promise<void> {
+    await this.remember(party, () => ({ compared: undefined, hold: undefined }));
     this.options.changed();
   }
 
@@ -789,7 +854,7 @@ export class Messenger {
 
   async rename(name: string): Promise<void> {
     await this.ask("PATCH", "/me", { name });
-    await this.refreshMe();
+    await this.did(this.refreshMe());
   }
 
   /** Says on this device that the other one is the person's own. */
@@ -801,7 +866,7 @@ export class Messenger {
 
   async removeDevice(key: string): Promise<void> {
     await this.ask("DELETE", `/devices/${key}`);
-    await this.refreshMe();
+    await this.did(this.refreshMe());
   }
 
   /** Ends this device's keys here and on the server, with the messages kept in this browser. */
@@ -815,15 +880,15 @@ export class Messenger {
     await this.forget();
   }
 
-  /** Deletes everything of this account from this browser. */
-  async forget(): Promise<void> {
-    this.ended = true;
-    this.stop();
+  /** Deletes everything of this account from this browser. What is still on its way in or out writes nothing after it. */
+  private async forget(): Promise<void> {
+    this.forgotten = true;
     await endSession(this.store, this.api.server);
+    this.options.stored?.("store");
     await this.store.clear(this.root);
     this.items.clear();
-    this.options.stored?.();
-    this.options.changed();
+    this.ended = true;
+    this.stop();
   }
 
   /** Everything the server has of this person, and the messages this browser can read. */
@@ -839,6 +904,10 @@ export class Messenger {
 
 function current(devices: readonly ServerDevice[]): ServerDevice[] {
   return devices.filter((d) => d.endedAt === undefined);
+}
+
+function idsOf(devices: readonly ServerDevice[]): { keys: string[]; past: string[] } {
+  return { keys: current(devices).map((d) => d.id).sort(), past: devices.filter((d) => d.endedAt !== undefined).map((d) => d.id) };
 }
 
 async function genuine<D extends ServerDevice>(devices: readonly D[]): Promise<D[]> {

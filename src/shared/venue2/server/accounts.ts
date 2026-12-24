@@ -133,7 +133,8 @@ export class VenueAccounts {
       route("PATCH", "/me", this.patchMe),
       route("DELETE", "/me", this.deleteMe, { suspended: true }),
       route("PUT", "/devices/:key/confirm", this.confirmDevice),
-      route("DELETE", "/devices/:key", this.removeDevice),
+      // A suspended person can sign out: the messages in a shared computer's browser go with it.
+      route("DELETE", "/devices/:key", this.removeDevice, { suspended: true }),
       route("POST", "/contacts", this.addCard),
       route("GET", "/contacts/:id", this.getCard),
       route("DELETE", "/contacts/:id", this.cancelCard),
@@ -197,9 +198,7 @@ export class VenueAccounts {
     const body = await readBody(request, maxBody);
     // Only now: who holds a body back over midnight would otherwise be counted on the day before.
     const now = this.now();
-    if (Math.abs(now - auth.ts) > REQUEST_WINDOW_MS) {
-      throw new Refusal("UNAUTHORIZED", "This device's clock is more than 5 minutes from the server's.", { serverTime: now });
-    }
+    checkClock(auth.ts, now);
     const caller = await this.callerOf(auth.key);
     if (!caller || !(await verifyRequest(auth, caller.sign, request.method, url.host + url.pathname + url.search, body, now))) {
       throw new Refusal("UNAUTHORIZED", "This device is not signed in.");
@@ -322,6 +321,7 @@ export class VenueAccounts {
     const auth = parseAuthorization(request.headers.get("Authorization"));
     const raw = await readBody(request, SMALL_BODY);
     const now = this.now();
+    if (auth) checkClock(auth.ts, now);
     const body = parseBody(raw);
     const hash = typeof body.code === "string" ? await codeHash(body.code) : "";
     const login = await first(this.db, sql("SELECT * FROM logins WHERE code_hash = ?1 AND expires_at > ?2", hash, now));
@@ -472,11 +472,12 @@ export class VenueAccounts {
     const { head, sig } = body as { head: string; sig: string };
     const said = await openStatement({ head, sig }, "device", caller.sign);
     if (!said || said.key !== key || said.owner !== caller.account) throw new Refusal("INVALID_MESSAGE", "The statement does not confirm this device.");
+    // Also one that is confirmed: whoever confirmed it may be gone, and then this device's word counts for the others.
     const done = await first(
       this.db,
       sql(
         `UPDATE devices SET confirmed = 1, confirmed_by = ?1, confirm_head = ?2, confirm_sig = ?3
-         WHERE key = ?4 AND account = ?5 AND ended_at IS NULL AND confirmed = 0 RETURNING key`,
+         WHERE key = ?4 AND account = ?5 AND ended_at IS NULL RETURNING key`,
         caller.key,
         head,
         sig,
@@ -1104,6 +1105,11 @@ export class VenueAccounts {
     await this.db.batch([
       // Numbers grow with time, so this reads only what it deletes.
       sql("DELETE FROM messages WHERE seq < coalesce((SELECT seq FROM messages WHERE at > ?1 ORDER BY seq LIMIT 1), ?2)", old, Number.MAX_SAFE_INTEGER),
+      // Who had a conversation with whom goes with its last message, when the two are friends no more.
+      sql(
+        `DELETE FROM conversations WHERE NOT EXISTS (SELECT 1 FROM friends f WHERE f.account = conversations.a AND f.friend = conversations.b)
+         AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.conv = conversations.id)`,
+      ),
       sql("DELETE FROM requests WHERE at <= ?1", old),
       sql("DELETE FROM cards WHERE expires_at <= ?1 AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.card = cards.id)", now),
       sql("DELETE FROM logins WHERE expires_at <= ?1", now),
@@ -1186,6 +1192,13 @@ function countOne(what: "messages" | "requests" | "reports", account: string, da
 const ENDS_NOW = "max(?1, coalesce((SELECT at FROM messages ORDER BY seq DESC LIMIT 1), 0))";
 
 const ANSWERED = "answered = 1, head = '', box = '', sig = ''";
+
+/** The page sets its clock by the answer and asks again. */
+function checkClock(ts: number, now: number): void {
+  if (Math.abs(now - ts) > REQUEST_WINDOW_MS) {
+    throw new Refusal("UNAUTHORIZED", "This device's clock is more than 5 minutes from the server's.", { serverTime: now });
+  }
+}
 
 /** The store of requests that an account has at this moment. */
 function callsLeft(c: { left: number; at: number } | undefined, now: number): number {

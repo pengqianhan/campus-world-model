@@ -685,6 +685,21 @@ describe("private messages", () => {
     for (const bad of ["-1", "x", "1.5"]) expect((await bob.ask("GET", `/messages?after=${bad}`)).status).toBe(400);
   });
 
+  it("take the record of the conversation with them when the two are no longer friends", async () => {
+    const { w, alice, bob, conv } = await pair();
+    await alice.write(conv, bob, "Hello");
+    const left = async () => (await w.accounts.clean(), count(w.db, "conversations"));
+    expect(await left()).toBe(1);
+    await alice.ask("DELETE", `/friends/${bob.party}`);
+    expect(await left()).toBe(1);
+    w.now += 7 * DAY + 1;
+    expect(await left()).toBe(0);
+    // Friends keep theirs without a message.
+    const cleo = await w.person("Cleo");
+    await w.friends(alice, cleo);
+    expect(await left()).toBe(1);
+  });
+
   it("are gone after 7 days, and a number is never given twice", async () => {
     const { w, alice, bob, conv } = await pair();
     const old = (await alice.write(conv, bob, "old")).body.seq;
@@ -995,6 +1010,14 @@ describe("an account", () => {
     expect((await slow.send()).status).toBe(200);
     expect(await rows(w.db, sql("SELECT until FROM deleted"))).toEqual([{ until: midnight + DAY }]);
     await expect(w.person("Alice", "42")).rejects.toThrow("deleted today");
+  });
+
+  it("that is suspended can sign out", async () => {
+    const w = new World();
+    const bob = await w.person("Bob");
+    await rows(w.db, sql("INSERT INTO suspended (provider, sub_hash, at) SELECT provider, sub_hash, ?2 FROM accounts WHERE id = ?1", bob.party, w.now));
+    expect((await bob.ask("DELETE", `/devices/${bob.device.id}`)).status).toBe(200);
+    expect((await bob.ask("GET", "/me")).status).toBe(401);
   });
 
   it("that is suspended can see and delete itself, and cannot come back", async () => {

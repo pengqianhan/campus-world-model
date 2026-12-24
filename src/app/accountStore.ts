@@ -40,6 +40,18 @@ class BrowserStore implements Store {
     return done(this.read().get(key)) as Promise<T | undefined>;
   }
 
+  async change<T>(key: string, to: (before: T | undefined) => T): Promise<T> {
+    let after!: T;
+    await this.write((table) => {
+      const found = table.get(key);
+      found.onsuccess = () => {
+        after = to(found.result as T | undefined);
+        table.put(after, key);
+      };
+    });
+    return after;
+  }
+
   put(entries: Record<string, unknown>): Promise<void> {
     return this.write((table) => {
       for (const [key, value] of Object.entries(entries)) {

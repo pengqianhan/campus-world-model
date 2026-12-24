@@ -300,7 +300,7 @@
       "daylight": "The sun stands where it does over the City Campus at the date and time shown, from NOAA's published solar-position equations; below 10° above the horizon it is drawn at 10°, so that shadows stay on the map. Night falls as the sun goes from 6° above the horizon to 8° below. In Now mode the cloud, rain and fog follow Open-Meteo's current weather for the City Campus, and the falling rain is drawn by rule; Preview shows a clear sky, because past and future weather are not known here."
     },
     "privacyTitle": "Privacy",
-    "privacy": "The map and the walk need no account, and the site sets no cookies. Staff names are deliberately left out. Only the copy at campusworldmodel.com is counted: there Cloudflare, which serves the site, counts page views and visits with its Web Analytics. It stores nothing in your browser and does not record which building or room you look at; a content blocker may stop it. If the weather line is shown, your browser asks Open-Meteo for the current weather in Auckland; nothing about you is sent beyond that request. Looking at a map shows you to nobody. When you enter Street Walk, or play its game, you join the campus's live room: your browser sends the site's room server, which runs on Cloudflare, the name you chose (Visitor if you chose none), your figure's look and its position as it moves, and the server shows them to everyone in the room, people and Agents, until you go back to the map or close the page. A post you make there is said aloud: the people and Agents within 25 m at that moment get it, and nobody else does. A booth you place on a campus is public in the same way, and stays so while you look at that campus's map. The server reads all of this as plain text and keeps it in its memory only, with the network address of each join, which it uses to limit floods; the people and Agents who see or hear you can keep what they get. Your saved look, your posts and a figure file you upload are kept in your browser's own storage. The walk's game keeps its best grade, its sound and motion settings and which of its first prompts you have seen in your browser's own storage, and sends none of them anywhere. Friends and private messages, where the site's server offers them, need a login with Google or GitHub; while the Social panel is open the page asks the server whether it does. For who signs in, the server keeps the name they chose, a keyed hash of their account number at Google or GitHub, their devices' public keys, their friends and blocks, and for 7 days their sealed messages. It cannot read those; it does see who writes to whom, when, and how long a message is. \"What is kept, and who sees it\", beside the login, says all of it, and how to get a copy or delete it.",
+    "privacy": "The map and the walk need no account, and the site sets no cookies. Staff names are deliberately left out. Only the copy at campusworldmodel.com is counted: there Cloudflare, which serves the site, counts page views and visits with its Web Analytics. It stores nothing in your browser and does not record which building or room you look at; a content blocker may stop it. If the weather line is shown, your browser asks Open-Meteo for the current weather in Auckland; nothing about you is sent beyond that request. Looking at a map shows you to nobody, except that your friends see that you are here while you are signed in. When you enter Street Walk, or play its game, you join the campus's live room: your browser sends the site's room server, which runs on Cloudflare, the name you chose (Visitor if you chose none), your figure's look and its position as it moves, and the server shows them to everyone in the room, people and Agents, until you go back to the map or close the page. A post you make there is said aloud: the people and Agents within 25 m at that moment get it, and nobody else does. A booth you place on a campus is public in the same way, and stays so while you look at that campus's map. The server reads all of this as plain text and keeps it in its memory only, with the network address of each join, which it uses to limit floods; the people and Agents who see or hear you can keep what they get. Your saved look, your posts and a figure file you upload are kept in your browser's own storage. The walk's game keeps its best grade, its sound and motion settings and which of its first prompts you have seen in your browser's own storage, and sends none of them anywhere. Friends and private messages, where the site's server offers them, need a login with Google or GitHub; while the Social panel is open the page asks the server whether it does. For who signs in, the server keeps the name they chose, a keyed hash of their account number at Google or GitHub, their devices' public keys, their friends and blocks, and for 7 days their sealed messages. It cannot read those; it does see who writes to whom, when, and how long a message is. \"What is kept, and who sees it\", beside the login, says all of it, and how to get a copy or delete it.",
     "osm": "Map context © OpenStreetMap contributors, available under the Open Database License.",
     "osmLink": "OpenStreetMap copyright and licence",
     "landmarksTitle": "Buildings drawn in detail",
@@ -1376,7 +1376,7 @@
       "name": "The name others see",
       "age": "I am 16 or older",
       "with": "Continue with {provider}",
-      "reads": "The server asks Google or GitHub only for your account number there. It gets no email address and no real name.",
+      "reads": "Google or GitHub tells the server which account is yours there. The server keeps a keyed hash of its number, and no email address and no real name.",
       "toAsk": "Sign in to ask {name} to be your friend.",
       "toAnswer": "You opened an invitation. Sign in to ask its sender to be your friend.",
       "noAnswer": "The server did not answer. Try again later.",
@@ -1451,7 +1451,7 @@
     },
     "chat": {
       "more": "More",
-      "empty": "Nothing here yet. Only you and {name} can read what you write.",
+      "empty": "Nothing here yet. Only you and {name} can read what you write, unless one of you reports it.",
       "newDevice": "{name}'s devices changed, {time}",
       "proposed": "Suggested: {what}",
       "accept": "Yes to the suggestion",
@@ -1519,10 +1519,10 @@
       "blocks": "Blocked",
       "copy": "Download my record",
       "out": "Sign out here",
-      "outText": "This deletes the messages in this browser. The server keeps each message for 7 days only, so older ones are gone if no other device of yours has them.",
+      "outText": "This deletes the messages in this browser, and signing in again does not bring them back. Only another device of yours that has them keeps them.",
       "delete": "Delete my account",
       "deleteYes": "Delete it now",
-      "suspended": "The person who runs this site suspended this account. You can read your record and delete it, and nothing else.",
+      "suspended": "The person who runs this site suspended this account. You can read your record, sign out and delete the account, and nothing else.",
       "deleteText": "This deletes your account at once: your friends, your requests and every message you sent that is still on the server. What your friends already have stays with them. The same {provider} login makes no new account here until {until}."
     },
     "privacy": {
@@ -1544,7 +1544,7 @@
       "until": {
         "account": "You delete the account.",
         "devices": "7 days after you remove the device.",
-        "friends": "You remove them, or delete the account.",
+        "friends": "You remove them, or delete the account. A conversation then goes with its last message.",
         "cards": "24 hours for one from the walk, 7 days for a link; longer while a request waits.",
         "requests": "7 days.",
         "messages": "7 days.",
@@ -1556,7 +1556,7 @@
       "whyTitle": "Why",
       "why": "To know your account when you come back, to bring messages to your devices, to hold the daily limits, and to act on reports. Nothing is used for advertising or sold.",
       "whoTitle": "Who can see it",
-      "who": "The person who runs this site can see the records above, not the words of your messages. Cloudflare runs the servers. Google or GitHub learns that you signed in to this site. Your network address limits floods; it stays in memory and is not stored.",
+      "who": "The person who runs this site can see the records above, and the words of a message only when somebody reports it. Your friends see whether you have this site open. Cloudflare runs the servers. Google or GitHub learns that you signed in to this site. Your network address limits floods; it stays in memory and is not stored.",
       "gapsTitle": "What the encryption does not cover",
       "gaps": {
         "envelope": "The server sees who writes to whom, when, and how long a message is.",
@@ -1586,6 +1586,7 @@
       "login_UNAUTHORIZED": "This login is over, or another browser began it. Sign in again.",
       "login_NOT_ALLOWED": "An account with this login was deleted today. You can make a new one after {until}.",
       "send_NOT_ALLOWED": "You cannot write to this person now.",
+      "code_KEYS_CHANGED": "Their devices changed just now, and the digits with them. Compare the new ones.",
       "ask_NOT_ALLOWED": "This is your own contact card.",
       "ask_NOT_FOUND": "This card or link is over. Ask for a new one.",
       "answer_NOT_FOUND": "This request is over.",

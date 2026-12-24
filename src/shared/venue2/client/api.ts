@@ -31,6 +31,11 @@ export class Api {
     this.clock = options.now ?? Date.now;
   }
 
+  /** This device's own clock. What only this device looks at is measured with it: the server cannot move it. */
+  ownNow(): number {
+    return this.clock();
+  }
+
   now(): number {
     return this.clock() + this.offset;
   }

@@ -20,7 +20,12 @@ const asked = vi.fn(async () => Response.json(health));
 vi.stubGlobal("fetch", asked);
 
 const ui = { arrive: vi.fn(), walkContact: vi.fn(async () => ({ card: "a_card", key: "k", sign: async () => "" })), restart: vi.fn() };
-vi.mock("../src/ui/Messages.tsx", () => ui);
+// The first try to fetch the messages' code fails.
+let tries = 0;
+vi.mock("../src/ui/Messages.tsx", () => {
+  if (tries++ === 0) throw new Error("Failed to fetch dynamically imported module");
+  return ui;
+});
 let walkContact: () => Promise<unknown>;
 vi.mock("../src/app/venue.ts", async (real) => ({ ...(await real<object>()), setWalkContact: (f: typeof walkContact) => (walkContact = f) }));
 
@@ -47,7 +52,7 @@ describe("the Messages tab", () => {
     expect(account.messagesOffered.value).toBe(false);
     account.accountProviders.value = ["github"];
     expect(account.messagesOffered.value).toBe(true);
-    account.accountProviders.value = null;
+    account.accountProviders.value = undefined;
     account.setSignedIn(true);
     expect(account.messagesOffered.value).toBe(true);
     account.setSignedIn(false);
@@ -58,7 +63,11 @@ describe("a page that starts", () => {
   it("takes the login's code out of the address, and gives it to the messages", async () => {
     account.startAccount();
     expect(replaceState).toHaveBeenCalledWith(null, "", "/uoa/?walk=1");
-    await vi.waitFor(() => expect(ui.arrive).toHaveBeenCalledWith({ code }));
+    await expect(account.loadMessages()).rejects.toThrow();
+    expect(ui.arrive).not.toHaveBeenCalled();
+    // The visitor opens the tab again, and the code is not lost.
+    await account.loadMessages();
+    expect(ui.arrive.mock.calls).toEqual([[{ code }]]);
   });
 
   it("offers no login of a server that speaks another version", async () => {
@@ -66,11 +75,34 @@ describe("a page that starts", () => {
     for (const [protocol, offered] of [["world-venue/1", []], ["world-venue/2", ["github"]]] as const) {
       health = { protocol, accounts: ["github"] };
       account.accountServer.value = `https://${protocol.at(-1)}.example`;
-      account.accountProviders.value = null;
       social.sidebarOpen.value = true;
+      expect(account.accountProviders.value).toBeUndefined();
       await vi.waitFor(() => expect(account.accountProviders.value).toEqual(offered));
       social.sidebarOpen.value = false;
     }
+  });
+
+  it("says that the server gave no answer only when it gave none", async () => {
+    account.accountServer.value = "https://silent.example";
+    asked.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    social.sidebarOpen.value = true;
+    expect(account.accountProviders.value).toBeUndefined();
+    await vi.waitFor(() => expect(account.accountProviders.value).toBeNull());
+    social.sidebarOpen.value = false;
+  });
+
+  it("follows the visitor to another server while the first is still connecting", async () => {
+    const venue = await import("../src/app/venue.ts");
+    venue.venueUrl.value = "https://one.example";
+    venue.venueStatus.value = "connecting";
+    expect(account.accountServer.value).toBe("https://one.example");
+    venue.venueUrl.value = "https://two.example";
+    venue.venueStatus.value = "connected";
+    expect(account.accountServer.value).toBe("https://two.example");
+    venue.venueUrl.value = "https://three.example";
+    await walkContact();
+    expect(account.accountServer.value).toBe("https://three.example");
+    venue.venueStatus.value = "disconnected";
   });
 
   it("gives a walk a contact card only for who is signed in and has not switched it off", async () => {

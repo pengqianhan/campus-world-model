@@ -24,7 +24,10 @@ interface Started {
   name: string;
   label: string;
   intent: Intent;
+  /** By this device's own clock. */
   at: number;
+  /** What came back from the provider. It is kept until the login ends, so that a reload does not lose it. */
+  code?: string;
 }
 
 /** The provider's page and the way back take minutes at most: the server's own seal on them ends after 10. */
@@ -59,15 +62,25 @@ export async function startLogin(
   if (!URL.canParse(url) || new URL(url).protocol !== "https:" || new URL(url).host !== HOSTS[input.provider]) {
     throw new ApiError("INVALID_MESSAGE", "The server did not name the provider's own page.");
   }
-  const started: Started = { device, name: input.name, label: input.label, intent: input.intent ?? {}, at: api.now() };
+  const started: Started = { device, name: input.name, label: input.label, intent: input.intent ?? {}, at: api.ownNow() };
   await store.put({ [startedKey(api.server)]: started });
   return url;
 }
 
+async function started(api: Api, store: Store): Promise<Started | undefined> {
+  const found = await store.get<Started>(startedKey(api.server));
+  return found && api.ownNow() - found.at < STARTED_MS ? found : undefined;
+}
+
 /** The login that this browser started and has not finished. */
 export async function startedLogin(api: Api, store: Store): Promise<{ intent: Intent; name: string } | undefined> {
-  const started = await store.get<Started>(startedKey(api.server));
-  return started && api.now() - started.at < STARTED_MS ? { intent: started.intent, name: started.name } : undefined;
+  const found = await started(api, store);
+  return found && { intent: found.intent, name: found.name };
+}
+
+/** The code of a login that came back, when the page went away before the login ended. */
+export async function interruptedLogin(api: Api, store: Store): Promise<string | undefined> {
+  return (await started(api, store))?.code;
 }
 
 /**
@@ -80,14 +93,19 @@ export async function finishLogin(
   code: string,
   change: { name?: string; replace?: string } = {},
 ): Promise<{ session: Session; intent: Intent }> {
-  const started = await store.get<Started>(startedKey(api.server));
-  if (!started || api.now() - started.at >= STARTED_MS) throw new ApiError("UNAUTHORIZED", "This browser did not start this login.");
-  const { device, label, intent } = started;
-  const body = { code, name: change.name ?? started.name, label, ...(change.replace ? { replace: change.replace } : {}) };
+  const login = await started(api, store);
+  if (!login) throw new ApiError("UNAUTHORIZED", "This browser did not start this login.");
+  const { device, label, intent } = login;
+  await store.put({ [startedKey(api.server)]: { ...login, code } });
+  const body = { code, name: change.name ?? login.name, label, ...(change.replace ? { replace: change.replace } : {}) };
   const send = () => api.call<{ party: string }>("POST", "/login/finish", body, device);
   // The answer can be lost on the way. The same request gets it again.
-  const done = await send().catch((error: unknown) => {
+  const done = await send().catch(async (error: unknown) => {
     if (error instanceof ApiError && error.code === "OFFLINE") return send();
+    // Somebody else's code, which a link can bring here: the login that this browser started waits on for its own.
+    if (error instanceof ApiError && error.code === "UNAUTHORIZED") {
+      await store.put({ [startedKey(api.server)]: { ...login, code: login.code === code ? undefined : login.code } });
+    }
     throw error;
   });
   const session: Session = { device, party: done.party };
