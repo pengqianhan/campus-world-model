@@ -1,5 +1,6 @@
 import { batch, effect } from "@preact/signals";
 import { h, render } from "preact";
+import { startAccount } from "./app/account.ts";
 import { loadData } from "./app/data.ts";
 import { lang, setLang, t } from "./app/i18n.ts";
 import { data, loadError, readUrl, startClock, startUrlSync } from "./app/state.ts";
@@ -29,6 +30,7 @@ effect(() => {
   document.querySelector('meta[name="description"]')?.setAttribute("content", t("app.description"));
 });
 
+startAccount();
 render(h(App, null), document.getElementById("app")!);
 startClock();
 

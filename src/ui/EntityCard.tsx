@@ -1,17 +1,19 @@
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
+import { messagesOffered, openMessages } from "../app/account.ts";
 import { t } from "../app/i18n.ts";
 import {
-  markThreadRead,
+  askBooth,
   repliesAutomatically,
+  selectEntity,
   selfEntityId,
-  sendEntityMessage,
-  sidebarOpen,
+  socialTab,
   socialThreads,
   socialWalkToEntity,
   studioOpen,
 } from "../app/social.ts";
-import { venueSelf } from "../app/venue.ts";
+import { hideVenueParticipant, venueMessages, venueRemoteParticipants, venueSelf } from "../app/venue.ts";
 import type { ActorRole, SocialEntity } from "../shared/social.ts";
+import type { Participant } from "../shared/venue.ts";
 import { Icon } from "./common.tsx";
 
 export function roleBadgeClass(role: ActorRole): string {
@@ -40,25 +42,74 @@ export function formatClock(ts: number): string {
   }
 }
 
+/** Someone in the room: what they said near this visitor, and the two ways to answer, aloud or as a friend. */
+function Aloud({ person }: { person: Participant }) {
+  const said = venueMessages.value.filter((m) => m.kind === "say" && m.from?.id === person.id);
+  const card = person.contact;
+  return (
+    <section class="entity-thread-wrap" id="entity-aloud">
+      <h4 class="entity-section-title">{t("social.aloud.title")}</h4>
+      {said.length === 0 ? (
+        <p class="entity-immobile-note">{t("social.aloud.none", { name: person.name })}</p>
+      ) : (
+        <div class="entity-thread-list">
+          {said.map((m) => (
+            <div key={m.id} class="thread-msg">
+              <div>{m.text}</div>
+              <div class="thread-msg-meta">
+                <span>{formatClock(m.ts)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div class="entity-actions">
+        {card && messagesOffered.value && (
+          <button type="button" class="soc-btn soc-btn-sm soc-btn-primary" id="entity-add-friend" onClick={() => openMessages({ card, name: person.name })}>
+            {t("social.addFriend")}
+          </button>
+        )}
+        <button
+          type="button"
+          class="soc-btn soc-btn-sm"
+          onClick={() => {
+            selectEntity(null);
+            socialTab.value = "feed";
+          }}
+        >
+          {t("social.aloud.say")}
+        </button>
+        <button
+          type="button"
+          class="soc-btn soc-btn-sm soc-btn-ghost"
+          id="entity-hide"
+          onClick={() => {
+            selectEntity(null);
+            hideVenueParticipant(person.id);
+          }}
+        >
+          {t("social.aloud.hide")}
+        </button>
+      </div>
+      <p class="entity-immobile-note">{t("social.aloud.hideNote", { name: person.name })}</p>
+    </section>
+  );
+}
+
 export function EntityCard({ entity, onBack }: { entity: SocialEntity; onBack: () => void }) {
   const [draft, setDraft] = useState("");
   const selfId = selfEntityId.value;
   const liveSelf = venueSelf.value;
   const isSelf = !!selfId && selfId === entity.id;
-  const isOnline = entity.presence !== "offline-anchor";
   const automatic = repliesAutomatically(entity);
   const thread = socialThreads.value[entity.id] ?? [];
-  const latest = thread[thread.length - 1]?.ts ?? 0;
-  const shown = sidebarOpen.value;
-  useEffect(() => {
-    if (shown) markThreadRead(entity.id);
-  }, [entity.id, latest, shown]);
+  const live = venueRemoteParticipants.value.find((p) => p.id === entity.id);
 
   const handleSend = (e: Event) => {
     e.preventDefault();
     const text = draft.trim();
     if (!text) return;
-    sendEntityMessage(entity.id, text, isOnline ? "chat" : "inbox");
+    askBooth(entity.id, text);
     setDraft("");
   };
 
@@ -120,51 +171,54 @@ export function EntityCard({ entity, onBack }: { entity: SocialEntity; onBack: (
         </a>
       )}
 
-      <section class="entity-thread-wrap">
-        <div class="entity-thread-head">
-          <h4 class="entity-section-title">{t("social.actions.message")}</h4>
-        </div>
+      {live && <Aloud person={live} />}
 
-        {!isOnline && <p class="entity-immobile-note">{t("social.inbox.offlineNote")}</p>}
+      {(automatic || thread.length > 0) && (
+        <section class="entity-thread-wrap">
+          <div class="entity-thread-head">
+            <h4 class="entity-section-title">{t("social.actions.message")}</h4>
+          </div>
 
-        <div class="entity-thread-list">
-          {thread.length === 0 ? (
-            <p class="social-empty">{t("social.inbox.empty")}</p>
-          ) : (
-            thread.map((msg) => {
-              const isMine =
-                (!!selfId && msg.fromId === selfId) ||
-                msg.fromId === "local-self" ||
-                (!!liveSelf && msg.fromId === liveSelf.id);
-              return (
-                <div key={msg.id} class={`thread-msg${isMine ? " is-mine" : ""}`}>
-                  <div class="thread-msg-meta">
-                    <span>{msg.fromName}</span>
-                    {automatic && !isMine && <span class="thread-msg-note">{t("social.inbox.autoReply")}</span>}
-                    {msg.undelivered && <span class="thread-msg-note">{t("social.inbox.undelivered")}</span>}
-                    <span>{formatClock(msg.ts)}</span>
+          <div class="entity-thread-list">
+            {thread.length === 0 ? (
+              <p class="social-empty">{t("social.inbox.empty")}</p>
+            ) : (
+              thread.map((msg) => {
+                const isMine =
+                  (!!selfId && msg.fromId === selfId) ||
+                  msg.fromId === "local-self" ||
+                  (!!liveSelf && msg.fromId === liveSelf.id);
+                return (
+                  <div key={msg.id} class={`thread-msg${isMine ? " is-mine" : ""}`}>
+                    <div class="thread-msg-meta">
+                      <span>{msg.fromName}</span>
+                      {automatic && !isMine && <span class="thread-msg-note">{t("social.inbox.autoReply")}</span>}
+                      <span>{formatClock(msg.ts)}</span>
+                    </div>
+                    <div>{msg.text}</div>
                   </div>
-                  <div>{msg.text}</div>
-                </div>
-              );
-            })
-          )}
-        </div>
+                );
+              })
+            )}
+          </div>
 
-        <form class="entity-reply-form" onSubmit={handleSend}>
-          <input
-            class="soc-input"
-            enterkeyhint="send"
-            maxLength={280}
-            value={draft}
-            placeholder={t("social.inbox.placeholder")}
-            onInput={(e) => setDraft(e.currentTarget.value)}
-          />
-          <button type="submit" class="soc-btn soc-btn-primary soc-btn-sm">
-            {t("social.actions.send")}
-          </button>
-        </form>
-      </section>
+          {automatic && (
+            <form class="entity-reply-form" onSubmit={handleSend}>
+              <input
+                class="soc-input"
+                enterkeyhint="send"
+                maxLength={280}
+                value={draft}
+                placeholder={t("social.inbox.placeholder")}
+                onInput={(e) => setDraft(e.currentTarget.value)}
+              />
+              <button type="submit" class="soc-btn soc-btn-primary soc-btn-sm">
+                {t("social.actions.send")}
+              </button>
+            </form>
+          )}
+        </section>
+      )}
     </div>
   );
 }

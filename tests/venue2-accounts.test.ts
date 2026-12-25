@@ -685,6 +685,21 @@ describe("private messages", () => {
     for (const bad of ["-1", "x", "1.5"]) expect((await bob.ask("GET", `/messages?after=${bad}`)).status).toBe(400);
   });
 
+  it("take the record of the conversation with them when the two are no longer friends", async () => {
+    const { w, alice, bob, conv } = await pair();
+    await alice.write(conv, bob, "Hello");
+    const left = async () => (await w.accounts.clean(), count(w.db, "conversations"));
+    expect(await left()).toBe(1);
+    await alice.ask("DELETE", `/friends/${bob.party}`);
+    expect(await left()).toBe(1);
+    w.now += 7 * DAY + 1;
+    expect(await left()).toBe(0);
+    // Friends keep theirs without a message.
+    const cleo = await w.person("Cleo");
+    await w.friends(alice, cleo);
+    expect(await left()).toBe(1);
+  });
+
   it("are gone after 7 days, and a number is never given twice", async () => {
     const { w, alice, bob, conv } = await pair();
     const old = (await alice.write(conv, bob, "old")).body.seq;
@@ -997,6 +1012,14 @@ describe("an account", () => {
     await expect(w.person("Alice", "42")).rejects.toThrow("deleted today");
   });
 
+  it("that is suspended can sign out", async () => {
+    const w = new World();
+    const bob = await w.person("Bob");
+    await rows(w.db, sql("INSERT INTO suspended (provider, sub_hash, at) SELECT provider, sub_hash, ?2 FROM accounts WHERE id = ?1", bob.party, w.now));
+    expect((await bob.ask("DELETE", `/devices/${bob.device.id}`)).status).toBe(200);
+    expect((await bob.ask("GET", "/me")).status).toBe(401);
+  });
+
   it("that is suspended can see and delete itself, and cannot come back", async () => {
     const w = new World();
     const [alice, bob] = [await w.person("Alice"), await w.person("Bob")];
@@ -1111,5 +1134,36 @@ describe("live", () => {
     await fresh.ask("DELETE", `/devices/${old.device.id}`);
     expect([old.socket!.closed, fresh.socket!.closed]).toEqual([true, false]);
     expect(w.live.online(fresh.party)).toBe(true);
+  });
+});
+
+describe("a contact card shown in a room", () => {
+  it("is its owner's while it works, when a signed-in device of theirs signed for this connection", async () => {
+    const w = new World();
+    const [alice, bob] = [await w.person("Alice"), await w.person("Bob")];
+    const card = (await alice.card()).id;
+    const address = "venue.example/ws?world=uoa&room=main";
+    const shows = async (who: Person, over: { nonce?: string; address?: string } = {}) =>
+      w.accounts.ownsCard({
+        card,
+        key: who.device.id,
+        sig: await signText(who.device, connectText(over.address ?? address, "", over.nonce ?? "nonce")),
+        nonce: "nonce",
+        address,
+      });
+    expect(await shows(alice)).toBe(true);
+    expect(await shows(await w.person("Alice", alice.subject))).toBe(true);
+    expect(await shows(bob)).toBe(false);
+    expect(await shows(alice, { nonce: "another" })).toBe(false);
+    expect(await shows(alice, { address: "venue.example/ws?world=uoa&room=quad" })).toBe(false);
+
+    const suspended = "provider, sub_hash, 1 FROM accounts WHERE id = ?1";
+    await rows(w.db, sql(`INSERT INTO suspended (provider, sub_hash, at) SELECT ${suspended}`, alice.party));
+    expect(await shows(alice)).toBe(false);
+    await rows(w.db, sql("DELETE FROM suspended"));
+    w.now += DAY - 10;
+    expect(await shows(alice)).toBe(true);
+    w.now += 10;
+    expect(await shows(alice)).toBe(false);
   });
 });

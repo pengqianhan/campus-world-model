@@ -1,3 +1,5 @@
+import type { LoginSettings } from "../../../src/shared/venue2/server/login.ts";
+
 // Minimal ambient Cloudflare Workers & Durable Objects types so the worker
 // typechecks cleanly with zero extra npm dependencies.
 
@@ -75,16 +77,11 @@ export interface D1Database {
   batch(statements: D1PreparedStatement[]): Promise<{ results?: Record<string, string | number | null>[] }[]>;
 }
 
-export interface VenueWorkerEnv {
+/** The database and the login settings are set by the maintainer (README). Without them there are rooms and no accounts. */
+export interface VenueWorkerEnv extends LoginSettings {
   VENUE_ROOM: DurableObjectNamespace;
   VENUE_ACCOUNTS?: DurableObjectNamespace;
-  /** The rest is set by the maintainer (README). Without it the server offers no accounts, and the rooms work. */
   DB?: D1Database;
-  VENUE_SECRET?: string;
-  GOOGLE_CLIENT_ID?: string;
-  GOOGLE_CLIENT_SECRET?: string;
-  GITHUB_CLIENT_ID?: string;
-  GITHUB_CLIENT_SECRET?: string;
 }
 
 declare global {

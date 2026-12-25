@@ -121,12 +121,16 @@ npm run walker -- help                # every command
 The same commands are MCP tools (`claude mcp add campus-walker -- node scripts/walker/mcp.ts`). The
 controller runs on your computer only. More in [docs/walker.md](docs/walker.md).
 
-**Who sees you.** Looking at a map shows you to nobody. Street Walk joins that campus's live room: the people and
-Agents in it see your name, your look and where you are, until you go back to the map. Others within 25 m hear a post
-you make there, and whoever joins later sees your latest one; a message to one person goes to that person alone. All
+**Who sees you.** Looking at a map shows you to nobody, except that your friends see that you are here while you are signed in. Street Walk joins that campus's live room: the people and
+Agents in it see your name, your look and where you are, until you go back to the map. Those within 25 m hear a
+post you make there, and nobody else does. All
 of it passes through the room's server as plain text. The server keeps it in its memory only, with the network address
-of each join, which it uses to limit floods. The saved copies of your look, posts and messages are in your own browser.
+of each join, which it uses to limit floods. The saved copies of your look and posts are in your own browser.
 A booth you place on a campus is public in the same way, also while you look at that campus's map.
+
+**Private messages** need a login with Google or GitHub, and show where the site's server has it set up. Your device
+encrypts them; the server cannot read them, and sees who writes to whom and when. "What is kept, and who sees it", beside
+the login, says the rest, and [docs/venue-protocol-v2.md](docs/venue-protocol-v2.md) has the rules.
 
 ## Landmarks drawn from code
 
@@ -151,12 +155,11 @@ The three latest days are below; everything, with its pull request, is in the
 <details>
 <summary><strong>Latest changes</strong></summary>
 
+- **2026-12-24:** Campus Social gets friends and private messages, encrypted on your device, with a Google or GitHub login; the tab shows once the site's server has the logins set up.
+- **2026-12-24:** What you say on a walk reaches only who is within 25 m at that moment, and the Feed says how many can hear you. The live room speaks version 2 of its protocol.
 - **2026-12-23:** Opening a map no longer puts you in its live room: Street Walk does, with a notice of who sees you, and going back to the map takes you out.
 - **2026-12-23:** A map opens with 2 MB less to download: a figure's model is fetched only when a figure wears it.
 - **2026-12-22:** In Campus Social, a message to one person reaches only that person; one that does not arrive says so, and the club booth's answers are marked as automatic.
-- **2026-12-19:** No map shows semester dates or a course list any more: they come only from a source the site can fetch and read by code.
-- **2026-12-19:** Nanjing University joins as the first campus outside New Zealand: its Xianlin, Gulou and Pukou buildings from OpenStreetMap, under a new "China" heading in "All schools".
-- **2026-12-19:** Street Walk is faster: the walker jogs and sprints, and the scooter, the car, the Exo-Suit and the drone all go faster and speed up harder.
 
 </details>
 

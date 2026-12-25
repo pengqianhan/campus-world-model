@@ -66,7 +66,7 @@ const person = (id: string, name: string): Participant => ({
   at: [0, 0],
   heading: 0,
   appearance: defaultAppearance,
-  capabilities: ["say", "say_to_id"],
+  capabilities: ["say"],
 });
 /** The server takes the newest socket in as `id`, with Bob there. */
 function welcome(id: string, seq = 1): FakeSocket {
@@ -75,7 +75,7 @@ function welcome(id: string, seq = 1): FakeSocket {
   const self = person(id, ws.join()?.name ?? "Visitor");
   ws.answer({
     type: "welcome",
-    protocol: "world-venue/1",
+    protocol: "world-venue/2",
     school: "uoa",
     room: "main",
     self,
@@ -182,36 +182,17 @@ describe("being in the live room", () => {
     expect(own()).toBe("human-online");
   });
 
-  it("keeps a conversation, and what is unread in it, over a visit to the map", () => {
-    vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+  it("keeps what was said near the visitor over a visit to the map, and joins anew after it", () => {
     walkerOn.value = true;
-    const first = welcome("p_1");
-    social.sendEntityMessage("p_bob", "Lunch at one?");
     const bob = { id: "p_bob", name: "Bob", kind: "human" as const };
-    first.answer({ type: "event", kind: "say", seq: 2, ts: 1_800_000_001_000, from: bob, text: "Yes", to: "p_1", untrusted: true });
-    expect(social.unreadTotal.value).toBe(1);
+    welcome("p_1").answer({ type: "event", kind: "say", seq: 2, ts: 1_800_000_001_000, from: bob, text: "Hello", untrusted: true });
     walkerOn.value = false;
-    expect(social.unreadTotal.value).toBe(1);
+    const heard = () => social.socialPosts.value.filter((p) => p.heard).map((p) => p.text);
+    expect(heard()).toEqual(["Hello"]);
     walkerOn.value = true;
     // The server gives a new id at each join; its count of events may have begun again.
-    welcome("p_2").answer({ type: "event", kind: "say", seq: 2, ts: 1_800_000_009_000, from: bob, text: "See you there", to: "p_2", untrusted: true });
-    const thread = social.socialThreads.value.p_bob ?? [];
-    expect(thread.map((m) => m.text)).toEqual(["Lunch at one?", "Yes", "See you there"]);
-    // The visitor's own words are still theirs under the new id.
-    expect(thread[0]!.fromId).toBe("local-self");
-    expect(social.unreadTotal.value).toBe(2);
-  });
-
-  it("over, a message to someone who was there is marked as not delivered, and is not sent", () => {
-    walkerOn.value = true;
-    const ws = welcome("p_1");
-    walkerOn.value = false;
-    const sent = ws.sent.length;
-    social.sendEntityMessage("p_bob", "Are you still there?");
-    const mine = social.socialThreads.value.p_bob?.find((m) => m.text === "Are you still there?");
-    expect(mine).toMatchObject({ fromId: "local-self", undelivered: true });
-    expect(ws.sent.length).toBe(sent);
-    expect(open()).toHaveLength(0);
+    welcome("p_2").answer({ type: "event", kind: "say", seq: 2, ts: 1_800_000_009_000, from: bob, text: "Back again?", untrusted: true });
+    expect(heard()).toEqual(["Back again?", "Hello"]);
   });
 });
 

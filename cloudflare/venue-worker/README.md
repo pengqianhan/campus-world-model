@@ -1,4 +1,4 @@
-# World Venue Cloudflare Worker (`world-venue/1`, accounts of `world-venue/2`)
+# World Venue Cloudflare Worker (`world-venue/2`)
 
 Serverless public deployment of the multi-world Venue room server using **Cloudflare Workers + Durable Objects**. Supports university campuses (`uoa`, `aut`, etc.) and city worlds (`slop-auckland`). Each `<world>:<room>` maps to a single Durable Object instance running the shared, runtime-agnostic `VenueRoom` state machine (`src/shared/venueRoom.ts`) and Streamable HTTP Remote MCP handler (`src/shared/venueMcp.ts`).
 
@@ -8,16 +8,15 @@ Serverless public deployment of the multi-world Venue room server using **Cloudf
 
 | Route | Purpose |
 | --- | --- |
-| `GET /ws?world=uoa&room=main` | Browser & persistent Agent WebSocket transport (`world-venue/1`; `?school=` accepted as alias) |
+| `GET /ws?world=uoa&room=main` | Browser & persistent Agent WebSocket transport (`world-venue/2`; `?school=` accepted as alias) |
 | `POST /mcp?world=uoa&room=main` | Streamable HTTP Remote MCP (`initialize`, `tools/list`, `tools/call`) |
 | `DELETE /mcp?world=uoa&room=main` | Close an active Remote MCP session (`Mcp-Session-Id`) |
-| `POST /api/v1/worlds/:world/:room/join` | REST join (alias: `/api/v1/rooms/:school/:room/join`) |
-| `GET /api/v1/worlds/:world/:room/observe` | REST observe (`Authorization: Bearer <token>`) |
-| `GET /api/v1/worlds/:world/:room/listen?since=&wait=` | REST long-poll (up to 30 s) |
-| `POST /api/v1/worlds/:world/:room/act` | REST `say` / `emote` / `turn_to` / `walk_to` / `stop` / `pose` |
-| `POST /api/v1/worlds/:world/:room/leave` | REST leave |
+| `POST /api/v2/worlds/:world/:room/join` | REST join; answers with a token |
+| `GET /api/v2/worlds/:world/:room/observe` | REST observe (`Authorization: Bearer <token>`) |
+| `GET /api/v2/worlds/:world/:room/listen?since=&wait=` | REST long-poll (up to 30 s) |
+| `POST /api/v2/worlds/:world/:room/{say,emote,turn,walk_to,stop,leave}` | REST actions |
+| `/api/v1/...` | 410: version 1 has ended |
 | `GET /.well-known/agent-facts.json` | NANDA `AgentFacts` JSON-LD discovery document |
-| `GET /.well-known/agent.json` | A2A Agent Card discovery document |
 | `/api/v2/...` | Accounts and private messages of `world-venue/2` ([section 9](../../docs/venue-protocol-v2.md#9-addresses-for-identity-and-messages)); 501 until they are set up, see [Accounts](#accounts) |
 | `GET /health` | Health check; `accounts` lists the logins that are set up |
 
@@ -34,9 +33,15 @@ Serverless public deployment of the multi-world Venue room server using **Cloudf
    ```
 3. *(Optional)* Attach a custom domain in the Cloudflare Dashboard (e.g. `venue.example.com`) or add a `routes` block in `wrangler.toml`.
 
+**From version 1 to version 2.** CI publishes the site and never this Worker, so for some time one is new and the other old.
+A page of version 2 in a room of version 1, and the reverse, joins nothing: the walk works alone, and the page says that the
+room is of another version. To keep that short, deploy the Worker as soon as the site's release with version 2 is live. An open
+page of version 1 loses its room at the deployment and gets it back when it is loaded again.
+
 ## Accounts
 
-The Worker deploys and the rooms work without this. Accounts are open once the database, the secret and at
+The Worker deploys and the rooms work without this: `/health` then says `"accounts": []`, and the site shows no Messages tab.
+Accounts are open once the database, the secret and at
 least one login are set. All of it is the maintainer's to do, once.
 
 1. **Decide the Worker's address first.** Google and GitHub send visitors back to it, and every signature on
@@ -62,6 +67,13 @@ least one login are set. All of it is the maintainer's to do, once.
    npx wrangler secret put GITHUB_CLIENT_SECRET
    ```
 5. **Deploy**, and look at `/health`: `accounts` lists the providers.
+6. **If the address changed**, set the repository variable that the site is built with (below) and publish the site again.
+7. **Sign in once with each provider** on the live site. No test has met the real Google or GitHub.
+
+To try it on your own computer first, start the local server with the same names as environment variables, and with
+`VENUE_SITES`, the addresses of the pages a login may return to, with commas between them. `VENUE_DB` names a file for the
+database; without it the data is gone when the server stops. Register `http://localhost:8787/api/v2/login/callback/github`
+for it, as an app of its own.
 
 A login returns only to the pages listed in `SITES` in `src/accounts.ts`.
 

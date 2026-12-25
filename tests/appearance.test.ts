@@ -266,6 +266,7 @@ describe("local appearance v1", () => {
 
     const localJoin = parseClientMessage({
       type: "join",
+      protocol: "world-venue/2",
       name: "AgentA",
       kind: "agent",
       appearance: localLook,
@@ -278,6 +279,7 @@ describe("local appearance v1", () => {
 
     const remoteJoin = parseClientMessage({
       type: "join",
+      protocol: "world-venue/2",
       name: "AgentB",
       kind: "agent",
       appearance: { version: 1, bodyId: "vrm", vrmUrl: "https://cdn.example.com/agent.vrm" },

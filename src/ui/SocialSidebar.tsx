@@ -18,34 +18,22 @@ import {
   socialPosts,
   socialTab,
   socialThreads,
+  studioOpen,
   togglePostLike,
-  unreadByThread,
-  unreadTotal,
 } from "../app/social.ts";
+import { accountUnread, loadMessages, messagesOffered, messagesUi } from "../app/account.ts";
 import { data, panel } from "../app/state.ts";
-import { venueStatus } from "../app/venue.ts";
+import { venueHearers, venueName, venueProblem, venueStatus } from "../app/venue.ts";
 import { MY_WALKER, setView, startLook, startWalking, stopWalking, walkLoading, walkerOn } from "../app/walker.ts";
 import type { SocialEntity } from "../shared/social.ts";
 import { EntityCard, formatClock, presenceDotClass, roleBadgeClass, roleTranslationKey } from "./EntityCard.tsx";
 import { Icon } from "./common.tsx";
+import { UnreadBadge } from "./UnreadBadge.tsx";
 
-const TABS = ["plaza", "feed"] as const;
+const TABS = ["plaza", "feed", "messages"] as const;
 
-/** The top row of a plaza list card: its mark and name, then the unread count and role badges. */
-/**
- * Unread messages, as a chat app shows them: a red count in a white ring, absent at zero. Keyed by
- * its count, so each new message pops it again.
- */
-export function UnreadBadge({ count, inline = false }: { count: number; inline?: boolean }) {
-  if (count <= 0) return null;
-  return (
-    <span key={count} class={`soc-unread${inline ? " is-inline" : ""}`} role="status" aria-label={tn("social.unread", count)} title={tn("social.unread", count)}>
-      {count > 99 ? "99+" : count}
-    </span>
-  );
-}
-
-function cardTop(entity: SocialEntity, mark: ComponentChildren, unread: number) {
+/** The top row of a plaza list card: its mark and name, then the role badge. */
+function cardTop(entity: SocialEntity, mark: ComponentChildren) {
   return (
     <div class="social-card-top">
       <div class="social-card-author">
@@ -53,7 +41,6 @@ function cardTop(entity: SocialEntity, mark: ComponentChildren, unread: number) 
         <span class="social-card-name" title={entity.name}>{entity.name}</span>
       </div>
       <div class="entity-hero-badges">
-        <UnreadBadge count={unread} inline />
         <span class={roleBadgeClass(entity.role)}>{t(roleTranslationKey(entity.role))}</span>
       </div>
     </div>
@@ -85,6 +72,17 @@ export function useCompactSocialBar(): boolean {
   return compact;
 }
 
+/** Fetches the Messages tab's own code when the tab is first shown. */
+function MessagesTab() {
+  const ui = messagesUi.value;
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!ui) loadMessages().catch(() => setFailed(true));
+  }, [ui]);
+  if (ui) return <ui.Messages />;
+  return <p class="social-empty" role="status">{t(failed ? "account.errors.OFFLINE" : "account.loading")}</p>;
+}
+
 export function SocialSidebar() {
   const compact = useCompactSocialBar();
   const [postText, setPostText] = useState("");
@@ -98,7 +96,8 @@ export function SocialSidebar() {
   const visibleEntities = plazaEntities.value;
   const activeId = selectedEntityId.value;
   const activeEntity = activeId ? (entities.find((e) => e.id === activeId) ?? null) : null;
-  const tab = socialTab.value;
+  const offered = messagesOffered.value;
+  const tab = socialTab.value === "messages" && !offered ? "plaza" : socialTab.value;
   const me = myIdentity.value;
 
   const clearDragStyles = (aside: HTMLElement | null) => {
@@ -191,12 +190,12 @@ export function SocialSidebar() {
         class="social-toggle"
         aria-expanded="false"
         aria-controls="social-sidebar"
-        aria-label={unreadTotal.value > 0 ? `${t("social.open")}, ${tn("social.unread", unreadTotal.value)}` : t("social.open")}
+        aria-label={accountUnread.value > 0 ? `${t("social.open")}, ${tn("social.unread", accountUnread.value)}` : t("social.open")}
         onClick={() => (sidebarOpen.value = true)}
       >
         <Icon name="users" size={15} />
         <span>{t("social.short")}</span>
-        <UnreadBadge count={unreadTotal.value} />
+        <UnreadBadge count={accountUnread.value} />
       </button>
     );
   }
@@ -205,11 +204,12 @@ export function SocialSidebar() {
   const people = visibleEntities.filter((e) => e.role !== "org");
   const hasRemotePeers = people.length > 0 || booths.some((e) => e.id !== VIBE_CODING_CLUB_ID);
   const threads = socialThreads.value;
-  const unread = unreadByThread.value;
   const online = onlineSummary.value;
   // The page knows who is here only while it is in the live room; on the map it says where to find them.
   const here = inRoom.value;
   const connected = here && venueStatus.value === "connected";
+  const problem = here ? venueProblem.value : null;
+  const hearers = venueHearers.value;
 
   const handlePost = (e: Event) => {
     e.preventDefault();
@@ -271,14 +271,16 @@ export function SocialSidebar() {
       ) : (
         <>
           <nav class="social-tabs" aria-label={t("social.title")}>
-            {TABS.map((key) => (
+            {TABS.filter((key) => key !== "messages" || offered).map((key) => (
               <button
                 key={key}
                 type="button"
                 class={`social-tab${tab === key ? " is-active" : ""}`}
+                data-tab={key}
                 onClick={() => (socialTab.value = key)}
               >
                 {t(`social.tab.${key}`)}
+                {key === "messages" && <UnreadBadge count={accountUnread.value} inline />}
               </button>
             ))}
           </nav>
@@ -337,7 +339,6 @@ export function SocialSidebar() {
                         <span class="social-shop-icon" aria-hidden="true">
                           <Icon name="store" size={14} />
                         </span>,
-                        unread[shop.id] ?? 0,
                       )}
                       {subtitle && <p class="social-card-bio">{subtitle}</p>}
                       {shop.url && (
@@ -360,9 +361,6 @@ export function SocialSidebar() {
                 })}
 
                 {people.map((person) => {
-                  const list = threads[person.id] ?? [];
-                  const last = list[list.length - 1];
-                  const subtitle = last?.text || person.bio;
                   return (
                     <button
                       key={person.id}
@@ -370,13 +368,24 @@ export function SocialSidebar() {
                       class="social-list-card"
                       onClick={() => selectEntity(person.id)}
                     >
-                      {cardTop(person, <span class={presenceDotClass(person)} />, unread[person.id] ?? 0)}
-                      {subtitle && <p class="social-card-bio">{subtitle}</p>}
+                      {cardTop(person, <span class={presenceDotClass(person)} />)}
+                      {person.bio && <p class="social-card-bio">{person.bio}</p>}
                     </button>
                   );
                 })}
 
-                {here && !hasRemotePeers && (
+                {problem && (
+                  <div class="social-connect-card is-map" id="social-room-problem" role="alert">
+                    <p class="social-card-bio">{t(`social.plaza.${problem}`, { name: me?.name || venueName.value })}</p>
+                    {problem === "name" && (
+                      <button type="button" class="soc-btn soc-btn-sm soc-btn-primary" onClick={() => (studioOpen.value = true)}>
+                        {t("social.plaza.rename")}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {here && !problem && !hasRemotePeers && (
                   <div class="social-connect-card">
                     <p class="social-card-bio">{t(connected ? "social.plaza.noPeers" : "social.plaza.notConnected")}</p>
                     <button
@@ -415,7 +424,13 @@ export function SocialSidebar() {
                     </button>
                   </div>
                   <p class="social-composer-reach" id="social-post-reach">
-                    {t(`social.feed.${!here ? "reachMap" : connected ? "reachRoom" : "reachNone"}`)}
+                    {!here
+                      ? t("social.feed.reachMap")
+                      : !connected
+                        ? t("social.feed.reachNone")
+                        : hearers > 0
+                          ? tn("social.feed.hear", hearers)
+                          : t("social.feed.hearNobody")}
                   </p>
                 </form>
 
@@ -440,21 +455,25 @@ export function SocialSidebar() {
                           {post.placeLabel ? `${post.placeLabel} · ` : ""}
                           {formatClock(post.ts)}
                         </span>
-                        <button
-                          type="button"
-                          class={`soc-btn soc-btn-sm social-like-btn${post.likedByMe ? " soc-btn-primary" : ""}`}
-                          aria-label={t("social.actions.like")}
-                          onClick={() => togglePostLike(post.id)}
-                        >
-                          <span aria-hidden="true">♥</span>
-                          <span>{tn("social.feed.likes", post.likes)}</span>
-                        </button>
+                        {!post.heard && (
+                          <button
+                            type="button"
+                            class={`soc-btn soc-btn-sm social-like-btn${post.likedByMe ? " soc-btn-primary" : ""}`}
+                            aria-label={t("social.actions.like")}
+                            onClick={() => togglePostLike(post.id)}
+                          >
+                            <span aria-hidden="true">♥</span>
+                            <span>{tn("social.feed.likes", post.likes)}</span>
+                          </button>
+                        )}
                       </div>
                     </article>
                   ))
                 )}
               </>
             )}
+
+            {tab === "messages" && <MessagesTab />}
           </div>
         </>
       )}

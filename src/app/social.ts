@@ -27,7 +27,6 @@ import {
   disconnect,
   mcpEndpointUrl,
   sendSay,
-  sendSayTo,
   skillEndpointUrl,
   venueMessages,
   venueName,
@@ -371,7 +370,7 @@ export const studioOpen = signal<boolean>(false);
 export const connectModalOpen = signal<boolean>(false);
 export const placementMode = signal<PlacementState>({ active: false });
 export const selectedEntityId = signal<string | null>(null);
-export const socialTab = signal<"plaza" | "feed">("plaza");
+export const socialTab = signal<"plaza" | "feed" | "messages">("plaza");
 export const sidebarOpen = signal<boolean>(typeof window !== "undefined" ? window.innerWidth > 768 : true);
 
 const placedAnchors = signal<SocialEntity[]>(initial.placedAnchors);
@@ -493,14 +492,20 @@ export const plazaEntities = computed<SocialEntity[]>(() => {
   return socialEntities.value.filter((e) => !selfId || e.id !== selfId);
 });
 
-/** Merged campus feed posts (user-created + built-in club post), newest first. */
+/** The feed, newest first: this visitor's posts, what others said near them, and the built-in club post. */
 export const socialPosts = computed<SocialPost[]>(() => {
   const mode = getDevDataMode();
   if (mode === "empty") return [];
   const likedSet = new Set(likedPostIds.value);
   const builtinPosts = CLUB_HERE ? BUILTIN_POSTS : BUILTIN_POSTS.filter((p) => p.authorId !== VIBE_CODING_CLUB_ID);
   const basePosts = mode === "worst" ? [...WORST_CASE_POSTS, ...builtinPosts] : builtinPosts;
-  const all = [...customPosts.value, ...basePosts];
+  // What others said near this visitor, as each page heard it.
+  const heard = venueMessages.value.flatMap((m): SocialPost[] =>
+    m.kind === "say" && m.from && !m.self
+      ? [{ id: m.id, authorId: m.from.id, authorName: m.from.name, authorRole: m.from.kind === "agent" ? "personal-agent" : "human", text: m.text, ts: m.ts, at: [0, 0], likes: 0, heard: true }]
+      : [],
+  );
+  const all = [...customPosts.value, ...heard, ...basePosts];
   return all
     .map((p) => {
       const liked = likedSet.has(p.id);
@@ -515,7 +520,7 @@ export const socialPosts = computed<SocialPost[]>(() => {
     .sort((a, b) => b.ts - a.ts);
 });
 
-/** Merged 1-to-1 / booth conversation threads keyed by entityId. */
+/** What this browser keeps of the talk with a booth that the page answers for, by the booth's id. */
 export const socialThreads = computed<Record<string, SocialThreadMessage[]>>(() => {
   const mode = getDevDataMode();
   if (mode === "empty") return {};
@@ -534,106 +539,11 @@ export const socialThreads = computed<Record<string, SocialThreadMessage[]>>(() 
     for (const m of msgs) add(tid, m);
   }
 
-  const localId = myIdentity.peek()?.id ?? LOCAL_SELF;
-  for (const vm of venueMessages.value) {
-    if (vm.kind !== "say" || !vm.from) continue;
-    const threadId = vm.self ? vm.to : vm.from.id;
-    if (!threadId) continue;
-    const senderId = vm.self ? localId : vm.from.id;
-    const existing = out[threadId] ?? [];
-    const dup = existing.some(
-      (x) =>
-        x.text === vm.text &&
-        Math.abs(x.ts - vm.ts) < 5000 &&
-        (vm.self
-          ? x.fromId === localId || x.fromId === LOCAL_SELF || x.fromId === vm.from!.id
-          : x.fromId === vm.from!.id),
-    );
-    if (dup) continue;
-    add(threadId, {
-      id: vm.id,
-      threadId,
-      fromId: senderId,
-      fromName: vm.from.name,
-      fromRole: vm.from.kind === "agent" ? "personal-agent" : "human",
-      toId: vm.toSelf ? LOCAL_SELF : vm.to,
-      text: vm.text,
-      ts: vm.ts,
-      kind: "chat",
-      ...(vm.untrusted ? { untrusted: true as const } : {}),
-    });
-  }
-
   for (const list of Object.values(out)) {
     list.sort((a, b) => a.ts - b.ts);
   }
   return out;
 });
-
-// ---- Unread messages ---------------------------------------------------------------------------
-// A message counts as unread when someone else sent it to this visitor (by id) after they last opened
-// that conversation. What is said aloud to the whole plaza is not counted. When each conversation was
-// last read is kept in this browser only.
-const READ_STORAGE_KEY = "campus.social.read.v1";
-
-function loadReadAt(): Record<string, number> | null {
-  try {
-    const raw = localStorage.getItem(READ_STORAGE_KEY);
-    const parsed = raw ? (JSON.parse(raw) as unknown) : null;
-    if (!parsed || typeof parsed !== "object") return null;
-    const out: Record<string, number> = {};
-    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
-    return out;
-  } catch {
-    return null;
-  }
-}
-
-function saveReadAt(value: Record<string, number>): void {
-  try {
-    localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota or private-mode errors.
-  }
-}
-
-/** When each conversation was last read. A first visit counts what is already stored as read. */
-export const threadReadAt = signal<Record<string, number>>(
-  loadReadAt() ??
-    Object.fromEntries(Object.entries(socialThreads.peek()).map(([id, list]) => [id, list[list.length - 1]?.ts ?? 0])),
-);
-
-/** Unread messages per conversation, for this visitor. */
-export const unreadByThread = computed<Record<string, number>>(() => {
-  const threads = socialThreads.value;
-  const readAt = threadReadAt.value;
-  const selfIds = new Set<string>([LOCAL_SELF]);
-  for (const id of [selfEntityId.value, venueSelf.value?.id]) if (id) selfIds.add(id);
-  const out: Record<string, number> = {};
-  for (const [threadId, list] of Object.entries(threads)) {
-    const since = readAt[threadId] ?? 0;
-    let n = 0;
-    for (const m of list) {
-      if (m.ts > since && !selfIds.has(m.fromId) && m.toId && selfIds.has(m.toId)) n++;
-    }
-    if (n > 0) out[threadId] = n;
-  }
-  return out;
-});
-
-/** All unread messages, for the badge on the Social button. */
-export const unreadTotal = computed<number>(() => Object.values(unreadByThread.value).reduce((sum, n) => sum + n, 0));
-
-/** Marks a conversation read up to its latest message. */
-export function markThreadRead(threadId: string): void {
-  const list = socialThreads.peek()[threadId];
-  const last = list?.[list.length - 1]?.ts ?? 0;
-  const cur = threadReadAt.peek();
-  if ((cur[threadId] ?? 0) >= last) return;
-  const next = { ...cur, [threadId]: last };
-  threadReadAt.value = next;
-  saveReadAt(next);
-}
 
 /** Who is about now: people and agents online (this visitor included), and organisations' booths. */
 export const onlineSummary = computed<{ people: number; orgs: number }>(() => {
@@ -653,15 +563,6 @@ function appendThreadMessage(threadId: string, msg: SocialThreadMessage): void {
     ...cur,
     [threadId]: [...prev, msg],
   };
-}
-
-function markUndelivered(threadId: string, msgId: string): void {
-  const cur = customThreads.peek();
-  customThreads.value = {
-    ...cur,
-    [threadId]: (cur[threadId] ?? []).map((m) => (m.id === msgId ? { ...m, undelivered: true as const } : m)),
-  };
-  persistState();
 }
 
 function selfActor(): { id: string; name: string; role: ActorRole } {
@@ -896,60 +797,38 @@ export function autoReplyText(text: string): string {
   return t("social.inbox.autoReplyText", { text });
 }
 
-/**
- * Sends a message to an entity: to someone on the Venue, to them alone; to a club's booth, whose answer the page gives
- * itself; to anyone offline, nowhere but this browser.
- */
-export function sendEntityMessage(
-  entityId: string,
-  text: string,
-  kind?: SocialThreadMessage["kind"],
-): void {
+/** Writes to a booth that the page answers for. It goes to nobody: the page gives the answer itself. */
+export function askBooth(entityId: string, text: string): void {
   const clean = text.trim();
-  if (!clean) return;
   const target = socialEntities.peek().find((e) => e.id === entityId);
+  if (!clean || !target || !repliesAutomatically(target)) return;
   const me = selfActor();
-  const msgKind: SocialThreadMessage["kind"] =
-    kind ?? (target?.presence === "offline-anchor" ? "inbox" : "chat");
-
-  const msgId = nextId("msg");
   appendThreadMessage(entityId, {
-    id: msgId,
+    id: nextId("msg"),
     threadId: entityId,
     fromId: myIdentity.peek()?.id ?? LOCAL_SELF,
     fromName: me.name,
     fromRole: me.role,
     toId: entityId,
-    toName: target?.name,
+    toName: target.name,
     text: clean,
     ts: Date.now(),
-    kind: msgKind,
+    kind: "chat",
   });
-
-  const autoRespond = target ? repliesAutomatically(target) : false;
-
-  if (!autoRespond && target?.presence !== "offline-anchor") {
-    const undelivered = () => markUndelivered(entityId, msgId);
-    if (!target || !sendSayTo(target.id, clean, undelivered)) undelivered();
-  }
-
-  if (target && autoRespond) {
-    const replyText = buildBoothAutoReply(target);
-    appendThreadMessage(entityId, {
-      id: nextId("club-reply"),
-      threadId: entityId,
-      fromId: target.id,
-      fromName: target.name,
-      fromRole: target.role,
-      toId: LOCAL_SELF,
-      toName: me.name,
-      text: replyText,
-      ts: Date.now() + 1,
-      kind: msgKind === "inbox" ? "inbox" : "chat",
-    });
-    boundScene?.venueAvatars.showSpeech(target.id, autoReplyText(replyText));
-  }
-
+  const replyText = buildBoothAutoReply(target);
+  appendThreadMessage(entityId, {
+    id: nextId("club-reply"),
+    threadId: entityId,
+    fromId: target.id,
+    fromName: target.name,
+    fromRole: target.role,
+    toId: LOCAL_SELF,
+    toName: me.name,
+    text: replyText,
+    ts: Date.now() + 1,
+    kind: "chat",
+  });
+  boundScene?.venueAvatars.showSpeech(target.id, autoReplyText(replyText));
   persistState();
 }
 

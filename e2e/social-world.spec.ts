@@ -77,47 +77,11 @@ test("zero-gate campus landing, 1-screen Booth Studio with residential exclusion
   await page.locator(".entity-reply-form input").fill("Where can I see member projects?");
   await page.locator('.entity-reply-form button[type="submit"]').click();
   await expect(page.locator(".entity-thread-list")).toContainText("vibecoding-app-store");
-  // Nobody runs the booth: it is not online, the note says a message goes nowhere, and the answer is marked as automatic.
+  // Nobody runs the booth: it is not online, and the answer is marked as automatic.
   await expect(page.locator(".entity-presence-line")).toHaveText("Offline");
-  await expect(page.locator(".entity-immobile-note")).toContainText("not delivered");
   await expect(page.locator(".thread-msg:not(.is-mine) .thread-msg-note")).toHaveText("Automatic reply");
   await expect(page.locator(".thread-msg.is-mine .thread-msg-note")).toHaveCount(0);
   await shot(page, "social-vibe-coding-club");
-});
-
-test("a message to this visitor shows as a red unread badge on Social and on its sender, until it is read", async ({ page }) => {
-  await page.addInitScript(() => {
-    if (location.origin.startsWith("http")) localStorage.setItem("campus-venue:url", "http://127.0.0.1:9");
-    if (sessionStorage.getItem("seeded")) return;
-    sessionStorage.setItem("seeded", "1");
-    const now = Date.now();
-    const club = "vibe-coding-club";
-    localStorage.setItem("campus.social.v1", JSON.stringify({
-      customThreads: {
-        [club]: [
-          { id: "m1", threadId: club, fromId: "local-self", fromName: "Visitor", fromRole: "human", toId: club, text: "Hi", ts: now - 9000, kind: "chat" },
-          { id: "m2", threadId: club, fromId: club, fromName: "Vibe Coding Club", fromRole: "org", toId: "local-self", text: "Welcome", ts: now - 8000, kind: "chat" },
-          { id: "m3", threadId: club, fromId: club, fromName: "Vibe Coding Club", fromRole: "org", toId: "local-self", text: "Meetup on Friday", ts: now - 7000, kind: "chat" },
-        ],
-      },
-    }));
-    // Read up to the first message only: the club's two replies are unread.
-    localStorage.setItem("campus.social.read.v1", JSON.stringify({ [club]: now - 9000 }));
-  });
-  await open(page, "");
-  const sidebar = page.locator("#social-sidebar");
-  if (!(await sidebar.isVisible())) await page.locator("#social-toggle").click();
-  await expect(page.locator("#social-toggle .soc-unread")).toHaveText("2");
-  const clubCard = sidebar.locator(".social-list-card").filter({ hasText: "Vibe Coding Club" });
-  await expect(clubCard.locator(".soc-unread")).toHaveText("2");
-  await expect(page.locator("#social-toggle")).toHaveAttribute("aria-label", /2 unread messages/);
-  await clubCard.click();
-  await expect(page.locator(".entity-thread-list")).toContainText("Meetup on Friday");
-  await expect(page.locator(".soc-unread")).toHaveCount(0);
-  // Read stays read across a reload.
-  await page.reload();
-  await expect(page.locator("#social-sidebar")).toBeVisible();
-  await expect(page.locator(".soc-unread")).toHaveCount(0);
 });
 
 test("bilingual Chinese UI, unified TopBar without Go-to duplicate, Search walk-to, and 1-page AgentConnect", async ({ page }) => {
@@ -515,35 +479,40 @@ test("the map joins no live room, but for a booth placed there; Street Walk join
       await expect(boothSide).toContainText("Alex");
       await expect(booth.locator('[data-label^="venue:"]', { hasText: "Alex" })).toHaveCount(1);
 
-      // The booth, in the room, writes to Alex from the map -> it arrives, once.
-      await boothSide.getByText("Alex").first().click();
-      await booth.locator(".entity-reply-form input").fill("你好 Alex！");
-      await booth.locator('.entity-reply-form button[type="submit"]').click();
-      await expect(booth.locator(".entity-thread-list .thread-msg")).toHaveCount(1);
-      await expect(booth.locator(".entity-thread-list")).toContainText("你好 Alex！");
-      await expect(booth.locator(".thread-msg-note")).toHaveCount(0);
+      // The booth's owner posts from the map: Alex, who is near, hears it, and sees it in the feed and on the booth's card.
+      await boothSide.getByRole("button", { name: "Feed", exact: true }).click();
+      await expect(booth.locator("#social-post-reach")).toContainText("1 nearby can hear you");
+      await boothSide.locator(".social-composer textarea").fill("你好 Alex！");
+      await boothSide.locator(".social-composer-submit").click();
+      await side.getByRole("button", { name: "动态", exact: true }).click();
+      await expect(side.locator(".social-post-card", { hasText: "你好 Alex！" })).toHaveCount(1);
+      await side.getByRole("button", { name: "广场", exact: true }).click();
+      await side.getByText("Indie Builders").first().click();
+      await expect(visitor.locator("#entity-aloud")).toContainText("你好 Alex！");
+      // This server has no accounts: nobody can be asked to be friends, and there is no form to write to one person.
+      await expect(visitor.locator("#entity-add-friend")).toHaveCount(0);
+      await expect(visitor.locator(".entity-reply-form")).toHaveCount(0);
 
-      // Alex goes back to the map before reading it: the booth stops seeing Alex, and Alex is told where to read it.
-      await expect(side.locator(".social-list-card .soc-unread")).toHaveText("1");
+      // Alex goes back to the map: the booth stops seeing Alex, the open card closes, and the Plaza says where to go.
+      await boothSide.getByRole("button", { name: "Plaza", exact: true }).click();
       await visitor.locator("#view-mode-map").click();
       await expect(boothSide).not.toContainText("Alex");
       await expect(booth.locator('[data-label^="venue:"]', { hasText: "Alex" })).toHaveCount(0);
-      await expect(side).toContainText("读他们的消息");
+      await expect(visitor.locator("#entity-aloud")).toHaveCount(0);
+      await expect(side).toContainText("听到他们在附近说的话");
       await expect(side).not.toContainText("Indie Builders");
       await expect(visitor.locator("#identity-capsule .capsule-live-dot")).toHaveCount(0);
       expect(visitorSockets().open).toBe(0);
 
-      // Back in Street Walk, the booth is there with the message that was not read.
+      // Back in Street Walk, what the booth said is still on its card. Hidden, the booth is gone from this page.
       await visitor.locator("#view-mode-walk").click();
       await expect(visitor.locator("#walk-loader")).toHaveCount(0, { timeout: 60_000 });
       await side.getByText("Indie Builders").first().click();
-      await expect(visitor.locator(".entity-thread-list")).toContainText("你好 Alex！");
+      await expect(visitor.locator("#entity-aloud")).toContainText("你好 Alex！");
       expect(boothSockets()).toEqual({ opened: 1, open: 1 });
-
-      // From the map nobody can be written to: the open conversation closes, and the Plaza says where to go.
-      await visitor.locator("#view-mode-map").click();
-      await expect(visitor.locator(".entity-reply-form")).toHaveCount(0);
-      await expect(side).toContainText("你在看地图");
+      await visitor.locator("#entity-hide").click();
+      await expect(side).not.toContainText("Indie Builders");
+      await expect(visitor.locator('[data-label^="venue:"]', { hasText: "Indie Builders" })).toHaveCount(0);
     } finally {
       await ctxA.close();
       await ctxB.close();
@@ -582,6 +551,6 @@ test("a post or a server address on the map says what happens to it there", asyn
     await expect(page.locator(".agent-modal")).toHaveCount(0);
     await expect(page.locator("#walker-panel")).toBeVisible();
     await expect.poll(() => sockets()).toEqual({ opened: 1, open: 1 });
-    await expect(page.locator("#social-post-reach")).toContainText("within 25 m");
+    await expect(page.locator("#social-post-reach")).toContainText("nobody hears a post");
   });
 });

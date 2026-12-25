@@ -1,4 +1,4 @@
-// Browser client for the Campus Venue protocol (campus-venue/1).
+// Browser client for the rooms of the World Venue protocol (world-venue/2, docs/venue-protocol-v2.md, section 3).
 // Works identically in Map mode, Walk mode, and Study Quest.
 import { batch, computed, signal } from "@preact/signals";
 import { school } from "@school";
@@ -20,6 +20,7 @@ import {
   type EmoteKind,
   type Participant,
   type ServerMessage,
+  type VenueErrorCode,
   type VenueEvent,
   type VenueLimits,
 } from "../shared/venue.ts";
@@ -42,30 +43,22 @@ export interface VenueChatMessage {
   kind: "say" | "join" | "leave" | "emote" | "guardrail" | "system";
   from?: { id: string; name: string; kind: ActorKind };
   text: string;
-  /** The id of the one participant a say was addressed to; absent for what was said aloud. */
-  to?: string;
   distanceM?: number;
   untrusted?: true;
   self?: boolean;
-  /** Addressed to this visitor, by the id they had when it came: the server gives a new one at each join. */
-  toSelf?: true;
 }
 
-export type RelativeDir = "ahead" | "right" | "behind" | "left";
+/**
+ * Why the room did not take this page in, when another try would end the same: it speaks another version of the
+ * protocol, or it does not take the visitor's name.
+ */
+export type VenueProblem = "version" | "name";
 
-export interface NearbyVenueParticipant {
-  participant: Participant;
-  distanceM: number;
-  direction: RelativeDir;
-}
-
-function relativeDirection(selfAt: Pt, selfHeadingRad: number, targetAt: Pt): RelativeDir {
-  const bearingRad = Math.atan2(targetAt[0] - selfAt[0], targetAt[1] - selfAt[1]);
-  const diffDeg = ((((bearingRad - selfHeadingRad) * 180) / Math.PI) % 360 + 540) % 360 - 180;
-  if (Math.abs(diffDeg) <= 45) return "ahead";
-  if (diffDeg > 45 && diffDeg < 135) return "right";
-  if (diffDeg < -45 && diffDeg > -135) return "left";
-  return "behind";
+/** What a signed-in visitor joins with (src/app/account.ts): a contact card, and the device that shows it is theirs. */
+export interface WalkContact {
+  card: string;
+  key: string;
+  sign: (host: string, pathAndQuery: string, nonce: string) => Promise<string>;
 }
 
 function isLoopbackHost(hostname: string): boolean {
@@ -129,7 +122,10 @@ function writeStorage(key: string, value: string): void {
 
 export const venueStatus = signal<VenueStatus>("disconnected");
 export const venueError = signal<string | null>(null);
+export const venueProblem = signal<VenueProblem | null>(null);
 export const venueSelf = signal<Participant | null>(null);
+/** Walkers this visitor has hidden. Everyone gets a new id at each join, so it holds for the walker's stay. */
+const hiddenIds = signal<ReadonlySet<string>>(new Set());
 export const venueParticipants = signal<Participant[]>([]);
 export const venueMessages = signal<VenueChatMessage[]>([]);
 export const venueUrl = signal<string>(readInitialVenueUrl());
@@ -143,30 +139,23 @@ export const venueLimits = signal<VenueLimits>({
   maxAgentBackToBack: MAX_AGENT_BACK_TO_BACK,
 });
 
-/** Remote participants (excluding self). */
+/** The others in the room, without those this visitor has hidden. */
 export const venueRemoteParticipants = computed<Participant[]>(() => {
   const selfId = venueSelf.value?.id;
-  return venueParticipants.value.filter((p) => p.id !== selfId);
+  return venueParticipants.value.filter((p) => p.id !== selfId && !hiddenIds.value.has(p.id));
 });
 
-/** Remote participants currently within hearing radius (<= 25 m). */
-export const venueNearbyParticipants = computed<NearbyVenueParticipant[]>(() => {
+/** Takes a walker and their words out of this page. They are not told, and the others still see them. */
+export function hideVenueParticipant(id: string): void {
+  hiddenIds.value = new Set([...hiddenIds.peek(), id]);
+  venueMessages.value = venueMessages.peek().filter((m) => m.from?.id !== id);
+}
+
+/** How many can hear this visitor now: hiding somebody does not stop them from hearing. */
+export const venueHearers = computed<number>(() => {
   const me = venueSelf.value;
-  const radius = venueLimits.value.hearRadiusM;
-  if (!me) return [];
-  const out: NearbyVenueParticipant[] = [];
-  for (const p of venueParticipants.value) {
-    if (p.id === me.id) continue;
-    const d = distanceM(me.at, p.at);
-    if (d <= radius) {
-      out.push({
-        participant: p,
-        distanceM: Math.round(d * 10) / 10,
-        direction: relativeDirection(me.at, me.heading, p.at),
-      });
-    }
-  }
-  return out.sort((a, b) => a.distanceM - b.distanceM);
+  if (!me) return 0;
+  return venueParticipants.value.filter((p) => p.id !== me.id && distanceM(me.at, p.at) <= venueLimits.value.hearRadiusM).length;
 });
 
 export interface ConnectJoinOptions {
@@ -196,11 +185,16 @@ let localMsgSeq = 0;
 let joins = 0;
 /** The room `venueMessages` were heard in. */
 let messagesFrom = "";
-/**
- * What to do if the server refuses each addressed say it has not answered yet, oldest first. It answers them in order:
- * the sender's own event for one it delivered, an error with `to` for one it did not.
- */
-let unanswered: (() => void)[] = [];
+let walkContact: (() => Promise<WalkContact | null>) | undefined;
+/** The card the page is joining with, until the room has answered. */
+let joiningWith: WalkContact | null = null;
+/** Whether the room of the open socket has taken the page in. */
+let takenIn = false;
+
+/** Who gives the contact card to join with. It answers null for a visitor who is not signed in. */
+export function setWalkContact(give: () => Promise<WalkContact | null>): void {
+  walkContact = give;
+}
 
 /** Connects the Venue client to the active 3D scene. Called by CampusScene. */
 export function bindVenueScene(scene: CampusScene | undefined): void {
@@ -289,7 +283,6 @@ function clearReconnectTimer(): void {
 function closeActiveSocket(sendLeave: boolean): void {
   const socket = ws;
   ws = null;
-  unanswered = [];
   clearHeartbeat();
   lastPoseAt = null;
   lastPoseHeading = null;
@@ -341,6 +334,7 @@ function patchParticipant(id: string, patch: Partial<Participant>): void {
 
 function handleEvent(ev: VenueEvent): void {
   const selfId = venueSelf.peek()?.id;
+  if ((ev.kind === "say" || ev.kind === "emote") && ev.from && hiddenIds.peek().has(ev.from.id)) return;
   switch (ev.kind) {
     case "join": {
       if (ev.participant) {
@@ -417,7 +411,6 @@ function handleEvent(ev: VenueEvent): void {
     }
     case "say": {
       if (ev.text && ev.from) {
-        if (ev.from.id === selfId && ev.to) unanswered.shift();
         if (ev.from.id !== selfId) {
           boundScene?.venueAvatars.showSpeech(ev.from.id, ev.text);
         }
@@ -428,11 +421,9 @@ function handleEvent(ev: VenueEvent): void {
           kind: "say",
           from: ev.from,
           text: ev.text,
-          to: ev.to,
           distanceM: ev.distanceM,
           untrusted: ev.untrusted,
           self: ev.from.id === selfId,
-          ...(ev.to && ev.to === selfId ? { toSelf: true as const } : {}),
         });
       }
       break;
@@ -453,6 +444,10 @@ function handleEvent(ev: VenueEvent): void {
 function handleServerMessage(msg: ServerMessage): void {
   switch (msg.type) {
     case "welcome": {
+      if (msg.protocol !== VENUE_PROTOCOL) return giveUp("version");
+      reconnectAttempts = 0;
+      joiningWith = null;
+      takenIn = true;
       batch(() => {
         venueStatus.value = "connected";
         venueError.value = null;
@@ -483,9 +478,16 @@ function handleServerMessage(msg: ServerMessage): void {
       handleEvent(msg);
       break;
     }
+    case "nonce": {
+      void answerNonce(msg.nonce);
+      break;
+    }
     case "error": {
-      if (msg.to) unanswered.shift()?.();
       venueError.value = msg.message;
+      if (!takenIn) {
+        notTakenIn(msg.code);
+        break;
+      }
       appendMessage({
         id: `err-${++localMsgSeq}`,
         seq: 0,
@@ -500,7 +502,62 @@ function handleServerMessage(msg: ServerMessage): void {
   }
 }
 
-/** Connects to a Campus Venue server via WebSocket (`campus-venue/1`). */
+/** Shows the room that the contact card is this visitor's. */
+async function answerNonce(nonce: string): Promise<void> {
+  const contact = joiningWith;
+  const socket = ws;
+  if (!contact || !socket) return;
+  const { host, pathname, search } = new URL(socket.url);
+  const sig = await contact.sign(host, pathname + search, nonce);
+  if (ws === socket) sendRaw({ type: "connect", key: contact.key, sig });
+}
+
+/** Another try would end the same way. */
+function giveUp(problem: VenueProblem): void {
+  wantConnected = false;
+  clearReconnectTimer();
+  closeActiveSocket(false);
+  batch(() => {
+    venueProblem.value = problem;
+    venueStatus.value = "error";
+  });
+}
+
+/** The room refused the join. */
+function notTakenIn(code: VenueErrorCode): void {
+  if (joiningWith && code === "NOT_ALLOWED") {
+    // The card ended, or this server cannot check it: the walk goes on without one.
+    joiningWith = null;
+    sendJoin(null);
+    return;
+  }
+  // A room of version 1 does not know this page's version, and says so as INVALID_MESSAGE.
+  const problem: VenueProblem | null = code === "NAME_REFUSED" ? "name" : code === "UPGRADE_REQUIRED" || code === "INVALID_MESSAGE" ? "version" : null;
+  if (problem) return giveUp(problem);
+  // Full, or too many joins: the close starts the wait for the next try.
+  ws?.close();
+}
+
+function sendJoin(contact: WalkContact | null): void {
+  if (!lastConnectArgs) return;
+  const { name, joinOpts } = lastConnectArgs;
+  const pose = localWalkerPose();
+  const look = stripLocalVrmForNetwork(joinOpts?.appearance ?? localAppearance());
+  const isOrg = look.entityKind === "org";
+  joiningWith = contact;
+  sendRaw({
+    type: "join",
+    protocol: VENUE_PROTOCOL,
+    name,
+    kind: "human",
+    at: isOrg ? joinOpts?.at : (pose?.at ?? joinOpts?.at),
+    heading: isOrg ? joinOpts?.heading : (pose?.heading ?? joinOpts?.heading),
+    appearance: look,
+    ...(contact ? { contact: contact.card } : {}),
+  });
+}
+
+/** Connects to a Venue server's room over WebSocket. */
 export function connect(
   url: string,
   name: string,
@@ -531,6 +588,7 @@ export function connect(
       venueUrl.value = cleanUrl;
       venueName.value = cleanName;
       venueStatus.value = "error";
+      venueProblem.value = null;
       venueError.value = err instanceof Error ? err.message : "Invalid Venue URL.";
     });
     return;
@@ -550,28 +608,18 @@ export function connect(
     venueRoom.value = cleanRoom;
     venueStatus.value = "connecting";
     venueError.value = null;
+    venueProblem.value = null;
     if (!sameRoom) venueMessages.value = [];
   });
 
   ws = socket;
+  takenIn = false;
 
-  socket.addEventListener("open", () => {
+  socket.addEventListener("open", async () => {
     if (ws !== socket) return;
-    reconnectAttempts = 0;
-    const pose = localWalkerPose();
-    const look = stripLocalVrmForNetwork(joinOpts?.appearance ?? localAppearance());
-    const isOrg = look.entityKind === "org";
-    const joinAt = isOrg ? joinOpts?.at : (pose?.at ?? joinOpts?.at);
-    const joinHeading = isOrg ? joinOpts?.heading : (pose?.heading ?? joinOpts?.heading);
-    sendRaw({
-      type: "join",
-      protocol: VENUE_PROTOCOL,
-      name: cleanName,
-      kind: "human",
-      at: joinAt,
-      heading: joinHeading,
-      appearance: look,
-    });
+    const contact = walkContact ? await walkContact().catch(() => null) : null;
+    if (ws !== socket) return;
+    sendJoin(contact);
     clearHeartbeat();
     heartbeatTimer = window.setInterval(() => {
       sendRaw({ type: "ping" });
@@ -601,7 +649,6 @@ export function connect(
   socket.addEventListener("close", () => {
     if (ws !== socket) return;
     ws = null;
-    unanswered = [];
     clearHeartbeat();
     lastPoseAt = null;
     lastPoseHeading = null;
@@ -634,6 +681,7 @@ export function disconnect(): void {
   batch(() => {
     venueStatus.value = "disconnected";
     venueError.value = null;
+    venueProblem.value = null;
     venueSelf.value = null;
     venueParticipants.value = [];
   });
@@ -648,19 +696,6 @@ export function sendSay(text: string): boolean {
     boundScene.walkers.say(MY_WALKER, clean);
   }
   return ok;
-}
-
-/**
- * Says something to one participant only, by id, with no bubble over this visitor's own walker. False when it was not
- * sent; `onRefused` runs if the server then refuses it. A server that does not list `say_to_id` finds the addressee by
- * name and lets everyone near hear, so nothing is sent to one.
- */
-export function sendSayTo(participantId: string, text: string, onRefused: () => void): boolean {
-  const clean = sanitizeSayText(text);
-  if (!clean || !venueSelf.peek()?.capabilities.includes("say_to_id")) return false;
-  if (!sendRaw({ type: "say", text: clean, to: participantId })) return false;
-  unanswered.push(onRefused);
-  return true;
 }
 
 /** Triggers a short procedural emote (`wave`, `nod`, `cheer`, `think`, `shrug`). */

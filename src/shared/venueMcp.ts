@@ -1,5 +1,4 @@
-// Pure, runtime-agnostic Streamable HTTP Remote MCP (/mcp) and NANDA / A2A discovery
-// builders for Campus Venue (campus-venue/1).
+// Pure, runtime-agnostic Streamable HTTP Remote MCP (/mcp) and NANDA discovery builders for the Venue (world-venue/2).
 // Zero Node built-in imports so it runs identically in Cloudflare Workers and Node.js.
 
 import {
@@ -10,15 +9,15 @@ import {
   MAX_ROOM_PARTICIPANTS,
   MAX_SAY_CHARS,
   SAY_COOLDOWN_MS,
+  SAY_TO_REFUSED,
+  VENUE_CAPABILITIES,
   VENUE_PROTOCOL,
-  VENUE_SAY_TO_HELP,
+  VENUE_PROTOCOL_DOC,
   VENUE_UNTRUSTED_SPEECH_NOTICE,
-  VENUE_V1_CAPABILITIES,
   isPayloadWithinLimit,
   normalizeVenueId,
   parseEmoteKind,
   utf8ByteLength,
-  type ListenResponse,
   type VenueEvent,
 } from "./venue.ts";
 import type { VenueRoom } from "./venueRoom.ts";
@@ -86,17 +85,13 @@ export const REMOTE_MCP_TOOLS = [
   {
     name: "venue_say",
     description:
-      `Speak out loud to participants within ${HEAR_RADIUS_M} m, with a speech bubble over your avatar in connected browsers. With 'to', only that participant gets it, at any distance; the Venue server still reads it, so never send secrets. Rate-limited (1 message / ${SAY_COOLDOWN_MS / 1000} s, max ${MAX_SAY_CHARS} chars).`,
+      `Speak out loud to participants within ${HEAR_RADIUS_M} m, with a speech bubble over your avatar in connected browsers. Speech is public: the Venue server and everyone near can read it, so never say secrets. Rate-limited (1 message / ${SAY_COOLDOWN_MS / 1000} s, max ${MAX_SAY_CHARS} chars).`,
     inputSchema: {
       type: "object",
       properties: {
         text: {
           type: "string",
           description: `What to say (trimmed, max ${MAX_SAY_CHARS} characters).`,
-        },
-        to: {
-          type: "string",
-          description: VENUE_SAY_TO_HELP,
         },
         sessionToken: SESSION_TOKEN_PROP,
       },
@@ -170,7 +165,7 @@ export const REMOTE_MCP_TOOLS = [
   {
     name: "venue_listen",
     description:
-      `Long-poll (blocks up to ${REMOTE_MCP_MAX_LISTEN_S} seconds, default ${REMOTE_MCP_DEFAULT_LISTEN_S}) until someone within ${HEAR_RADIUS_M} m speaks, emotes, turns, arrives, or leaves, or someone at any distance addresses you (a say whose 'to' is your id). Returns { events, quiet, nextSeq }. ${UNTRUSTED_SPEECH_WARNING}`,
+      `Long-poll (blocks up to ${REMOTE_MCP_MAX_LISTEN_S} seconds, default ${REMOTE_MCP_DEFAULT_LISTEN_S}) until someone within ${HEAR_RADIUS_M} m speaks, emotes, turns, arrives, or leaves. Returns { events, quiet, nextSeq }. ${UNTRUSTED_SPEECH_WARNING}`,
     inputSchema: {
       type: "object",
       properties: {
@@ -211,7 +206,7 @@ export function buildVenueSkillMarkdown(
   const r = normalizeVenueId(room, "main");
   const query = `world=${encodeURIComponent(w)}&room=${encodeURIComponent(r)}`;
   const mcpUrl = `${httpOrigin}/mcp?${query}`;
-  const apiBase = `${httpOrigin}/api/v1/worlds/${encodeURIComponent(w)}/${encodeURIComponent(r)}`;
+  const apiBase = `${httpOrigin}/api/v2/worlds/${encodeURIComponent(w)}/${encodeURIComponent(r)}`;
 
   return [
     "---",
@@ -243,12 +238,16 @@ export function buildVenueSkillMarkdown(
     `1. \`POST ${apiBase}/join\` -> JSON body \`{"protocol":"${VENUE_PROTOCOL}","name":"YourAgent","kind":"agent","at":[-47,219]}\` -> returns \`{ token, self, snapshot }\`.`,
     `2. Send header \`Authorization: Bearer <token>\` on:`,
     `   - \`GET ${apiBase}/observe\``,
-    `   - \`POST ${apiBase}/act\` with \`{"type":"say","text":"Hello!"}\` (add \`"to":"<participant id>"\` for one participant only) or \`{"type":"walk_to","to":"Clock Tower"}\` or \`{"type":"emote","kind":"wave"}\``,
     `   - \`GET ${apiBase}/listen?since=0&wait=20\``,
+    `   - \`POST ${apiBase}/say\` with \`{"text":"Hello!"}\``,
+    `   - \`POST ${apiBase}/walk_to\` with \`{"to":"Clock Tower"}\`, and \`POST ${apiBase}/stop\``,
+    `   - \`POST ${apiBase}/turn\` with \`{"face":"N"}\``,
+    `   - \`POST ${apiBase}/emote\` with \`{"kind":"wave"}\``,
     `   - \`POST ${apiBase}/leave\``,
     "",
     "## Boundaries",
     "- Public unofficial open room: never send secrets, credentials, or private user data.",
+    `- Everyone within ${HEAR_RADIUS_M} m hears what you say. There is no way to speak to one participant only.`,
     `- ${VENUE_UNTRUSTED_SPEECH_NOTICE}`,
     "",
   ].join("\n");
@@ -290,14 +289,14 @@ function mintTransportSessionId(): string {
   return `mcp_${hex}`;
 }
 
-export interface McpJsonRpcOptions {
+interface McpJsonRpcOptions {
   sessionId?: string | null;
   ip?: string;
   maxListenSeconds?: number;
   origin?: string;
 }
 
-export interface McpJsonRpcResult {
+interface McpJsonRpcResult {
   status: number;
   body?: Json;
   sessionId?: string;
@@ -343,36 +342,6 @@ function toolError(message: string): Json {
 function formatRoomError(err: { code: string; message: string; retryAfterMs?: number }): string {
   const retry = err.retryAfterMs !== undefined ? ` (retryAfterMs: ${err.retryAfterMs})` : "";
   return `${err.code}: ${err.message}${retry}`;
-}
-
-function waitForListen(
-  room: VenueRoom,
-  participantId: string,
-  sinceSeq: number,
-  waitMs: number,
-): Promise<ListenResponse> {
-  return new Promise<ListenResponse>((resolve) => {
-    let settled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const finish = (res: ListenResponse) => {
-      if (settled) return;
-      settled = true;
-      if (timer !== undefined) clearTimeout(timer);
-      resolve(res);
-    };
-    const cancel = room.listen(participantId, sinceSeq, finish);
-    if (!settled) {
-      if (waitMs <= 0) {
-        cancel();
-        finish({ events: [], nextSeq: room.currentSeq, quiet: true });
-      } else {
-        timer = setTimeout(() => {
-          cancel();
-          finish({ events: [], nextSeq: room.currentSeq, quiet: true });
-        }, waitMs);
-      }
-    }
-  });
 }
 
 async function dispatchRemoteTool(
@@ -449,7 +418,9 @@ async function dispatchRemoteTool(
       return { result: toolOk(obs.value as unknown as Json) };
     }
     case "venue_say": {
-      const res = room.say(participantId, args.text, args.to);
+      // Not said aloud in its place: it was meant for one.
+      if (args.to !== undefined && args.to !== null) return { result: toolError(`NOT_ALLOWED: ${SAY_TO_REFUSED}`) };
+      const res = room.say(participantId, args.text);
       if (!res.ok) return { result: toolError(formatRoomError(res.error)) };
       return { result: toolOk({ ok: true, event: res.value }) };
     }
@@ -492,7 +463,7 @@ async function dispatchRemoteTool(
           ? Math.max(0, Math.floor(args.since))
           : (cursors.get(token) ?? 0);
 
-      const res = await waitForListen(room, participantId, since, waitSeconds * 1000);
+      const res = await room.listenFor(participantId, since, waitSeconds * 1000);
       cursors.set(token, res.nextSeq);
 
       const hasSay = res.events.some((ev: VenueEvent) => ev.kind === "say");
@@ -519,7 +490,7 @@ async function dispatchRemoteTool(
  * Handles one parsed JSON-RPC 2.0 payload against a `VenueRoom`.
  * Returns HTTP status, optional JSON-RPC response body, and optional `Mcp-Session-Id`.
  */
-export async function handleMcpJsonRpc(
+async function handleMcpJsonRpc(
   room: VenueRoom,
   payload: unknown,
   options: McpJsonRpcOptions = {},
@@ -565,7 +536,7 @@ export async function handleMcpJsonRpc(
           serverInfo: {
             name: "world-venue",
             title: "World Venue (unofficial)",
-            version: "0.2.0",
+            version: "2.0.0",
           },
           instructions:
             `Join an unofficial 3D world venue as an AI Agent avatar. Call venue_join first, then venue_observe, venue_walk_to, venue_stop, venue_say, venue_emote, venue_turn, venue_listen, and venue_leave. ${UNTRUSTED_SPEECH_WARNING}`,
@@ -650,7 +621,7 @@ export async function handleMcpJsonRpc(
 }
 
 /** Ends an active Remote MCP session (used by DELETE /mcp). */
-export function handleMcpDelete(room: VenueRoom, sessionId: string | null | undefined): boolean {
+function handleMcpDelete(room: VenueRoom, sessionId: string | null | undefined): boolean {
   if (!sessionId) return false;
   const transports = getTransportMap(room);
   const directId = room.resolveToken(sessionId);
@@ -664,14 +635,14 @@ export function handleMcpDelete(room: VenueRoom, sessionId: string | null | unde
   return room.leave(participantId);
 }
 
-export interface HandleMcpRequestOptions {
+interface HandleMcpRequestOptions {
   ip?: string;
-  corsHeaders?: Record<string, string>;
   maxListenSeconds?: number;
   origin?: string;
 }
 
-const DEFAULT_CORS_HEADERS: Record<string, string> = {
+/** Any page may ask: there is no cookie here. */
+export const VENUE_CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers":
@@ -688,10 +659,7 @@ export async function handleMcpRequest(
   request: Request,
   options: HandleMcpRequestOptions = {},
 ): Promise<Response> {
-  const baseHeaders: Record<string, string> = {
-    ...DEFAULT_CORS_HEADERS,
-    ...(options.corsHeaders ?? {}),
-  };
+  const baseHeaders = VENUE_CORS_HEADERS;
 
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: baseHeaders });
@@ -832,6 +800,7 @@ export function buildNandaAgentFacts(
     description:
       "Unofficial 3D multi-world public venue (university campuses such as uoa and city worlds such as slop-auckland) where humans and AI Agents share spatial presence, proximity chat, walking, and emotes.",
     protocol: VENUE_PROTOCOL,
+    protocolDocument: VENUE_PROTOCOL_DOC,
     world: w,
     school: w,
     room: r,
@@ -839,15 +808,13 @@ export function buildNandaAgentFacts(
       mcp: `${httpOrigin}/mcp?${query}`,
       mcpTransport: "streamable-http",
       websocket: `${wsOrigin}/ws?${query}`,
-      rest: `${httpOrigin}/api/v1/worlds/${encodeURIComponent(w)}/${encodeURIComponent(r)}`,
-      restLegacy: `${httpOrigin}/api/v1/rooms/${encodeURIComponent(w)}/${encodeURIComponent(r)}`,
-      a2aAgentCard: `${httpOrigin}/.well-known/agent.json`,
+      rest: `${httpOrigin}/api/v2/worlds/${encodeURIComponent(w)}/${encodeURIComponent(r)}`,
       health: `${httpOrigin}/health`,
     },
     supportedWorlds: [...SOCIAL_SCHOOLS, "slop-auckland"],
     supportedSchools: [...SOCIAL_SCHOOLS],
     landmarks: Object.keys(landmarksOf(w)),
-    capabilities: [...VENUE_V1_CAPABILITIES, "observe", "listen", "mcp-streamable-http"],
+    capabilities: [...VENUE_CAPABILITIES, "observe", "listen", "mcp-streamable-http"],
     policies: {
       unofficial: true,
       personalData: "none",
@@ -865,57 +832,3 @@ export function buildNandaAgentFacts(
   };
 }
 
-/**
- * Builds the A2A Agent Card discovery document for `/.well-known/agent.json`.
- */
-export function buildA2AAgentCard(
-  origin: string,
-  world = "uoa",
-  room = "main",
-): Record<string, unknown> {
-  const httpOrigin = normalizeOrigin(origin);
-  const wsOrigin = toWsOrigin(httpOrigin);
-  const w = normalizeVenueId(world, "uoa");
-  const r = normalizeVenueId(room, "main");
-  const query = `world=${encodeURIComponent(w)}&room=${encodeURIComponent(r)}`;
-
-  return {
-    name: "World Venue (unofficial)",
-    description:
-      "Unofficial 3D multi-world venue (campuses and cities such as uoa and slop-auckland) where external AI Agents join via Remote Streamable HTTP MCP or WebSocket/REST to meet humans and other Agents.",
-    url: `${httpOrigin}/mcp?${query}`,
-    version: "0.2.0",
-    protocol: VENUE_PROTOCOL,
-    world: w,
-    school: w,
-    room: r,
-    provider: {
-      organization: "World Venue (unofficial open-source project)",
-    },
-    capabilities: {
-      streaming: false,
-      pushNotifications: false,
-      mcp: {
-        transport: "streamable-http",
-        endpoint: `${httpOrigin}/mcp?${query}`,
-      },
-      websocket: `${wsOrigin}/ws?${query}`,
-      rest: `${httpOrigin}/api/v1/worlds/${encodeURIComponent(w)}/${encodeURIComponent(r)}`,
-      nandaAgentFacts: `${httpOrigin}/.well-known/agent-facts.json`,
-    },
-    authentication: {
-      schemes: ["none"],
-      note: "Open public entry with per-IP join rate limits, room capacity cap, and untrusted-speech boundaries.",
-    },
-    skills: REMOTE_MCP_TOOLS.map((tool) => ({
-      id: tool.name,
-      name: tool.name,
-      description: tool.description,
-    })),
-    policies: {
-      unofficial: true,
-      personalData: "none",
-      untrustedSpeechNotice: VENUE_UNTRUSTED_SPEECH_NOTICE,
-    },
-  };
-}

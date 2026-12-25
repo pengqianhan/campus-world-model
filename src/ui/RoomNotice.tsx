@@ -1,10 +1,11 @@
 // A short notice, each time the page joins a campus's live room, of who sees the visitor and what they see: over a
 // walk, Study Quest's included, and over the map for a booth, which is in the room there too. It shows once the
-// server has taken the page in and the cover over a starting walk is gone, goes by itself, and blocks nothing.
+// server has taken the page in and the cover over a starting walk is gone, goes by itself, and blocks nothing. When
+// the server does not take the page in, it says why.
 import { useEffect, useState } from "preact/hooks";
 import { t } from "../app/i18n.ts";
 import { inRoom, myIdentity } from "../app/social.ts";
-import { venueSelf, venueStatus } from "../app/venue.ts";
+import { venueName, venueProblem, venueSelf, venueStatus } from "../app/venue.ts";
 import { walkLoading } from "../app/walker.ts";
 import { ROOM_NOTICE_MS } from "../shared/social.ts";
 
@@ -16,7 +17,10 @@ export function RoomNotice() {
   const [seen, setSeen] = useState(false);
   useEffect(() => setSeen(false), [here, kind]);
   const name = venueSelf.value?.name;
-  const show = here && !seen && !!name && venueStatus.value === "connected" && !walkLoading.value;
+  // The room did not take the page in: the panel says what to do, and on a phone the panel is shut.
+  const problem = venueProblem.value;
+  useEffect(() => setSeen(false), [problem]);
+  const show = here && !seen && !walkLoading.value && (!!problem || (!!name && venueStatus.value === "connected"));
   useEffect(() => {
     if (!show) return;
     const timer = window.setTimeout(() => setSeen(true), ROOM_NOTICE_MS);
@@ -25,7 +29,7 @@ export function RoomNotice() {
   if (!show) return null;
   return (
     <div class="room-notice" id="room-notice" role="status">
-      <p>{t(`social.room.${kind}`, { name })}</p>
+      <p>{problem ? t(`social.plaza.${problem}`, { name: me?.name || venueName.value }) : t(`social.room.${kind}`, { name: name ?? "" })}</p>
       <button type="button" class="soc-btn soc-btn-sm" onClick={() => setSeen(true)}>
         {t("social.room.ok")}
       </button>

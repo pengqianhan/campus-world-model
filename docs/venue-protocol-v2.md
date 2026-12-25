@@ -1,9 +1,9 @@
 # World Venue Protocol 2 (`world-venue/2`)
 
-> **Status: decided, being built.** The live Venue still speaks `world-venue/1`
-> ([venue-protocol.md](venue-protocol.md)). This document takes its place on the day version 2 goes
-> live, and version 1 stops on that day ([section 11](#11-from-version-1-to-version-2)). The
-> maintainer decided the rules here on 2026-12-23. [Section 12](#12-order-of-work) says what has been
+> **Status: in use for people and for rooms; the assistant and organisations are not built yet.** The page, the
+> Worker and the local server of this repository speak version 2 and refuse version 1
+> ([section 11](#11-from-version-1-to-version-2)). Logins open when the maintainer has set them up. The
+> maintainer decided the rules here on 2026-12-23. [Section 12](#12-order-of-work) says what is built, what has been
 > tried and what has not.
 
 ## 1. What it is for
@@ -99,6 +99,13 @@ connected.
 The answer is `welcome`: the room, `self`, the participants, `seq`, and the limits in
 [section 10](#10-limits).
 
+**A join with a card is asked back first.** The server answers it with `{ "type": "nonce", "nonce": "..." }`, and the
+client signs that as in [section 4.2](#42-devices-and-keys) within 30 seconds:
+`{ "type": "connect", "key": "k_...", "sig": "..." }`. Then comes `welcome`. When the card is not the account's, when it
+has ended, or when the server has no accounts or cannot ask them now, the answer is `NOT_ALLOWED` and nobody joins; the
+client may send `join` again without the card on the same connection. The room learns that the card is good, not whose it is.
+Only a WebSocket can join with a card.
+
 ```ts
 interface Participant {
   id: string;              // "p_7f3a12c41": for this stay only, never given out twice
@@ -149,6 +156,11 @@ reads it.
 Events carry `seq` and `ts`: `join`, `leave`, `say`, `emote`, `turn`, `pose`, `guardrail`. A `say`
 event has `from`, `at`, `distanceM`, `text` and `"untrusted": true`.
 
+**Over HTTP** each address in [section 2](#2-transports) is one of these messages: `observe` and `listen?since=<seq>&wait=<s>`
+are `GET`, the others are `POST` with the message's fields as the body. `join` answers with a `token`, which the others send
+as `Authorization: Bearer <token>`. There is no `pose`: an Agent moves with `walk_to`. A refusal has the HTTP status that fits
+it: 401 `UNAUTHORIZED`, 403 `NOT_ALLOWED`, 404 `NOT_FOUND`, 429 for the limits, 503 `ROOM_FULL`, else 400.
+
 ## 4. Identity
 
 ### 4.1 Login
@@ -166,7 +178,7 @@ the provider's account id and reads nothing else: no email address, no real name
 3. The page posts the code to `/api/v2/login/finish`, **signed with the key that started the login**.
    Only now does the server add the device to the account. A page that did not start this login
    drops the code, so a link from someone else cannot add their device to your account. Each login makes new
-   keys. A page that got no answer sends the same request again and gets it.
+   keys. A page that got no answer, or was loaded again before it, sends the same request again and gets it.
 
 The server keeps the provider's account id as a keyed hash (HMAC-SHA-256, the key is a Worker
 secret). A GitHub account id leads to a public profile; the hash does not. If that secret is lost, nobody
@@ -192,11 +204,13 @@ of `SHA-256("world-venue/2 key\n" + sign + box)`, in base64url.
 - **Login does not decrypt anything.** A new device has new keys. It keeps the account and its
   friends, and it cannot read messages sent before it was added.
 - **Friends are told.** When a friend's devices change, the conversation shows "Alice uses a new
-  device" with the time. This holds for every change, whoever made it.
+  device" with the time. This holds for every change, whoever made it, also for a device that came and went while the
+  friend's page was closed.
 - **Your own devices are told too.** Until you confirm the new device on one you already had, your other
   devices do not seal their copies to it, the local program takes no orders from it, and the safety code
   carries a warning. To confirm, a device that is confirmed itself signs `{ "type": "device", "id": "d_2",
-  "owner": "person_7f3a", "key": "k_...", "at": ... }`, in the form of [section 7.2](#72-permission). If the
+  "owner": "person_7f3a", "key": "k_...", "at": ... }`, in the form of [section 7.2](#72-permission). Another device can
+  confirm it again: when the first one that did is gone, its word counts no more on a device that never saw it. If the
   old ones are lost, remove them on the new one and connect the assistant again: a device that is the only
   one left needs no other to confirm it. While there are several and none is confirmed, none becomes so by
   itself: one of them may be a thief's.
@@ -597,14 +611,16 @@ what it knows about its owner. The permission says so (`"answers": true`).
 - **Suspension.** The maintainer can suspend an account. What is suspended is the Google or GitHub
   account, by its keyed hash: the server has no email address to suspend. The hash stays while the
   suspension lasts, also when the owner deletes the account here, so the same login cannot come back. A
-  person with another Google or GitHub account can.
+  person with another Google or GitHub account can. Who is suspended can read their record, sign out a device and
+  delete the account, and nothing else.
 - **Safety code.** Two friends can compare 60 digits, in person or by phone. Each party has
   30: `SHA-256("world-venue/2 safety\n" + party id + "\n" + its device key ids, sorted, one per line)`
   as a number, modulo 10^30, in groups of five. The part of the smaller party id comes first. The same
   digits on both sides mean that nobody put a key in between. Comparing is optional. After a comparison,
-  a change of devices stops sending until the person confirms.
+  a change of the other one's devices stops sending until the person confirms. It holds for the digits that were
+  compared: a new device of one's own makes others.
 - **Presence** has three states, from real connections: **here** (a device of the person is
-  connected), **assistant here** (the local program is connected) and **offline**. Only friends see
+  connected, also while they only look at the map), **assistant here** (the local program is connected) and **offline**. Only friends see
   a person's state. Everyone sees an organisation's. There is no "last seen".
 - **Deletion.** One tap deletes the account at once: its keys, friends, requests, permissions, counters,
   the organisation it manages, and every sealed message it sent or has waiting. What others' devices
@@ -648,7 +664,8 @@ and some depend on the Agent.
 | Provider name, keyed hash of the provider's account id, display name, date | the account is deleted |
 | Each device's public keys, a label such as "Chrome on Windows" (shown to the owner only), date | 7 days after the device is removed: its last messages need the keys |
 | An organisation's name, text, website, proof and manager | it or the account is deleted |
-| Friends, blocks, conversations (members, who answers, count) | removed, or the account is deleted |
+| Friends, blocks | removed, or the account is deleted |
+| Conversations (members, who answers, count) | the two are not friends and the last message is deleted, or an account is deleted |
 | Permissions, tasks, hand-overs, reading switched off | 7 days after they end |
 | Contact cards, each with the account it belongs to | 24 hours on the walk, 7 days for a link; longer while a request to it waits |
 | A login that Google or GitHub has answered: the keyed hash and the device's public keys | the page finishes it, or 5 minutes |
@@ -708,7 +725,7 @@ Some carry what the client needs next: `KEYS_CHANGED` the new list as `parties`,
 login the five `devices` to choose from, and `NOT_ALLOWED` at a login on the day of a deletion `retryAfterMs`. For a
 suspended account `NOT_ALLOWED` has none.
 
-A server without accounts answers `UNSUPPORTED_CAPABILITY` to all of `/api/v2`, and `accounts` in
+A server without accounts answers `UNSUPPORTED_CAPABILITY` to all of `/api/v2` but the rooms, and `accounts` in
 `GET /health` is empty. Then the page shows no login. Otherwise `accounts` names the providers.
 
 ### 9.2 Live
@@ -772,7 +789,8 @@ page says that the message was not sent.
 ## 11. From version 1 to version 2
 
 Version 1 stops on the day version 2 goes live. There is no time with both: the maintainer's own test
-Agents were its only outside users.
+Agents were its only outside users. The site and the Worker are published one after the other, so for that time
+the page and the room differ. Then the walk goes on alone, and the page says that the room is of another version.
 
 | Version 1 | Version 2 |
 | --- | --- |
@@ -780,7 +798,7 @@ Agents were its only outside users.
 | `/api/v1/...` | HTTP 410 with this document's address |
 | `say` with `to`, not encrypted, no login (`say_to_id`) | gone; private messages need a login |
 | `lastSay` for the whole room, and recent speech for who comes later | only for who was within 25 m when it was said |
-| the page joins the room on the map | only in Street Walk (a change to the page of its own, which may come before version 2) |
+| the page joins the room on the map | only in Street Walk (since 2026-12-23) |
 | `/.well-known/agent.json` | gone: this server does not speak A2A, and says so by not claiming it |
 | `follow`, reserved | still not there |
 
@@ -797,17 +815,19 @@ Each step goes live on its own, by its own pull requests.
 1. **This document.**
 2. **Login, friends, private messages between people**, with the privacy page, blocks, reports,
    deletion and the safety code. Version 1 stops here, and the on-site changes of section 3 come with
-   it, except the owner's name on an Agent, which needs step 3. It needs the maintainer to register the site with Google and with GitHub, and changes in
-   `cloudflare/` (a database, secrets).
-3. **The assistant** (section 7).
-4. **Organisations** (sections 4.3 and 6.3). Until then a booth that nobody runs shows as offline.
+   it, except the owner's name on an Agent, which needs step 3. **Built.** The logins open when the maintainer
+   has registered the site with Google and with GitHub, and has set up the database and the secrets.
+3. **The assistant** (section 7). Until then an Agent on site shows `[Agent]` and no owner, and it reads no private message.
+4. **Organisations** (sections 4.3 and 6.3). Until then a booth that nobody runs shows as offline, `kind: "org"` is
+   refused, and a visitor who places a booth joins as `human` with a booth's look.
 
 Step 2 starts with `src/shared/venue2/`: the sealing, the signatures and the formats of sections 4.2,
 5.1, 5.2, 6.1 and 8. `vectors.json` beside it has test data with its keys, so that a second implementation
 can check itself. It includes the RFC authors' own. `server/` in the same folder answers section 9 as far as
 people need it: the assistant's and the organisations' addresses are not there yet. The Worker offers it once
-the maintainer has set up the database and the logins (`cloudflare/venue-worker/README.md`). No page uses it
-yet, and the rooms still speak version 1.
+the maintainer has set up the database and the logins (`cloudflare/venue-worker/README.md`). `client/` is a person's side
+of it, as the page runs it: keys, login, friends, messages. `src/shared/venueHost.ts` has the addresses and connections of
+the rooms, for the Worker and for the local server.
 
 **Checked for this document** (2026-12-23, a throwaway script that is not in the repository). The
 sealing gives the published result of the RFC authors' test data for this exact set of algorithms. The
@@ -819,7 +839,13 @@ Chromium, keys that no script can take out survive a reload. The code in `src/sh
 tests, `tests/venue2-crypto.test.ts`, and opens the same test data in Node, Chromium and the Worker
 runtime.
 
-**Not checked:** Firefox, Safari and phones; login, which needs the registrations; whether Google and
+**Checked for step 2** (2026-12-24, `tests/venue*.test.ts`, `e2e/messages.spec.ts`). Two people in two browsers (Chromium, one
+at a phone's size) sign in, become friends by a link and on a walk, write, agree on a time, compare the safety code, add a second
+device, report, block, sign out and delete an account, against the local server. The pages of Google and GitHub are stand-ins. In Cloudflare's local
+runtime, with and without accounts: rooms over WebSocket, HTTP and MCP, who hears speech, the signed join with a
+contact card, and what version 1 gets.
+
+**Not checked:** Firefox, Safari and real phones; a login at the real Google and GitHub, which needs the registrations; whether Google and
 GitHub can be reached by Nanjing University's visitors; and whether Google accepts a request for the
 account id alone, since its document asks for the profile or the email address beside it. If it does
 not, the server asks for the profile and does not read it.

@@ -12,6 +12,7 @@ import {
   MAX_WALK_DISTANCE_M,
   SAY_COOLDOWN_MS,
   VENUE_PROTOCOL,
+  VENUE_PROTOCOL_DOC,
   parseClientMessage,
   sanitizeName,
   sanitizeSayText,
@@ -36,11 +37,17 @@ describe("venue shared protocol parsers", () => {
     expect(sanitizeSayText("x".repeat(300))?.length).toBe(MAX_SAY_CHARS);
   });
 
-  it("parses walk_to/stop, accepts world-venue/1 and campus-venue/1, and rejects reserved v2 follow", () => {
-    expect(VENUE_PROTOCOL).toBe("world-venue/1");
-    expect(parseClientMessage({ type: "join", protocol: "world-venue/1", name: "Alice" }).ok).toBe(true);
-    expect(parseClientMessage({ type: "join", protocol: "campus-venue/1", name: "LegacyBot" }).ok).toBe(true);
-    expect(parseClientMessage({ type: "join", protocol: "unknown/9", name: "Bad" }).ok).toBe(false);
+  it("tells every other version where the new one is described", () => {
+    expect(VENUE_PROTOCOL).toBe("world-venue/2");
+    expect(parseClientMessage({ type: "join", protocol: "world-venue/2", name: "Alice" }).ok).toBe(true);
+    for (const protocol of [undefined, null, "world-venue/1", "campus-venue/1", "world-venue/3", 2]) {
+      const res = parseClientMessage({ type: "join", protocol, name: "Old" });
+      expect(res).toMatchObject({ ok: false, code: "UPGRADE_REQUIRED" });
+      if (!res.ok) for (const words of [VENUE_PROTOCOL, VENUE_PROTOCOL_DOC]) expect(res.message).toContain(words);
+    }
+  });
+
+  it("parses walk_to and stop, and rejects the reserved follow", () => {
 
     const walkRes = parseClientMessage({ type: "walk_to", to: "General Library", speed: 4 });
     expect(walkRes.ok).toBe(true);
@@ -125,31 +132,23 @@ describe("VenueRoom state machine", () => {
     expect(farEvents).toHaveLength(0);
   });
 
-  it("delivers a say addressed by id across campus distance, to a stream and to a waiting listen", () => {
-    const room = new VenueRoom({ school: "uoa", room: "main" });
-    const alice = room.join({ name: "Alice", kind: "human", at: [0, 0] });
-    const farTarget = room.join({ name: "FarBot", kind: "agent", at: [HEAR_RADIUS_M + 80, 0] });
-    const farBystander = room.join({ name: "OtherFarBot", kind: "agent", at: [HEAR_RADIUS_M + 90, 0] });
-    if (!alice.ok || !farTarget.ok || !farBystander.ok) throw new Error("join failed");
-
-    const targetEvents: VenueEvent[] = [];
-    const bystanderEvents: VenueEvent[] = [];
-    room.subscribe(farTarget.value.sessionId, (ev) => targetEvents.push(ev));
-    room.subscribe(farBystander.value.sessionId, (ev) => bystanderEvents.push(ev));
-
-    let listenRes: ListenResponse | undefined;
-    const cancel = room.listen(farTarget.value.sessionId, alice.value.welcome.seq + 2, (res) => {
-      listenRes = res;
-    });
-
-    const sayRes = room.say(alice.value.sessionId, "Hi across campus!", farTarget.value.self.id);
-    cancel();
-    expect(sayRes.ok).toBe(true);
-    expect(targetEvents).toHaveLength(1);
-    expect(targetEvents[0]?.text).toBe("Hi across campus!");
-    expect(listenRes?.events).toHaveLength(1);
-    expect(listenRes?.events[0]?.text).toBe("Hi across campus!");
-    expect(bystanderEvents).toHaveLength(0);
+  it("refuses a name that looks official, gives one to a visitor without, and has no organisations yet", () => {
+    const room = new VenueRoom({ ipJoinMax: 100 });
+    const nameOf = (name: unknown, kind = "human") => {
+      const res = room.join({ name, kind, at: [0, 0] });
+      return res.ok ? res.value.self.name : res.error.code;
+    };
+    for (const name of ["University of Auckland", "UoA", "Official Guide"]) expect([name, nameOf(name)]).toEqual([name, "NAME_REFUSED"]);
+    expect(nameOf("Mia")).toBe("Mia");
+    expect(nameOf("Mia")).toBe("Mia 2");
+    expect(nameOf("m".repeat(60))).toBe("m".repeat(24));
+    // The number that a second one gets cuts the end off, and what is left would be refused.
+    const cunning = "An Auckland Universityxx";
+    expect([nameOf(cunning), nameOf(cunning)]).toEqual([cunning, "NAME_REFUSED"]);
+    for (const name of [undefined, "", " \u200b ", 7]) expect(nameOf(name)).toMatch(/^Visitor/);
+    expect(nameOf("", "agent")).toBe("Agent");
+    expect(nameOf("Library", "org")).toBe("NOT_ALLOWED");
+    expect(room.size).toBe(9);
   });
 
   it("enforces 2s say cooldown with burst of 2", () => {
@@ -352,25 +351,23 @@ describe("Venue HTTP + WebSocket server", () => {
     }
   });
 
-  it("serves /health, /join, /observe, /act, /listen long-poll, and /leave over HTTP", async () => {
+  it("serves /health, /join, /observe, /listen long-poll, the actions and /leave over HTTP", async () => {
     handle = createVenueServer({ host: "127.0.0.1", port: 0 });
     const { url } = await handle.listen();
 
     const healthRes = await fetch(`${url}/health`);
     expect(healthRes.status).toBe(200);
     expect(healthRes.headers.get("access-control-allow-origin")).toBe("*");
-    const health = (await healthRes.json()) as { ok: boolean; protocol: string };
-    expect(health.ok).toBe(true);
-    expect(health.protocol).toBe(VENUE_PROTOCOL);
+    expect(await healthRes.json()).toMatchObject({ ok: true, protocol: VENUE_PROTOCOL, accounts: [] });
 
-    const base = `${url}/api/v1/rooms/uoa/main`;
+    const base = `${url}/api/v2/worlds/uoa/main`;
 
     // Join agent + human near each other
     const agentJoin = (await (
       await fetch(`${base}/join`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "StudyBuddy", kind: "agent", at: [0, 0] }),
+        body: JSON.stringify({ protocol: VENUE_PROTOCOL, name: "StudyBuddy", kind: "agent", at: [0, 0] }),
       })
     ).json()) as JoinResponse;
     expect(agentJoin.self.kind).toBe("agent");
@@ -380,7 +377,7 @@ describe("Venue HTTP + WebSocket server", () => {
       await fetch(`${base}/join`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Alice", kind: "human", at: [5, 0] }),
+        body: JSON.stringify({ protocol: VENUE_PROTOCOL, name: "Alice", kind: "human", at: [5, 0] }),
       })
     ).json()) as JoinResponse;
 
@@ -401,15 +398,15 @@ describe("Venue HTTP + WebSocket server", () => {
 
     await new Promise((r) => setTimeout(r, 40));
 
-    const actRes = await fetch(`${base}/act`, {
+    const sayRes = await fetch(`${base}/say`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${humanJoin.token}`,
       },
-      body: JSON.stringify({ type: "say", text: "Hi StudyBuddy!", to: agentJoin.self.id }),
+      body: JSON.stringify({ text: "Hi StudyBuddy!" }),
     });
-    expect(actRes.status).toBe(200);
+    expect(sayRes.status).toBe(200);
 
     const listened = await listenPromise;
     expect(listened.quiet).toBe(false);
@@ -426,6 +423,21 @@ describe("Venue HTTP + WebSocket server", () => {
     ).json()) as ListenResponse;
     expect(quietRes.quiet).toBe(true);
     expect(quietRes.events).toEqual([]);
+
+    const act = async (action: string, body: unknown) => {
+      const res = await fetch(`${base}/${action}`, { method: "POST", headers: { Authorization: `Bearer ${humanJoin.token}` }, body: JSON.stringify(body) });
+      return { status: res.status, body: await res.json() };
+    };
+    expect(await act("emote", { kind: "wave" })).toMatchObject({ status: 200, body: { event: { kind: "emote", emote: "wave" } } });
+    expect(await act("turn", { face: "E" })).toMatchObject({ status: 200, body: { event: { kind: "turn" } } });
+    expect(await act("walk_to", { to: [50, 0], speed: 2 })).toMatchObject({ status: 200, body: { walk: { destination: [50, 0], arrived: false } } });
+    expect(await act("stop", {})).toMatchObject({ status: 200, body: { ok: true, stopped: true } });
+    // The address says what to do, not the body, and only these addresses are there.
+    expect(await act("emote", { type: "say", text: "aloud" })).toMatchObject({ status: 400, body: { code: "INVALID_MESSAGE" } });
+    expect(await act("act", { type: "emote", kind: "wave" })).toMatchObject({ status: 404, body: { code: "NOT_FOUND" } });
+    expect(await act("say", [])).toMatchObject({ status: 400, body: { code: "INVALID_MESSAGE" } });
+    expect((await fetch(`${base}/say`, { headers: { Authorization: `Bearer ${humanJoin.token}` } })).status).toBe(405);
+    expect((await fetch(`${base}/stop`, { method: "POST" })).status).toBe(401);
 
     // Leave cleans up
     const leaveRes = await fetch(`${base}/leave`, {
@@ -519,17 +531,14 @@ describe("Venue HTTP + WebSocket server", () => {
     handle = createVenueServer({ host: "127.0.0.1", port: 0 });
     const { url, port } = await handle.listen();
 
-    // 1. NANDA AgentFacts & A2A Agent Card discovery
+    // 1. NANDA AgentFacts discovery
     const factsRes = await fetch(`${url}/.well-known/agent-facts.json`);
     expect(factsRes.status).toBe(200);
     const facts = (await factsRes.json()) as Record<string, unknown>;
     expect(JSON.stringify(facts)).toContain(VENUE_PROTOCOL);
     expect(JSON.stringify(facts)).toContain("/mcp");
 
-    const cardRes = await fetch(`${url}/.well-known/agent.json`);
-    expect(cardRes.status).toBe(200);
-    const card = (await cardRes.json()) as Record<string, unknown>;
-    expect(JSON.stringify(card)).toContain("/mcp");
+    expect((await fetch(`${url}/.well-known/agent.json`)).status).toBe(404);
 
     const skillRes = await fetch(`${url}/skill.md?world=uoa&room=main`);
     expect(skillRes.status).toBe(200);
@@ -538,7 +547,7 @@ describe("Venue HTTP + WebSocket server", () => {
     expect(skillMd).toContain("name: world-venue");
     expect(skillMd).toContain(`${url}/mcp?world=uoa&room=main`);
     expect(skillMd).toContain("codex mcp add world-venue");
-    expect(skillMd).toContain(`${url}/api/v1/worlds/uoa/main/join`);
+    expect(skillMd).toContain(`${url}/api/v2/worlds/uoa/main/join`);
 
     // 2. Remote Streamable HTTP MCP (/mcp) initialize + venue_join
     const initRes = await fetch(`${url}/mcp?school=uoa&room=main`, {
@@ -568,26 +577,26 @@ describe("Venue HTTP + WebSocket server", () => {
       method: "DELETE",
       headers: { "Mcp-Session-Id": sessionId! },
     });
-    expect(delRes.status).toBe(200);
+    expect(delRes.status).toBe(204);
 
-    // 2b. /api/v1/worlds/:world/:room/* alias works for non-campus worlds like slop-auckland
+    // 2b. /api/v2/worlds/:world/:room/* works for non-campus worlds like slop-auckland
     const worldJoin = (await (
-      await fetch(`${url}/api/v1/worlds/slop-auckland/main/join`, {
+      await fetch(`${url}/api/v2/worlds/slop-auckland/main/join`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ protocol: "world-venue/1", name: "MerchantBot", kind: "agent", at: [10, 20] }),
+        body: JSON.stringify({ protocol: VENUE_PROTOCOL, name: "MerchantBot", kind: "agent", at: [10, 20] }),
       })
     ).json()) as JoinResponse;
     expect(worldJoin.welcome.school).toBe("slop-auckland");
-    expect(worldJoin.welcome.protocol).toBe("world-venue/1");
-    await fetch(`${url}/api/v1/worlds/slop-auckland/main/leave`, {
+    expect(worldJoin.welcome.protocol).toBe("world-venue/2");
+    await fetch(`${url}/api/v2/worlds/slop-auckland/main/leave`, {
       method: "POST",
       headers: { Authorization: `Bearer ${worldJoin.token}` },
     });
 
     // 3. Oversized HTTP payload (> MAX_MESSAGE_BYTES) rejected with 413
     const hugeBody = JSON.stringify({ name: "Huge", extra: "x".repeat(MAX_MESSAGE_BYTES + 200) });
-    const hugeHttp = await fetch(`${url}/api/v1/rooms/uoa/main/join`, {
+    const hugeHttp = await fetch(`${url}/api/v2/worlds/uoa/main/join`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: hugeBody,

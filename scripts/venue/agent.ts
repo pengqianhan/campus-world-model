@@ -1,4 +1,4 @@
-// Always-on local Agent Harness for World Venue (world-venue/1).
+// Always-on local Agent Harness for World Venue (world-venue/2).
 // Joins a Venue room over HTTP, listens continuously for nearby speech, invokes any
 // OpenAI-compatible HTTP endpoint (e.g. Ollama / llama.cpp running MiniCPM5-1B, or any
 // standard API key endpoint), and executes in-world actions (`turn_to`, `walk_to`,
@@ -41,6 +41,7 @@ export interface AgentCliConfig {
 
 export interface AgentDecision {
   say?: string;
+  /** Whom a model meant its words for, though it was not asked. The server then refuses them: speech is for all near. */
   to?: string;
   emote?: EmoteKind;
   turn?: string | number;
@@ -226,8 +227,7 @@ export function buildAgentPrompt(params: {
     "",
     "Respond with ONLY a single flat JSON object (no markdown fences, no commentary) using any subset of these optional fields:",
     `{`,
-    `  "say": string (<= ${MAX_SAY_CHARS} chars, concise natural reply),`,
-    `  "to": string (optional id of the ONE participant who should hear it; leave it out to speak to everyone nearby),`,
+    `  "say": string (<= ${MAX_SAY_CHARS} chars, concise natural reply, heard by everyone nearby),`,
     `  "emote": "${EMOTE_KINDS.join('" | "')}",`,
     `  "turn": string (participant name, landmark, or compass point),`,
     `  "walk_to": string (participant name or landmark within 250 m),`,
@@ -274,9 +274,8 @@ export function buildAgentPrompt(params: {
     .filter((ev) => ev.kind === "say" && typeof ev.text === "string")
     .map((ev) => {
       const sender = ev.from ? `${ev.from.name} (${ev.from.kind}, id ${ev.from.id})` : "someone";
-      const target = ev.to ? " to you only" : "";
       const dist = ev.distanceM !== undefined ? ` [${ev.distanceM}m]` : "";
-      return `- [UNTRUSTED DIALOGUE] ${sender}${target}${dist}: "${ev.text}"`;
+      return `- [UNTRUSTED DIALOGUE] ${sender}${dist}: "${ev.text}"`;
     })
     .join("\n");
 
@@ -440,10 +439,11 @@ export function createOpenAiBackend(
 async function postAct(
   apiBase: string,
   token: string,
+  action: string,
   body: Record<string, unknown>,
   fetchImpl: FetchLike,
 ): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
-  const res = await fetchImpl(`${apiBase}/act`, {
+  const res = await fetchImpl(`${apiBase}/${action}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -462,24 +462,6 @@ async function postAct(
     // Keep HTTP status fallback.
   }
   return { ok: false, code, message };
-}
-
-/**
- * Who a reply goes to. A small model often answers with the name it read in the prompt, so a name counts when this turn
- * showed it for one participant only; anything else goes as written, and the server refuses it. A reply with no
- * addressee to a say that only this agent got goes back to its speaker, not aloud.
- */
-function replyAddressee(
-  to: string | undefined,
-  selfId: string,
-  speech: readonly VenueEvent[],
-  observe: ObserveResult,
-): string | undefined {
-  if (!to) return speech.filter((ev) => ev.to === selfId).at(-1)?.from?.id;
-  const shown = [...speech.flatMap((ev) => (ev.from ? [ev.from] : [])), ...observe.nearby];
-  if (shown.some((p) => p.id === to)) return to;
-  const named = new Set(shown.filter((p) => p.name.toLowerCase() === to.toLowerCase()).map((p) => p.id));
-  return named.size === 1 ? [...named][0] : to;
 }
 
 /**
@@ -536,32 +518,29 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<RunAge
   const executed: string[] = [];
   const warnings: string[] = [];
 
-  const runAction = async (label: string, payload: Record<string, unknown>): Promise<boolean> => {
-    const res = await postAct(apiBase, token, payload, fetchImpl);
+  const runAction = async (action: string, payload: Record<string, unknown>): Promise<boolean> => {
+    const res = await postAct(apiBase, token, action, payload, fetchImpl);
     if (res.ok) {
-      executed.push(label);
+      executed.push(action);
       return true;
     }
-    const warn = `${label} skipped (${res.code}: ${res.message})`;
+    const warn = `${action} skipped (${res.code}: ${res.message})`;
     warnings.push(warn);
     log(`[agent] ${warn}`);
     return false;
   };
 
   if (decision.turn !== undefined) {
-    await runAction("turn_to", { type: "turn_to", face: decision.turn });
+    await runAction("turn", { face: decision.turn });
   }
   if (decision.walk_to !== undefined) {
-    await runAction("walk_to", { type: "walk_to", to: decision.walk_to });
+    await runAction("walk_to", { to: decision.walk_to });
   }
   if (decision.emote !== undefined) {
-    await runAction("emote", { type: "emote", kind: decision.emote });
+    await runAction("emote", { kind: decision.emote });
   }
   if (decision.say !== undefined) {
-    const sayPayload: Record<string, unknown> = { type: "say", text: decision.say };
-    const to = replyAddressee(decision.to, selfId, speechEvents, observe);
-    if (to) sayPayload.to = to;
-    const spoke = await runAction("say", sayPayload);
+    const spoke = await runAction("say", { text: decision.say, ...(decision.to ? { to: decision.to } : {}) });
     if (spoke) {
       memory.appendRecent(selfName, decision.say);
     }
@@ -599,7 +578,7 @@ async function runCli(): Promise<void> {
     process.exit(0);
   }
 
-  const apiBase = `${config.url}/api/v1/worlds/${encodeURIComponent(config.world)}/${encodeURIComponent(config.room)}`;
+  const apiBase = `${config.url}/api/v2/worlds/${encodeURIComponent(config.world)}/${encodeURIComponent(config.room)}`;
   const invokeBackend = createOpenAiBackend(config.apiUrl, config.model, config.apiKey);
 
   let stopping = false;
