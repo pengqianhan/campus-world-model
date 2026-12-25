@@ -76,19 +76,23 @@ test("beside the drone its keys show, with ascend and descend, and aboard all of
 test("the menu's map is drawn where the rise ends when a computer draws only two frames of it", async ({ page }) => {
   await open(page, `?walk=1&${QUERY}`);
   await page.waitForFunction(() => window.__walker?.ready(), undefined, { timeout: 30_000 });
-  // Two frames of the rise, then none until it is over; and how many were drawn up to there and after it.
+  // Two frames of the rise, then none until it is over; and how many were drawn when it was last seen on its way, and
+  // after it. In software one frame can take as long as the rise, which is then over before the second.
   await page.evaluate(() => {
     const scene = window.__scene as unknown as { aerialOn: boolean; aerialSettled: boolean; frames: number };
-    const seen = window as unknown as { __rise?: { during: number; after?: number } };
+    const rise: { during: number; after?: number } = { during: 0 };
+    (window as unknown as { __rise: typeof rise }).__rise = rise;
     let rising = 0;
     let over = 0;
     const look = () => {
-      if (scene.aerialOn && ++rising === 2) {
-        seen.__rise = { during: scene.frames };
-        for (const end = performance.now() + 900; performance.now() < end; );
+      if (!scene.aerialOn || !scene.aerialSettled) {
+        rise.during = scene.frames;
+        if (scene.aerialOn && ++rising === 2) for (const end = performance.now() + 900; performance.now() < end; );
+      } else if (++over === 3) {
+        rise.after = scene.frames;
+        return;
       }
-      if (seen.__rise && scene.aerialSettled && ++over === 3) seen.__rise.after = scene.frames;
-      else requestAnimationFrame(look);
+      requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
   });

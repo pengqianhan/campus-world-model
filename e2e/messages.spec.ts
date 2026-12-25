@@ -72,7 +72,8 @@ async function signIn(page: Page, name: string): Promise<void> {
   await login.locator("#account-age").check();
   await go.click();
   // The list, or the request that an invitation asked for. The login is also gone while the page is at GitHub.
-  await expect(page.locator("#account-open, #account-ask-text").first()).toBeVisible();
+  // Who signs in from a walk leaves it, comes back and has it built anew: on CI's software drawing over 30 s.
+  await expect(page.locator("#account-open, #account-ask-text").first()).toBeVisible({ timeout: 120_000 });
 }
 async function write(page: Page, text: string): Promise<void> {
   await page.locator("#chat-text").fill(text);
@@ -378,14 +379,15 @@ test("a walker who is signed in can be asked to be friends, and one who is not s
   await withAccounts(browser, baseURL!, async (people) => {
     const alex = await people.page("2001", DESKTOP);
     const kiri = await people.page("2002", DESKTOP);
+    // Both maps are drawn before anybody walks: a walk draws all the time, and in software it holds up the other page.
     await open(alex, `?${PREVIEW}`);
+    await open(kiri, `?${PREVIEW}`);
     await openMessages(alex);
     await signIn(alex, "Alex");
     await expect(panel(alex)).toContainText("No friends yet");
     await alex.locator("#view-mode-walk").click();
     await expect(alex.locator("#identity-capsule .capsule-live-dot")).toBeVisible();
 
-    await open(kiri, `?${PREVIEW}`);
     await kiri.locator("#view-mode-walk").click();
     await expect(kiri.locator("#walk-loader")).toHaveCount(0, { timeout: 60_000 });
     const walker = panel(kiri).locator(".social-list-card", { hasText: "Visitor" });
