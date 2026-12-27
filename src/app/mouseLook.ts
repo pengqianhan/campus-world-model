@@ -46,15 +46,19 @@ export function bindLookScene(s: CampusScene | undefined): void {
 
 /** Listens for the lock, the mouse and Alt; returns how to stop. */
 export function startMouseLook(): () => void {
-  const change = () => {
+  // What the browser holds now. Its event can come after a key or a move on a slow computer, so
+  // those ask first and do not go by what the page last heard.
+  const sync = () => {
     const locked = !!scene && document.pointerLockElement === scene.lookElement;
     // Granted after the visitor went to another window: the mouse is that window's.
     if (locked && !document.hasFocus()) return releaseLook();
+    if (locked === lookLocked.peek()) return;
     scene?.setMouseLook(locked);
     if (locked) lookFree.value = false;
     lookLocked.value = locked;
   };
   const move = (e: MouseEvent) => {
+    sync();
     if (lookLocked.peek()) scene?.turnMouseLook(e.movementX, e.movementY);
   };
   // Alt tapped by itself: with another key it is the browser's (Alt+Left), and it is left alone.
@@ -69,6 +73,7 @@ export function startMouseLook(): () => void {
     e.preventDefault();
     if (!altAlone) return;
     altAlone = false;
+    sync();
     if (lookLocked.peek()) {
       lookFree.value = true;
       releaseLook();
@@ -81,7 +86,7 @@ export function startMouseLook(): () => void {
     releaseLook();
   };
   const hidden = () => document.hidden && releaseLook();
-  document.addEventListener("pointerlockchange", change);
+  document.addEventListener("pointerlockchange", sync);
   document.addEventListener("mousemove", move);
   window.addEventListener("keydown", down);
   window.addEventListener("keyup", up);
@@ -94,7 +99,7 @@ export function startMouseLook(): () => void {
   return () => {
     stop();
     releaseLook();
-    document.removeEventListener("pointerlockchange", change);
+    document.removeEventListener("pointerlockchange", sync);
     document.removeEventListener("mousemove", move);
     window.removeEventListener("keydown", down);
     window.removeEventListener("keyup", up);

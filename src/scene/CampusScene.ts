@@ -2933,8 +2933,15 @@ export class CampusScene {
   /** Turns the view by the mouse's own movement, in pixels: right looks right, and up looks up. */
   turnMouseLook(dx: number, dy: number): void {
     if (!this.mouseLooking || this.aerial) return;
+    // Taken at once, not at the next frame: a ride just boarded or left, and the view's new turn.
+    const pose = this.viewWalker ? this.walkers.pose(this.viewWalker) : undefined;
+    if (pose && isVehicle(pose.ride)) this.mouseYaw = undefined;
+    else if (pose) this.mouseYaw ??= this.viewBearing(pose.heading);
     const turn = (deg: number) => (((deg + dx * MOUSE_LOOK.yaw) % 360) + 360) % 360;
-    if (this.mouseYaw !== undefined) this.mouseYaw = turn(this.mouseYaw);
+    if (this.mouseYaw !== undefined) {
+      this.mouseYaw = turn(this.mouseYaw);
+      if (pose) this.follow.yaw = this.eyes.yaw = (((this.mouseYaw - pose.heading) % 360) + 360) % 360;
+    }
     else if (this.view === "eyes") this.eyes.yaw = turn(this.eyes.yaw);
     else this.follow.yaw = turn(this.follow.yaw);
     this.mouseMovedAt = performance.now();
