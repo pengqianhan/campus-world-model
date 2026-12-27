@@ -7,6 +7,10 @@ requests.
 A change to what the site does or shows adds its line here, and the README's
 [What's new](README.md#whats-new) says it in a few words (see [docs/standards.md](docs/standards.md)).
 
+## 2026-12-27
+
+- **Mouse-look in Street Walk.** With a mouse, a click on the view locks the pointer: the mouse turns the view with no button held, and the walker goes where the view looks (A and D now step to that side, S walks back towards the camera). The Exo-Suit goes where the view looks too. On a scooter or in a car A and D still steer: the mouse only looks round, and the view returns behind the vehicle as it goes. Alt frees the cursor for the panels, and Alt or the button on screen takes it back; Esc frees it too. Touch screens, game pads and Study Quest are as before.
+
 ## 2026-12-25
 
 - **The map in Street Walk's menu goes all the way up on a slow computer too.** The menu's Map tab lifts the view into the air. A computer that drew only a frame or two in that time stopped half-way, and a click on the map did nothing. The last step is now always drawn. (#218)

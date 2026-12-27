@@ -2970,3 +2970,25 @@ select optgroup {
   background: rgba(255, 180, 84, 0.94);
   color: var(--accent-ink);
 }
+
+/* How to free the cursor under mouse-look, and the way back (WalkerPanel.tsx). */
+.walk-look {
+  position: absolute;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+/* The locked pointer is not drawn: it has no place on the screen. */
+canvas.mouse-look {
+  cursor: none !important;
+}
+
+.walk-look.is-locked {
+  pointer-events: none;
+}

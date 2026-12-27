@@ -5,6 +5,7 @@ import { useEffect } from "preact/hooks";
 import { t } from "../app/i18n.ts";
 import { ABOUT_HREF } from "./common.tsx";
 import { data, goHome, loadError, marker, night, panel, selBuilding, selRoom, webglFailed } from "../app/state.ts";
+import { startMouseLook } from "../app/mouseLook.ts";
 import { cancelPlacement, connectModalOpen, placementMode, sidebarOpen, studioOpen } from "../app/social.ts";
 import { AgentConnectModal } from "./AgentConnectModal.tsx";
 import { StatusPanel, stripOpen } from "./CampusStatus.tsx";
@@ -108,6 +109,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     const stopKeys = startWalkerKeys();
+    const stopLook = startMouseLook();
     // Opening a building or starting a walk shuts the campus panel; it opens again from the capsule.
     const stopStrip = effect(() => {
       if (selBuilding.value || walkerOn.value) stripOpen.value = false;
@@ -115,6 +117,7 @@ export function App() {
     return () => {
       stopStrip();
       stopKeys();
+      stopLook();
       window.removeEventListener("keydown", onKey);
     };
   }, []);

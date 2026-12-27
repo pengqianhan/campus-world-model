@@ -96,6 +96,8 @@ export const DRONE_TOP = 26;
 /** Metres a second the drone climbs or comes down at most, and how fast its speeds change. */
 export const DRONE_CLIMB = 8;
 const DRONE_ACCEL = 11;
+/** Degrees a second a walker driven under mouse-look comes round to the way the keys point. */
+const TOWARD_RATE = 360;
 /** Metres the drone's skids keep above whatever is under them. */
 const DRONE_CLEAR = 0.25;
 /** Metres a flight to a place keeps over the highest roof on its way. */
@@ -207,6 +209,8 @@ class Walker {
   heardUpTo = 0;
   /** Steering by hand: metres a second forward, degrees a second of turn, and flying, metres a second up. */
   drive = { forward: 0, turn: 0, climb: 0 };
+  /** Driven forward under mouse-look, the way to go: degrees clockwise of where the view looks. */
+  toward?: number;
   /** Share of the pace steered by hand that it keeps on foot: under 1 while a game slows it. */
   paceScale = 1;
   ride: Ride = "walk";
@@ -245,7 +249,7 @@ class Walker {
    * screen, each -1 to 1, and metres a second with it pushed all the way. Undefined: steered by the
    * walk's own controls, forward and round.
    */
-  stick?: { x: number; y: number; top: number };
+  stick?: { x: number; y: number; top: number; live?: boolean };
   /** The camera's bearing the stick is read against, held while it is held one way (locomotion.ts). */
   latch: Latch = newLatch();
   /** Its legs' way and speed over the ground, steered by the stick (locomotion.ts). */
@@ -954,7 +958,7 @@ export class WalkerWorld {
    * and `y` up the screen (each -1 to 1), read against the camera, and `top` metres a second with
    * it pushed all the way. Let go (0, 0), it slows to a stop. Steering by `steer` ends it.
    */
-  steerStick(name: string, x: number, y: number, top: number): void {
+  steerStick(name: string, x: number, y: number, top: number, live = false): void {
     const w = this.walkers.get(name);
     if (!w) return;
     this.driveUntil(w, performance.now());
@@ -965,7 +969,7 @@ export class WalkerWorld {
       w.yaw = w.heading;
     }
     w.drive = { forward: 0, turn: 0, climb: 0 };
-    w.stick = { x, y, top };
+    w.stick = { x, y, top, live };
     // Let go, it asks for no way at once: a walker already still is not steered again to clear it,
     // and a blow struck then would aim the way the stick last pointed.
     if (!x && !y) w.want = undefined;
@@ -1007,7 +1011,7 @@ export class WalkerWorld {
    * degrees a second of turn, and flying, metres a second up (negative down). On the scooter and in
    * the air these are what it speeds up or slows to.
    */
-  steer(name: string, forward: number, turn: number, climb = 0): void {
+  steer(name: string, forward: number, turn: number, climb = 0, toward?: number): void {
     const w = this.walkers.get(name);
     if (!w) return;
     // A key held until now counts for all the time it was held, though no frame was drawn meanwhile.
@@ -1016,6 +1020,7 @@ export class WalkerWorld {
     // Climbing or coming down by hand takes over from a take-off; going round does not.
     if (climb) this.endLift(w);
     w.drive = { forward, turn, climb: w.ride === "fly" || w.ride === "mecha" ? climb : 0 };
+    w.toward = toward;
     if (w.stick) {
       w.stick = undefined;
       w.want = undefined;
@@ -1320,6 +1325,13 @@ export class WalkerWorld {
     if (w.drive.turn) {
       w.heading = (((w.heading + w.drive.turn * dt) % 360) + 360) % 360;
       this.show(w);
+    } else if (w.toward !== undefined && w.drive.forward) {
+      const view = this.host.viewYaw?.(w.name);
+      if (view !== undefined) {
+        const off = turnBetween(w.heading, view + w.toward);
+        w.heading = (((w.heading + Math.sign(off) * Math.min(Math.abs(off), TOWARD_RATE * dt)) % 360) + 360) % 360;
+        this.show(w);
+      }
     }
     let pace = w.drive.forward * (w.ride === "walk" ? w.paceScale : 1);
     if (w.ride === "scooter") {
@@ -1403,7 +1415,8 @@ export class WalkerWorld {
     const st = w.stick!;
     const view = this.host.viewYaw?.(w.name) ?? w.heading;
     const face = w.face ? this.exactBearing(w.at, w.face) : undefined;
-    const read = latchView(w.latch, st.x, st.y, view);
+    // Under mouse-look (`live`) the way follows the camera as it turns, so nothing is latched.
+    const read = st.live ? view : latchView(w.latch, st.x, st.y, view);
     const asked = stickBearing(st.x, st.y, face ?? read, _asked);
     w.want = asked.bearing;
     w.motion.heading = w.heading;

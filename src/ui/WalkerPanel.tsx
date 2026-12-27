@@ -34,7 +34,10 @@ import {
   walkerStatus,
   walkerView,
   wanderingNow,
+  lookFree,
+  lookLocked,
 } from "../app/walker.ts";
+import { lookAvailable, requestLook } from "../app/mouseLook.ts";
 import type { Ride, SocialCarKind } from "../scene/rides.ts";
 import { stripOpen } from "./CampusStatus.tsx";
 import { Icon } from "./common.tsx";
@@ -117,6 +120,22 @@ function ClimbButtons() {
         <span>{t("walkHud.keys.descend")}</span>
       </button>
     </div>
+  );
+}
+
+/** How to free the cursor under mouse-look; with it free, the way back. */
+function LookHint() {
+  if (lookLocked.value) {
+    return (
+      <p class="hud-card walk-look is-locked" id="walk-look" role="status">
+        {t("walkHud.look.locked")}
+      </p>
+    );
+  }
+  return (
+    <button type="button" class="hud-card hud-btn walk-look" id="walk-look" onClick={() => requestLook()}>
+      {t(lookFree.value ? "walkHud.look.free" : "walkHud.look.start")}
+    </button>
   );
 }
 
@@ -411,6 +430,8 @@ export function WalkerPanel() {
           <span class="hud-label">{t("walker.close")}</span>
         </button>
       </header>
+
+      {!hidden && lookAvailable.value && <LookHint />}
 
       <div class="hud-corner hud-tr">
         {(playing || hidden || compactSocial) && (

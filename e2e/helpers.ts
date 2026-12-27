@@ -94,10 +94,33 @@ export function bodyRequests(page: Page): () => number {
 }
 
 /**
+ * Pointer lock kept inside the page. Headless Chromium on Windows confines the real mouse of whoever
+ * runs the tests to a corner of their screen, and can leave it there after the browser has gone.
+ */
+async function fakePointerLock(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    let held: Element | null = null;
+    const change = (to: Element | null) => {
+      if (held === to) return;
+      held = to;
+      setTimeout(() => document.dispatchEvent(new Event("pointerlockchange")));
+    };
+    Object.defineProperty(Document.prototype, "pointerLockElement", { configurable: true, get: () => held });
+    Element.prototype.requestPointerLock = function (this: Element) {
+      change(this);
+      return Promise.resolve();
+    };
+    Document.prototype.exitPointerLock = () => change(null);
+  });
+}
+
+/**
  * A walk joins the campus's live room. A page that names no server of its own gets one that cannot exist, so that a
  * run against the deployed site never stands among its visitors. For a test that starts a walk without open().
  */
 export async function awayFromVisitors(page: Page): Promise<void> {
+  // Every test that walks comes through here, and a click on a walk locks the pointer.
+  await fakePointerLock(page);
   await page.addInitScript(() => {
     if (location.origin.startsWith("http") && !localStorage.getItem("campus-venue:url")) localStorage.setItem("campus-venue:url", "https://venue.invalid");
   });
