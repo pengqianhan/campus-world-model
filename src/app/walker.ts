@@ -1248,12 +1248,12 @@ export function startWalkerFromUrl(): void {
  * back), degrees a second of turn (positive to the right) and, flying, metres a second up (negative
  * down). The keys and the thumb stick use it.
  */
-export function steerByHand(forward: number, turnRate: number, climb = 0): void {
+export function steerByHand(forward: number, turnRate: number, climb = 0, toward?: number): void {
   const s = scene;
   if (!s || !walkerOn.value || !s.walkers.has(MY_WALKER)) return;
   // A menu over the game holds the walker still.
   if (gameHolds()) s.walkers.steer(MY_WALKER, 0, 0, 0);
-  else s.walkers.steer(MY_WALKER, forward, turnRate, climb);
+  else s.walkers.steer(MY_WALKER, forward, turnRate, climb, toward);
 }
 
 /**
@@ -1270,7 +1270,7 @@ export function stickSteers(): boolean {
  * Steers the visitor's walker as in an action game while it is held: `x` to the right of the screen
  * and `y` up it, -1 to 1 each, and `top` metres a second pushed all the way.
  */
-export function stickByHand(x: number, y: number, top: number): void {
+export function stickByHand(x: number, y: number, top: number, live = false): void {
   const s = scene;
   if (!s || !walkerOn.value || !s.walkers.has(MY_WALKER)) return;
   if (s.game?.on && s.game.inVehicle()) {
@@ -1280,7 +1280,7 @@ export function stickByHand(x: number, y: number, top: number): void {
     return;
   }
   if (gameHolds()) s.walkers.steerStick(MY_WALKER, 0, 0, top);
-  else s.walkers.steerStick(MY_WALKER, x, y, top);
+  else s.walkers.steerStick(MY_WALKER, x, y, top, live);
 }
 
 // A game pad's left stick steers as the thumb stick does: forward to a run, round at its turn; in
@@ -1327,6 +1327,11 @@ export function nextView(): void {
   setView({ view: walkerView.value === "eyes" ? "follow" : "eyes", name: MY_WALKER });
 }
 
+/** Whether the pointer is locked for mouse-look (mouseLook.ts). */
+export const lookLocked = signal(false);
+/** Whether the visitor freed the cursor with Alt: then a click on the view walks, as without mouse-look. */
+export const lookFree = signal(false);
+
 /**
  * The keyboard steers the visitor's walker: W A S D or the arrow keys, Shift to hurry; flying,
  * Space or E to climb and Q or C to come down. 1, 2 and 3 walk, ride the scooter and fly; V changes
@@ -1358,14 +1363,22 @@ export function startWalkerKeys(): () => void {
       return;
     }
     scene?.game?.setDrivingControl({ throttle: 0, brake: 0, steer: 0, handbrake: false });
-    if (stickSteers()) {
-      // In the game: the keys point the way on the screen, a walk, or a run with Shift.
+    const look = lookLocked.peek();
+    if (stickSteers() || (look && walkerRide.peek() === "walk")) {
+      // In the game, or under mouse-look: the keys point the way on the screen, a walk, or a run with Shift.
       const n = Math.hypot(turnDir, forward) || 1;
-      stickByHand(turnDir / n, forward / n, fast ? pace.fast : pace.forward);
+      stickByHand(turnDir / n, forward / n, fast ? pace.fast : pace.forward, look);
+      return;
+    }
+    const climb = "climb" in pace ? climbDir * pace.climb * (fast ? 1.5 : 1) : 0;
+    if (look && walkerRide.peek() === "mecha") {
+      // The Exo-Suit is a body more than a vehicle: under mouse-look the keys point the way, as on foot.
+      const go = forward || turnDir ? (fast ? pace.fast : pace.forward) : 0;
+      steerByHand(go, 0, climb, go ? (Math.atan2(turnDir, forward) * 180) / Math.PI : undefined);
       return;
     }
     const speed = forward > 0 ? (fast ? pace.fast : pace.forward) : forward < 0 ? -pace.back : 0;
-    steerByHand(speed, turnDir * pace.turn, "climb" in pace ? climbDir * pace.climb * (fast ? 1.5 : 1) : 0);
+    steerByHand(speed, turnDir * pace.turn, climb);
   };
   const keys = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift", " ", "e", "q", "c"]);
   const typing = (e: KeyboardEvent) => {
@@ -1414,12 +1427,15 @@ export function startWalkerKeys(): () => void {
   let wasMenu = gameMenu.peek();
   let wasGame = gameOn.peek();
   let wasVeh = !!gameView.peek()?.gta?.vehicle;
+  let wasLook = lookLocked.peek();
   const stopRide = effect(() => {
     const now = walkerRide.value;
     const menu = gameMenu.value;
     const game = gameOn.value;
     const veh = !!gameView.value?.gta?.vehicle;
-    if (now === wasRide && menu === wasMenu && game === wasGame && veh === wasVeh) return;
+    const look = lookLocked.value;
+    if (now === wasRide && menu === wasMenu && game === wasGame && veh === wasVeh && look === wasLook) return;
+    wasLook = look;
     wasRide = now;
     wasMenu = menu;
     wasGame = game;

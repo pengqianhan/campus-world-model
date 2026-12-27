@@ -699,3 +699,91 @@ test.describe("on a phone", () => {
     await expect(page.locator(".sq-pad")).toBeVisible();
   });
 });
+
+test("with a mouse, a click locks the pointer, the mouse turns the view and W goes where it looks; Alt frees the cursor and takes it back", async ({ page }) => {
+  await open(page, `?walk=1&view=follow&${QUERY}`);
+  await ready(page);
+  const hint = page.locator("#walk-look");
+  await expect(hint).toHaveText("Click the view to look with the mouse");
+  const locked = () => page.evaluate(() => document.pointerLockElement?.tagName ?? "");
+  const state = () =>
+    page.evaluate(async () => {
+      const list = (await window.__walker!.run("list")) as unknown as { walkers: { at: [number, number]; heading: number }[] };
+      return { ...list.walkers[0]!, look: window.__scene!.walkerLook() };
+    });
+  const before = await state();
+  const box = (await page.locator(".stage canvas").boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect.poll(locked).toBe("CANVAS");
+  await expect(hint).toHaveText("Alt or Esc frees the cursor");
+  // No cursor is drawn, also after another click and a change of view.
+  const cursor = () => page.locator(".stage canvas").evaluate((c) => getComputedStyle(c).cursor);
+  expect(await cursor()).toBe("none");
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.keyboard.press("v");
+  await page.keyboard.press("v");
+  expect(await cursor()).toBe("none");
+  // The click took the mouse; it sent the walker nowhere.
+  expect((await state()).at).toEqual(before.at);
+  await shot(page, "20-walker-mouse-look");
+
+  // A quarter turn to the right, with no button held. The walker stays as it stands.
+  const bearing = (s: Awaited<ReturnType<typeof state>>) => (s.heading + s.look.yaw) % 360;
+  const was = bearing(await state());
+  await page.evaluate(() => document.dispatchEvent(new MouseEvent("mousemove", { movementX: 600 })));
+  const turned = await state();
+  const off = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+  await expect.poll(async () => off(bearing(await state()), was + 90)).toBeLessThan(1);
+  expect(turned.heading).toBe(before.heading);
+
+  // W takes it the way the view looks now, and the view does not swing with it.
+  await page.keyboard.down("w");
+  await expect.poll(async () => Math.hypot((await state()).at[0] - before.at[0], (await state()).at[1] - before.at[1])).toBeGreaterThan(2);
+  await page.keyboard.up("w");
+  const after = await state();
+  expect(off(after.heading, was + 90)).toBeLessThan(5);
+  expect(off(bearing(after), was + 90)).toBeLessThan(1);
+
+  await page.keyboard.press("Alt");
+  await expect.poll(locked).toBe("");
+  await expect(hint).toHaveText("Press Alt or click here for mouse look");
+  await page.keyboard.press("Alt");
+  await expect.poll(locked).toBe("CANVAS");
+  await page.keyboard.press("Alt");
+  await expect.poll(locked).toBe("");
+  await hint.click();
+  await expect.poll(locked).toBe("CANVAS");
+
+  // Another window takes the focus: the mouse is let go.
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await expect.poll(locked).toBe("");
+  await hint.click();
+  await expect.poll(locked).toBe("CANVAS");
+
+  // Aboard a ride the mouse only looks round: the ride keeps its way, and the view comes back behind it.
+  await walker(page, "ride", { name: "Walker", ride: "scooter" });
+  await expect.poll(async () => off((await state()).look.yaw, 0)).toBeLessThan(1);
+  const aboard = await state();
+  await page.evaluate(() => document.dispatchEvent(new MouseEvent("mousemove", { movementX: 600 })));
+  expect(off((await state()).look.yaw, 90)).toBeLessThan(1);
+  await page.keyboard.down("w");
+  await expect.poll(async () => off((await state()).look.yaw, 0)).toBeLessThan(10);
+  await page.keyboard.up("w");
+  expect(off((await state()).heading, aboard.heading)).toBeLessThan(1);
+
+  // The Exo-Suit is steered as on foot: W takes it the way the view looks.
+  await walker(page, "ride", { name: "Walker", ride: "mecha" });
+  await page.waitForTimeout(500);
+  await page.evaluate(() => document.dispatchEvent(new MouseEvent("mousemove", { movementX: 600 })));
+  const suited = await state();
+  const ahead = bearing(suited);
+  await page.keyboard.down("w");
+  await expect.poll(async () => off((await state()).heading, ahead)).toBeLessThan(5);
+  await page.keyboard.up("w");
+  expect(off(bearing(await state()), ahead)).toBeLessThan(1);
+
+  // Leaving the walk lets go of the pointer.
+  await walker(page, "view", { view: "map" });
+  await expect.poll(locked).toBe("");
+});

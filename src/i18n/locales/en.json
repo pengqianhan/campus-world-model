@@ -1273,6 +1273,11 @@
     "boardTouch": "Tap to ride · {vehicle}",
     "touchAir": "Once aboard, hold ▲ ▼ to climb and come down",
     "climbGroup": "Climb and come down",
+    "look": {
+      "locked": "Alt or Esc frees the cursor",
+      "start": "Click the view to look with the mouse",
+      "free": "Press Alt or click here for mouse look"
+    },
     "keys": {
       "move": "Forward / back",
       "turn": "Turn",
@@ -1291,7 +1296,8 @@
       "fly": "Fly forward / back",
       "land": "Land and get off",
       "look": "Look round",
-      "go": "Walk or ride there"
+      "go": "Walk or ride there",
+      "cursor": "Free the cursor, or take it back"
     },
     "minimap": "Minimap: the way you have come",
     "minimapOpen": "Open the map",
@@ -1315,6 +1321,7 @@
       "route": "Your route",
       "onFoot": "On foot",
       "drag": "Drag",
+      "mouse": "Mouse",
       "click": "Click",
       "view": "View",
       "behind": "Behind",

@@ -26,6 +26,7 @@ import {
   webglFailed,
 } from "../app/state.ts";
 import { bindGameScene } from "../app/gameState.ts";
+import { bindLookScene } from "../app/mouseLook.ts";
 import {
   bindSocialScene,
   confirmPlacementAt,
@@ -97,6 +98,7 @@ export function SceneHost() {
     }
     (window as unknown as { __scene?: CampusScene }).__scene = scene;
     bindWalkerScene(scene);
+    bindLookScene(scene);
     bindGameScene(scene);
     bindSocialScene(scene);
 
@@ -255,6 +257,7 @@ export function SceneHost() {
       stops.forEach((stop) => stop());
       bindSocialScene(undefined);
       bindGameScene(undefined);
+      bindLookScene(undefined);
       bindWalkerScene(undefined);
       scene.dispose();
     };

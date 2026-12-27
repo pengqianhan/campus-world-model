@@ -1236,6 +1236,11 @@
     "boardTouch": "点击乘坐 · {vehicle}",
     "touchAir": "上去后按住 ▲ ▼ 上升或下降",
     "climbGroup": "上升与下降",
+    "look": {
+      "locked": "按 Alt 或 Esc 释放鼠标",
+      "start": "点击画面，用鼠标控制视角",
+      "free": "按 Alt 或点击此处，恢复鼠标视角"
+    },
     "keys": {
       "move": "前进 / 后退",
       "turn": "转向",
@@ -1254,7 +1259,8 @@
       "fly": "向前 / 向后飞",
       "land": "降落并下来",
       "look": "环顾四周",
-      "go": "走或驶往该处"
+      "go": "走或驶往该处",
+      "cursor": "释放或收回鼠标指针"
     },
     "minimap": "小地图：你走过的路线",
     "minimapOpen": "打开地图",
@@ -1278,6 +1284,7 @@
       "route": "你的路线",
       "onFoot": "步行",
       "drag": "拖动",
+      "mouse": "鼠标",
       "click": "点击",
       "view": "视角",
       "behind": "跟随",

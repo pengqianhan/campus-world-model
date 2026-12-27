@@ -155,11 +155,11 @@ The three latest days are below; everything, with its pull request, is in the
 <details>
 <summary><strong>Latest changes</strong></summary>
 
+- **2026-12-27:** Street Walk with a mouse has mouse-look: click the view, and the mouse turns it while the walker goes where you look. Alt frees the cursor.
 - **2026-12-24:** Campus Social gets friends and private messages, encrypted on your device, with a Google or GitHub login; the tab shows once the site's server has the logins set up.
 - **2026-12-24:** What you say on a walk reaches only who is within 25 m at that moment, and the Feed says how many can hear you. The live room speaks version 2 of its protocol.
 - **2026-12-23:** Opening a map no longer puts you in its live room: Street Walk does, with a notice of who sees you, and going back to the map takes you out.
 - **2026-12-23:** A map opens with 2 MB less to download: a figure's model is fetched only when a figure wears it.
-- **2026-12-22:** In Campus Social, a message to one person reaches only that person; one that does not arrive says so, and the club booth's answers are marked as automatic.
 
 </details>
 

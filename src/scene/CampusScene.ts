@@ -230,6 +230,10 @@ const FIGHT_WALL_RISE = 2.2;
  */
 const FIGHT_BAND = [0.09, 0.76, 0.76] as const;
 const FIGHT_BAND_UPRIGHT = [0.25, 0.86, 0.64] as const;
+/** Degrees the view turns for each pixel the mouse moves under mouse-look; ms of rest before a vehicle's view comes back. */
+const MOUSE_LOOK = { yaw: 0.15, pitch: 0.12, rest: 1000 } as const;
+/** What steers itself, with A and D: the mouse only looks round from it. */
+const isVehicle = (ride: Ride): boolean => ride === "scooter" || ride === "car" || ride === "fly";
 /** Degrees the view through the eyes looks down at first: the drone's camera, more. */
 const EYES_PITCH: Record<Ride, number> = { walk: -4, scooter: -4, car: -3, mecha: -5, fly: -14 };
 /** Milliseconds at least between taking one landmark's roofs and the next's (roofMap). */
@@ -683,6 +687,7 @@ export class CampusScene {
       // The bearing the camera looks along, for the game's stick read against it.
       viewYaw: (name) => {
         if (name !== this.viewWalker || this.view === "map") return undefined;
+        if (this.mouseYaw !== undefined) return this.mouseYaw;
         const d = this.persp.getWorldDirection(this._viewDir);
         if (Math.hypot(d.x, d.z) < 1e-4) return undefined;
         return (((Math.atan2(d.x, -d.z) * 180) / Math.PI) % 360 + 360) % 360;
@@ -2445,6 +2450,8 @@ export class CampusScene {
       this.viewRide = pose.ride;
       this.follow = { ...this.follow, elevation: FOLLOW[pose.ride].elevation, distance: FOLLOW[pose.ride].distance };
       this.eyes = { ...this.eyes, pitch: EYES_PITCH[pose.ride] };
+      // Boarding under mouse-look, the view goes behind the vehicle.
+      if (this.mouseLooking && isVehicle(pose.ride)) this.follow.yaw = this.eyes.yaw = 0;
     }
     // Seen through the drone's, vehicle's, or Exo-Suit's camera, the mount itself is not drawn.
     const drone = this.walkers.droneOf(this.viewWalker!);
@@ -2536,6 +2543,10 @@ export class CampusScene {
       this.follow.yaw = (((this.follow.yaw - dh) % 360) + 360) % 360;
     }
     this.followHeading = pose.heading;
+    // Under mouse-look on foot or in the Exo-Suit the view keeps the bearing the mouse gave it, however the walker turns.
+    if (this.mouseLooking && !isVehicle(pose.ride)) this.mouseYaw ??= this.viewBearing(pose.heading);
+    else this.mouseYaw = undefined;
+    if (this.mouseYaw !== undefined) this.follow.yaw = this.eyes.yaw = (((this.mouseYaw - pose.heading) % 360) + 360) % 360;
     const driving = !!this.game?.on && this.game.inVehicle();
     const swing = driving
       ? this.game!.vehicleMoving()
@@ -2548,7 +2559,9 @@ export class CampusScene {
         : stickPace > 0.3
           ? ((1 + Math.cos(((this.view === "eyes" ? this.eyes.yaw : this.follow.yaw) * Math.PI) / 180)) / 2) ** 2
           : 0;
-    if (!framing && !snap && !this.drag && swing > 0) {
+    // On a vehicle the view comes back behind it once the mouse has rested, as after a drag.
+    const mouseHolds = this.mouseYaw !== undefined || performance.now() - this.mouseMovedAt < MOUSE_LOOK.rest;
+    if (!framing && !snap && !this.drag && swing > 0 && !mouseHolds) {
       const k = Math.exp(-dt * 2.5 * swing);
       if (this.view === "eyes") this.eyes.yaw = towardsAhead(this.eyes.yaw, k);
       else this.follow.yaw = towardsAhead(this.follow.yaw, k);
@@ -2663,16 +2676,17 @@ export class CampusScene {
       // The faster the walker or its ride goes, the quicker the glide: it is never left more than FOLLOW_LAG metres behind.
       const k = dt >= 1 || blocked ? 1 : 1 - Math.exp(-dt * (pushed ? 18 : Math.max(7, pose.pace / FOLLOW_LAG)));
       const want = this._camPoint.set(cx, cy, -cn);
+      const mouseTurns = this.mouseYaw !== undefined || performance.now() - this.mouseMovedAt < MOUSE_LOOK.rest;
       const p = this.persp.position;
       if (k >= 1) p.copy(want);
-      else if (fight.k > 0) {
-        // In a fight its bearing round the walker is already eased (fight.yaw): it glides only in and
+      else if (fight.k > 0 || mouseTurns) {
+        // Under mouse-look the bearing follows the mouse at once. In a fight its bearing round the walker is already eased (fight.yaw): it glides only in and
         // out and up and down, so that it is never left behind as it comes round quickly after a
         // charge, to catch up in one frame when a wall brings it in.
         const cb = Math.atan2(p.x - x, -p.z - y);
         const wb = Math.atan2(cx - x, cn - y);
         const turnBy = ((((wb - cb) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
-        const b = cb + turnBy * (k + (1 - k) * fight.k);
+        const b = cb + turnBy * (mouseTurns ? 1 : k + (1 - k) * fight.k);
         const cd = Math.hypot(p.x - x, -p.z - y);
         const dd = cd + (Math.hypot(cx - x, cn - y) - cd) * k;
         p.set(x + Math.sin(b) * dd, p.y + (cy - p.y) * k, -(y + Math.cos(b) * dd));
@@ -2883,6 +2897,60 @@ export class CampusScene {
   private _camPoint = new Vector3();
   private shakeBy = new Vector3();
 
+  /** Whether the pointer is locked for mouse-look. */
+  private mouseLooking = false;
+  /**
+   * Under mouse-look on foot or in the Exo-Suit, the bearing the walker view looks along, degrees.
+   * Undefined without it, and on a vehicle, where the mouse looks round from the way it goes.
+   */
+  private mouseYaw?: number;
+  /** When the mouse last turned the view, ms. */
+  private mouseMovedAt = -Infinity;
+  /** A mouse click on a walker view that nothing else took; true if it locked the pointer. */
+  onLookClick?: () => boolean;
+
+  /** The element that holds the pointer under mouse-look. */
+  get lookElement(): HTMLElement {
+    return this.renderer.domElement;
+  }
+
+  /** Starts mouse-look from where the walker view looks now, or ends it (app/mouseLook.ts). */
+  setMouseLook(on: boolean): void {
+    this.mouseLooking = on;
+    const pose = on && this.view !== "map" && this.viewWalker ? this.walkers.pose(this.viewWalker) : undefined;
+    this.mouseYaw = pose && !isVehicle(pose.ride) ? this.viewBearing(pose.heading) : undefined;
+    this.drag = undefined;
+    this.renderer.domElement.style.cursor = this.view === "map" ? "" : "grab";
+    // A class, so that no cursor set on the canvas meanwhile (a click, a change of view) shows it.
+    this.renderer.domElement.classList.toggle("mouse-look", on);
+  }
+
+  /** The bearing the walker view looks along, for a walker facing `heading`. */
+  private viewBearing(heading: number): number {
+    return (((heading + (this.view === "eyes" ? this.eyes.yaw : this.follow.yaw)) % 360) + 360) % 360;
+  }
+
+  /** Turns the view by the mouse's own movement, in pixels: right looks right, and up looks up. */
+  turnMouseLook(dx: number, dy: number): void {
+    if (!this.mouseLooking || this.aerial) return;
+    // Taken at once, not at the next frame: a ride just boarded or left, and the view's new turn.
+    const pose = this.viewWalker ? this.walkers.pose(this.viewWalker) : undefined;
+    if (pose && isVehicle(pose.ride)) this.mouseYaw = undefined;
+    else if (pose) this.mouseYaw ??= this.viewBearing(pose.heading);
+    const turn = (deg: number) => (((deg + dx * MOUSE_LOOK.yaw) % 360) + 360) % 360;
+    if (this.mouseYaw !== undefined) {
+      this.mouseYaw = turn(this.mouseYaw);
+      if (pose) this.follow.yaw = this.eyes.yaw = (((this.mouseYaw - pose.heading) % 360) + 360) % 360;
+    }
+    else if (this.view === "eyes") this.eyes.yaw = turn(this.eyes.yaw);
+    else this.follow.yaw = turn(this.follow.yaw);
+    this.mouseMovedAt = performance.now();
+    if (this.view === "eyes") this.eyes.pitch = Math.max(-60, Math.min(50, this.eyes.pitch - dy * MOUSE_LOOK.pitch));
+    else this.follow.elevation = Math.max(-5, Math.min(70, this.follow.elevation + dy * MOUSE_LOOK.pitch));
+    this.needsRender = true;
+    this.needsLabels = true;
+  }
+
   /** Turns the walker view by a drag of the pointer, in pixels. */
   private turnWalkerView(dx: number, dy: number): void {
     if (this.aerial) {
@@ -3029,6 +3097,8 @@ export class CampusScene {
 
   private onPointerDown = (e: PointerEvent): void => {
     if (this.view !== "map") {
+      // The locked pointer has no place on the screen: it neither drags nor clicks.
+      if (this.mouseLooking) return;
       // A drag turns the walker view; a click sends the walker.
       this.drag = { x: e.clientX, y: e.clientY, moved: false };
       this.renderer.domElement.setPointerCapture?.(e.pointerId);
@@ -3051,6 +3121,7 @@ export class CampusScene {
       if (drag && !drag.moved && e.button === 0) {
         // From the air a click goes where it lands, a label's building or the ground, as on a map.
         if (!this.aerial && this.clickTaken(e)) return;
+        if (!this.aerial && e.pointerType === "mouse" && this.onLookClick?.()) return;
         const pick = this.walkPickAt(e.clientX, e.clientY);
         if (pick && (pick.building || pick.at)) this.onWalkPick?.(pick);
       }

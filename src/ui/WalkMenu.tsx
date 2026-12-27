@@ -14,6 +14,7 @@ import { KeyList } from "./WalkKeys.tsx";
 const TABS: readonly WalkMenuTab[] = ["map", "settings", "controls"];
 /** The key that shuts the menu, as a keyboard has it. */
 const ESC = "Esc";
+const ALT = "Alt";
 
 /** Moves to the next tab (1) or the one before (-1), round the end. */
 function stepTab(by: 1 | -1): void {
@@ -168,10 +169,18 @@ function MenuControls() {
         <ul class="walk-keys">
           <li>
             <span class="walk-keys-caps">
-              <kbd>{t("walkHud.menu.drag")}</kbd>
+              <kbd>{t(touch ? "walkHud.menu.drag" : "walkHud.menu.mouse")}</kbd>
             </span>
             <span class="walk-keys-does">{t("walkHud.keys.look")}</span>
           </li>
+          {!touch && (
+            <li>
+              <span class="walk-keys-caps">
+                <kbd>{ALT}</kbd>
+              </span>
+              <span class="walk-keys-does">{t("walkHud.keys.cursor")}</span>
+            </li>
+          )}
           <li>
             <span class="walk-keys-caps">
               <kbd>{t("walkHud.menu.click")}</kbd>
